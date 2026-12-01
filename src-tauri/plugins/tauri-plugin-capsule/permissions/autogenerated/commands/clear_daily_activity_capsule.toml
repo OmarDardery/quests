@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-clear-daily-activity-capsule"
+description = "Enables the clear_daily_activity_capsule command without any pre-configured scope."
+commands.allow = ["clear_daily_activity_capsule"]
+
+[[permission]]
+identifier = "deny-clear-daily-activity-capsule"
+description = "Denies the clear_daily_activity_capsule command without any pre-configured scope."
+commands.deny = ["clear_daily_activity_capsule"]

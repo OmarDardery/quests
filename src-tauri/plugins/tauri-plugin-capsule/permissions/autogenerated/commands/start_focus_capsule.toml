@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-start-focus-capsule"
+description = "Enables the start_focus_capsule command without any pre-configured scope."
+commands.allow = ["start_focus_capsule"]
+
+[[permission]]
+identifier = "deny-start-focus-capsule"
+description = "Denies the start_focus_capsule command without any pre-configured scope."
+commands.deny = ["start_focus_capsule"]

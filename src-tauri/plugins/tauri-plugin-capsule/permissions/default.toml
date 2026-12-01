@@ -1,0 +1,15 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Default permissions for the Android Capsule & Live Updates plugin"
+permissions = [
+  "allow-get-capsule-status",
+  "allow-request-capsule-permissions",
+  "allow-open-live-update-settings",
+  "allow-start-focus-capsule",
+  "allow-pause-focus-capsule",
+  "allow-resume-focus-capsule",
+  "allow-stop-focus-capsule",
+  "allow-update-daily-activity-capsule",
+  "allow-clear-daily-activity-capsule"
+]

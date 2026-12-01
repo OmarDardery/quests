@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-resume-focus-capsule"
+description = "Enables the resume_focus_capsule command without any pre-configured scope."
+commands.allow = ["resume_focus_capsule"]
+
+[[permission]]
+identifier = "deny-resume-focus-capsule"
+description = "Denies the resume_focus_capsule command without any pre-configured scope."
+commands.deny = ["resume_focus_capsule"]
