@@ -1,6 +1,6 @@
 # Quests v1.0 — Mission-style daily planner (release design)
 
-Date: 2026-12-16 · Status: awaiting approval
+Date: 2026-12-16 · Status: implemented (v1.0.0)
 
 ## Intent
 
