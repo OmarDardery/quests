@@ -31,6 +31,7 @@ const UNDO_MS = 5000;
 export function useGame() {
   const [state, setState] = useState<AppState | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [bootError, setBootError] = useState<{ message: string; raw: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
   const [capsuleStatus, setCapsuleStatus] = useState<CapsuleStatus | null>(null);
@@ -57,12 +58,16 @@ export function useGame() {
         const [raw, cap] = await Promise.all([loadRaw(), capsuleApi.getStatus().catch(() => null)]);
         if (cancelled) return;
         setCapsuleStatus(cap);
-        const booted = bootState(raw, new Date());
-        if (booted) commit(booted);
-        else setNeedsOnboarding(true);
+        try {
+          const booted = bootState(raw, new Date());
+          if (booted) commit(booted);
+          else setNeedsOnboarding(true);
+        } catch (err) {
+          // Never fall through to onboarding: it would overwrite the unreadable save.
+          setBootError({ message: err instanceof Error ? err.message : String(err), raw });
+        }
       } catch (err) {
-        setToast(err instanceof Error ? err.message : String(err));
-        setNeedsOnboarding(true);
+        setBootError({ message: err instanceof Error ? err.message : String(err), raw: null });
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -211,6 +216,11 @@ export function useGame() {
     now,
     loading,
     needsOnboarding,
+    bootError,
+    startOver: () => {
+      setBootError(null);
+      setNeedsOnboarding(true);
+    },
     progress,
     catalog: COSMETIC_CATALOG,
     capsuleStatus,

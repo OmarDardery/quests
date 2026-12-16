@@ -3,6 +3,7 @@ import { AiAssistSheet, AiRequest } from "./components/AiAssistSheet";
 import { CampaignEditor, RewardEditor } from "./components/Editors";
 import { FocusBar, FocusOverlay } from "./components/Focus";
 import { MissionEditor } from "./components/MissionEditor";
+import { BootRecovery } from "./components/BootRecovery";
 import { OnboardingFlow } from "./components/OnboardingFlow";
 import { OverlayHost, WarpReveal } from "./components/Overlays";
 import { TabBar } from "./components/TabBar";
@@ -77,6 +78,10 @@ export default function App() {
   }, [state, game.progress, today]);
 
   if (game.loading) return <div className="loading">QUESTS</div>;
+
+  if (game.bootError) {
+    return <BootRecovery error={game.bootError.message} raw={game.bootError.raw} onStartOver={game.startOver} />;
+  }
 
   if (game.needsOnboarding || !state) {
     return (
