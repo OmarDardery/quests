@@ -156,6 +156,10 @@ Hybrid look; GitHub release only; reminders; single TS engine; AI via the user's
 Tab set and names; mission vocabulary; Night Ops as default theme; Bounty +50% boost; streak = 100% cleared,
 start 2 / cap 3 shields; rest days count; header shows only 3 currencies; "Reserve" rename; starter packs;
 end-of-day warning default 3h before reset; sounds off by default; arm64-only APK.
+Weekly missions keep their current behaviour (no repeat rules/slots). Side missions without a due date live in
+Story under "Side Jobs" and are not in Today's pool. Reminders use exact alarms only if the user grants
+"Alarms & reminders" on Android 12+; otherwise inexact alarms (may arrive a few minutes late) — Profile offers the
+permission.
 
 ## Left to the builder
 Exact palette values and font choice (within the brief); animation details; component structure; test framework
