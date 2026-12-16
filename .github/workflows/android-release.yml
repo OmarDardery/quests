@@ -1,9 +1,10 @@
-name: Android APK Release
+name: Android build & release
 
 on:
   push:
     branches:
       - main
+      - "claude/**"
     tags:
       - "v*"
   workflow_dispatch:
@@ -11,10 +12,16 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-android-apk:
-    name: Build Android APK (arm64-v8a)
+  android:
+    name: Test + build Android (arm64-v8a)
     runs-on: ubuntu-latest
+    env:
+      IS_RELEASE: ${{ github.ref_type == 'tag' }}
 
     steps:
       - name: Checkout repository
@@ -24,6 +31,43 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile || bun install
+
+      - name: Run engine tests
+        run: bun run test
+
+      - name: Check release signing secrets
+        if: env.IS_RELEASE == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KS" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$KS_PASS" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$KEY_PASS" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Release builds must be signed. Add these repository secrets:$missing (see README > Releasing)."
+            exit 1
+          fi
+
+      - name: Set version from tag
+        if: env.IS_RELEASE == 'true'
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 - "$VERSION" <<'EOF'
+          import json, sys
+          path = "src-tauri/tauri.conf.json"
+          conf = json.load(open(path, encoding="utf-8"))
+          conf["version"] = sys.argv[1]
+          json.dump(conf, open(path, "w", encoding="utf-8"), indent=2)
+          EOF
+          echo "Building version $VERSION"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -60,51 +104,66 @@ jobs:
         with:
           workspaces: src-tauri -> target
 
-      - name: Install frontend dependencies
-        run: bun install
-
       - name: Initialize Tauri Android project
         run: bun run tauri android init
 
-      - name: Configure compileSdk 36, minSdk 26, targetSdk 36
+      - name: Write signing keystore
+        if: env.IS_RELEASE == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          python3 - <<'EOF'
-          import re
-          path = "src-tauri/gen/android/app/build.gradle.kts"
-          with open(path, "r", encoding="utf-8") as f:
-              text = f.read()
-          text = re.sub(r"compileSdk\s*=\s*\d+", "compileSdk = 36", text)
-          text = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 26", text)
-          text = re.sub(r"targetSdk\s*=\s*\d+", "targetSdk = 36", text)
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(text)
-          EOF
+          KS_FILE="$RUNNER_TEMP/release.jks"
+          echo "$KS" | base64 --decode > "$KS_FILE"
+          {
+            echo "storeFile=$KS_FILE"
+            echo "password=$KS_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > src-tauri/gen/android/keystore.properties
 
-      - name: Build Android debug APK (aarch64)
+      - name: Configure Android project (SDK levels, icons, signing)
+        run: python3 scripts/ci/configure-android.py
+
+      - name: Build debug APK
+        if: env.IS_RELEASE != 'true'
         run: bun run tauri android build --debug --apk --target aarch64
 
-      - name: Stage APK for Release
-        run: |
-          mkdir -p dist-apk
-          APK_PATH="src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
-          if [ ! -f "$APK_PATH" ]; then
-            APK_PATH="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)"
-          fi
-          echo "Found APK: $APK_PATH"
-          cp "$APK_PATH" dist-apk/quests-android-arm64.apk
+      - name: Build signed release APK + AAB
+        if: env.IS_RELEASE == 'true'
+        run: bun run tauri android build --apk --aab --target aarch64
 
-      - name: Upload APK workflow artifact
+      - name: Stage outputs
+        run: |
+          mkdir -p dist-android
+          if [ "$IS_RELEASE" = "true" ]; then
+            APK="$(find src-tauri/gen/android/app/build/outputs/apk -path '*release*' -name '*.apk' | head -n 1)"
+            AAB="$(find src-tauri/gen/android/app/build/outputs/bundle -name '*.aab' | head -n 1)"
+            [ -f "$APK" ] || { echo "::error::release APK not found"; exit 1; }
+            [ -f "$AAB" ] || { echo "::error::release AAB not found"; exit 1; }
+            cp "$APK" "dist-android/quests-${GITHUB_REF_NAME}-arm64.apk"
+            cp "$AAB" "dist-android/quests-${GITHUB_REF_NAME}.aab"
+          else
+            APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)"
+            [ -f "$APK" ] || { echo "::error::debug APK not found"; exit 1; }
+            cp "$APK" dist-android/quests-debug-arm64.apk
+          fi
+          ls -la dist-android
+
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: quests-android-arm64
-          path: dist-apk/quests-android-arm64.apk
+          name: quests-android-${{ github.ref_type == 'tag' && github.ref_name || 'debug' }}
+          path: dist-android/*
 
-      - name: Publish APK to GitHub Releases
+      - name: Publish GitHub Release
+        if: env.IS_RELEASE == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
-          name: "Quests Android (${{ github.ref_type == 'tag' && github.ref_name || 'latest' }})"
-          prerelease: false
+          tag_name: ${{ github.ref_name }}
+          name: Quests ${{ github.ref_name }}
+          body_path: CHANGELOG.md
           make_latest: "true"
-          generate_release_notes: true
-          files: dist-apk/quests-android-arm64.apk
+          files: dist-android/*
