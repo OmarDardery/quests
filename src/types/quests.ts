@@ -221,6 +221,7 @@ export interface CapsuleStatus {
   sdkInt: number;
   notificationsEnabled: boolean;
   promotedNotificationsEnabled: boolean;
+  exactAlarmsAllowed: boolean;
   platform: string;
 }
 
@@ -230,7 +231,7 @@ export interface CapsuleActionEvent {
   remainingSeconds: number;
 }
 
-export type TabId = "dailies" | "weeklies" | "campaigns" | "warp" | "commander";
+export type TabId = "today" | "week" | "story" | "shop" | "profile";
 
 export interface FocusSession {
   questId: string | null;
@@ -241,4 +242,30 @@ export interface FocusSession {
   isPaused: boolean;
   completedSteps: number;
   totalSteps: number;
+}
+
+export interface DailyCapsule {
+  percent: number;
+  remaining: number;
+  total: number;
+  chipText: string;
+  title: string;
+  body: string;
+  streakDays: number;
+  nextChestPercent: number | null;
+}
+
+export interface ScheduledNotice {
+  id: string;
+  atMillis: number;
+  title: string;
+  body: string;
+}
+
+export interface NotificationSchedule {
+  capsule: DailyCapsule | null;
+  reminders: ScheduledNotice[];
+  eodWarning: ScheduledNotice | null;
+  resetAtMillis: number;
+  nextDayCapsule: DailyCapsule | null;
 }
