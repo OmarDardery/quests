@@ -27,3 +27,13 @@ export function makeQuest(over: Partial<Quest> = {}): Quest {
     ...over,
   };
 }
+
+import { AppState } from "../types/quests";
+import { createInitialState } from "./seed";
+
+export function makeState(now: Date, quests: Quest[] = []): AppState {
+  const s = createInitialState(now, "blank", "Tester");
+  s.settings.onboarded = true;
+  s.quests = quests;
+  return s;
+}
