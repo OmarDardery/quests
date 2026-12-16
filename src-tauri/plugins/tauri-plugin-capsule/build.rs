@@ -6,8 +6,8 @@ const COMMANDS: &[&str] = &[
     "pause_focus_capsule",
     "resume_focus_capsule",
     "stop_focus_capsule",
-    "update_daily_activity_capsule",
-    "clear_daily_activity_capsule",
+    "sync_schedule",
+    "open_exact_alarm_settings",
 ];
 
 fn main() {

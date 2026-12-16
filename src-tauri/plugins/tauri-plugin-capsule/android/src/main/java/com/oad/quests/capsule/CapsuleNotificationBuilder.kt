@@ -12,12 +12,15 @@ import androidx.core.app.NotificationCompat
 internal object CapsuleNotificationBuilder {
     const val CHANNEL_FOCUS = "quests_focus_capsule"
     const val CHANNEL_DAILY = "quests_daily_capsule"
+    const val CHANNEL_REMINDERS = "quests_reminders"
     const val NOTIFICATION_ID_FOCUS = 2001
     const val NOTIFICATION_ID_DAILY = 2002
 
-    private const val COLOR_GOLD = 0xFF2563EB.toInt()
-    private const val COLOR_CYAN = 0xFF0D9488.toInt()
-    private const val COLOR_SLATE = 0xFFCBD5E1.toInt()
+    // Night Ops palette: signal orange progress, green for cleared, steel for the remaining track.
+    private const val COLOR_GOLD = 0xFFFF8A1F.toInt()
+    private const val COLOR_CYAN = 0xFFFFC53D.toInt()
+    private const val COLOR_SLATE = 0xFF5D6676.toInt()
+    private const val COLOR_CLEAR = 0xFF3DDC84.toInt()
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -25,10 +28,10 @@ internal object CapsuleNotificationBuilder {
 
         val focusChannel = NotificationChannel(
             CHANNEL_FOCUS,
-            "Focus Timer Capsule",
+            "Focus timer",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Live countdown capsule for active Quest focus sessions"
+            description = "Live countdown while a focus session runs"
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -36,17 +39,26 @@ internal object CapsuleNotificationBuilder {
 
         val dailyChannel = NotificationChannel(
             CHANNEL_DAILY,
-            "Daily Activity Capsule",
+            "Today's progress",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Persistent progress capsule for Daily Commissions and Chests"
+            description = "Live capsule showing today's missions until reset"
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
         }
 
+        val reminderChannel = NotificationChannel(
+            CHANNEL_REMINDERS,
+            "Mission reminders",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Reminders at a mission's set time and before the day resets"
+        }
+
         manager.createNotificationChannel(focusChannel)
         manager.createNotificationChannel(dailyChannel)
+        manager.createNotificationChannel(reminderChannel)
     }
 
     fun formatCountdown(seconds: Int): String {
@@ -99,7 +111,7 @@ internal object CapsuleNotificationBuilder {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_FOCUS)
             .setSmallIcon(R.drawable.ic_quest_capsule)
-            .setContentTitle(title.ifBlank { "Quest Focus" })
+            .setContentTitle(title.ifBlank { "Focus" })
             .setContentText(statusLine)
             .setSubText(if (isPaused) "Focus Paused" else "Focus Timer")
             .setOngoing(true)
@@ -194,75 +206,73 @@ internal object CapsuleNotificationBuilder {
         return builder.build()
     }
 
-    fun buildDailyActivityNotification(
-        context: Context,
-        points: Int,
-        maxPoints: Int,
-        nextChestPoints: Int?,
-        resetText: String,
-        streakDays: Int
-    ): Notification {
+    fun buildDailyActivityNotification(context: Context, capsule: CapsuleData): Notification {
         ensureChannels(context)
 
-        val safeMax = maxPoints.coerceAtLeast(100)
-        val clampedPoints = points.coerceIn(0, safeMax)
-        val chipText = "$clampedPoints/$safeMax"
-
-        val summaryText = buildString {
-            if (nextChestPoints != null) {
-                val needed = (nextChestPoints - clampedPoints).coerceAtLeast(0)
-                append("Next chest: $needed pts")
-            } else {
-                append("All daily chests unlocked")
-            }
-            if (resetText.isNotBlank()) {
-                append(" • ")
-                append(resetText)
-            }
-        }
+        val percent = capsule.percent.coerceIn(0, 100)
+        val cleared = percent >= 100 && capsule.total > 0
 
         val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
             .setSmallIcon(R.drawable.ic_quest_capsule)
-            .setContentTitle("Daily Progress • $clampedPoints/$safeMax")
-            .setContentText(summaryText)
-            .setSubText("Streak ${streakDays}d")
-            .setOngoing(true)
+            .setContentTitle(capsule.title)
+            .setContentText(capsule.body)
+            .setSubText(if (capsule.streakDays > 0) "Streak ${capsule.streakDays}d" else "Quests")
+            .setColor(if (cleared) COLOR_CLEAR else COLOR_GOLD)
+            .setOngoing(!cleared)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(createLaunchPendingIntent(context))
-            .setRequestPromotedOngoing(true)
-            .setShortCriticalText(chipText)
+            .setRequestPromotedOngoing(!cleared)
+            .setShortCriticalText(capsule.chipText)
+
+        if (capsule.total == 0) {
+            return builder.build()
+        }
 
         if (Build.VERSION.SDK_INT >= 36) {
-            val segSize = (safeMax / 5).coerceAtLeast(1)
+            // Five equal segments, one per crate (20/40/60/80/100%).
             val segments = (0 until 5).map { idx ->
-                val segEnd = (idx + 1) * segSize
-                val segStart = idx * segSize
+                val segEnd = (idx + 1) * 20
+                val segStart = idx * 20
                 val color = when {
-                    clampedPoints >= segEnd -> COLOR_GOLD
-                    clampedPoints > segStart -> COLOR_CYAN
+                    cleared -> COLOR_CLEAR
+                    percent >= segEnd -> COLOR_GOLD
+                    percent > segStart -> COLOR_CYAN
                     else -> COLOR_SLATE
                 }
-                NotificationCompat.ProgressStyle.Segment(segSize).setColor(color)
+                NotificationCompat.ProgressStyle.Segment(20).setColor(color)
             }
-
-            val pointsList = listOf(20, 40, 60, 80).map { threshold ->
-                val color = if (clampedPoints >= threshold) COLOR_GOLD else COLOR_CYAN
-                NotificationCompat.ProgressStyle.Point(threshold).setColor(color)
+            val points = listOf(20, 40, 60, 80).map { threshold ->
+                NotificationCompat.ProgressStyle.Point(threshold)
+                    .setColor(if (percent >= threshold) COLOR_GOLD else COLOR_SLATE)
             }
-
-            val progressStyle = NotificationCompat.ProgressStyle()
-                .setProgress(clampedPoints)
-                .setProgressSegments(segments)
-                .setProgressPoints(pointsList)
-
-            builder.setStyle(progressStyle)
+            builder.setStyle(
+                NotificationCompat.ProgressStyle()
+                    .setProgress(percent)
+                    .setProgressSegments(segments)
+                    .setProgressPoints(points)
+            )
         } else {
-            builder.setProgress(safeMax, clampedPoints, false)
+            builder.setProgress(100, percent, false)
         }
 
         return builder.build()
+    }
+
+    fun buildReminderNotification(context: Context, title: String, body: String, isWarning: Boolean): Notification {
+        ensureChannels(context)
+        return NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_quest_capsule)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setColor(if (isWarning) 0xFFFF4D5E.toInt() else COLOR_GOLD)
+            .setAutoCancel(true)
+            .setCategory(if (isWarning) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
+            .setContentIntent(createLaunchPendingIntent(context))
+            .build()
     }
 
     private fun createLaunchPendingIntent(context: Context): PendingIntent? {

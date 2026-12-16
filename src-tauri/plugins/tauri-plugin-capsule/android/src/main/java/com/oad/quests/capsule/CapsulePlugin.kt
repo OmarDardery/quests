@@ -34,15 +34,6 @@ class StartFocusCapsuleArgs {
     var totalSteps: Int = 0
 }
 
-@InvokeArg
-class DailyActivityCapsuleArgs {
-    var points: Int = 0
-    var maxPoints: Int = 100
-    var nextChestPoints: Int? = null
-    var resetText: String = ""
-    var streakDays: Int = 0
-}
-
 @TauriPlugin(
     permissions = [
         Permission(
@@ -90,8 +81,11 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
 
     @PermissionCallback
     private fun notificationsPermissionCallback(invoke: Invoke) {
-        // Resolve with current status regardless so UI reflects exact granted state
-        val _granted = getPermissionState("postNotifications") == PermissionState.GRANTED
+        // Resolve with the current status either way so the UI reflects what was granted,
+        // and post the capsule now if the user just allowed notifications.
+        if (getPermissionState("postNotifications") == PermissionState.GRANTED) {
+            ScheduleStore.postCapsule(activity)
+        }
         invoke.resolve(buildStatusObject())
     }
 
@@ -161,45 +155,33 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
+    /** Receives the engine's notification schedule: posts the day capsule and arms all alarms. */
     @Command
-    fun updateDailyActivityCapsule(invoke: Invoke) {
-        val args = invoke.parseArgs(DailyActivityCapsuleArgs::class.java)
-        if (!hasPostNotificationPermission()) {
-            invoke.resolve()
-            return
-        }
-
-        val notification = CapsuleNotificationBuilder.buildDailyActivityNotification(
-            context = activity,
-            points = args.points,
-            maxPoints = args.maxPoints,
-            nextChestPoints = args.nextChestPoints,
-            resetText = args.resetText,
-            streakDays = args.streakDays
-        )
-        val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY, notification)
+    fun syncSchedule(invoke: Invoke) {
+        val schedule = invoke.getArgs()
+        ScheduleStore.save(activity, schedule)
+        ScheduleStore.postCapsule(activity)
+        ScheduleStore.arm(activity)
         invoke.resolve()
     }
 
     @Command
-    fun clearDailyActivityCapsule(invoke: Invoke) {
-        val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.cancel(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY)
+    fun openExactAlarmSettings(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.fromParts("package", activity.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                activity.startActivity(intent)
+            } catch (_: Throwable) {
+                // Some OEM builds lack this screen; nothing else to open.
+            }
+        }
         invoke.resolve()
     }
 
-    private fun hasPostNotificationPermission(): Boolean {
-        val runtimeOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                activity,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-        return runtimeOk && NotificationManagerCompat.from(activity).areNotificationsEnabled()
-    }
+    private fun hasPostNotificationPermission(): Boolean = Permissions.canPost(activity)
 
     private fun canPostPromoted(): Boolean {
         if (Build.VERSION.SDK_INT < 36) return false
@@ -217,6 +199,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("sdkInt", Build.VERSION.SDK_INT)
             put("notificationsEnabled", hasPostNotificationPermission())
             put("promotedNotificationsEnabled", canPostPromoted())
+            put("exactAlarmsAllowed", ScheduleStore.canScheduleExact(activity))
             put("platform", "android")
         }
     }

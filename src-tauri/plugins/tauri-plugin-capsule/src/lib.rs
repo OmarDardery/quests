@@ -41,8 +41,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::pause_focus_capsule,
             commands::resume_focus_capsule,
             commands::stop_focus_capsule,
-            commands::update_daily_activity_capsule,
-            commands::clear_daily_activity_capsule,
+            commands::sync_schedule,
+            commands::open_exact_alarm_settings,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

@@ -1,6 +1,6 @@
 use tauri::{command, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, DailyActivityCapsuleArgs, StartFocusCapsuleArgs};
+use crate::models::{CapsuleStatus, NotificationSchedule, StartFocusCapsuleArgs};
 use crate::{CapsuleExt, Result};
 
 #[command]
@@ -44,14 +44,14 @@ pub(crate) async fn stop_focus_capsule<R: Runtime>(app: AppHandle<R>) -> Result<
 }
 
 #[command]
-pub(crate) async fn update_daily_activity_capsule<R: Runtime>(
+pub(crate) async fn sync_schedule<R: Runtime>(
     app: AppHandle<R>,
-    args: DailyActivityCapsuleArgs,
+    args: NotificationSchedule,
 ) -> Result<()> {
-    app.capsule().update_daily_activity_capsule(args)
+    app.capsule().sync_schedule(args)
 }
 
 #[command]
-pub(crate) async fn clear_daily_activity_capsule<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    app.capsule().clear_daily_activity_capsule()
+pub(crate) async fn open_exact_alarm_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.capsule().open_exact_alarm_settings()
 }

@@ -10,6 +10,6 @@ permissions = [
   "allow-pause-focus-capsule",
   "allow-resume-focus-capsule",
   "allow-stop-focus-capsule",
-  "allow-update-daily-activity-capsule",
-  "allow-clear-daily-activity-capsule"
+  "allow-sync-schedule",
+  "allow-open-exact-alarm-settings"
 ]

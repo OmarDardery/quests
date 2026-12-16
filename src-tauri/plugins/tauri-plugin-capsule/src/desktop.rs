@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, DailyActivityCapsuleArgs, StartFocusCapsuleArgs};
+use crate::models::{CapsuleStatus, NotificationSchedule, StartFocusCapsuleArgs};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -19,6 +19,7 @@ impl<R: Runtime> Capsule<R> {
             sdk_int: 0,
             notifications_enabled: false,
             promoted_notifications_enabled: false,
+            exact_alarms_allowed: false,
             platform: "desktop".to_string(),
         })
     }
@@ -47,14 +48,11 @@ impl<R: Runtime> Capsule<R> {
         Ok(())
     }
 
-    pub fn update_daily_activity_capsule(
-        &self,
-        _args: DailyActivityCapsuleArgs,
-    ) -> crate::Result<()> {
+    pub fn sync_schedule(&self, _args: NotificationSchedule) -> crate::Result<()> {
         Ok(())
     }
 
-    pub fn clear_daily_activity_capsule(&self) -> crate::Result<()> {
+    pub fn open_exact_alarm_settings(&self) -> crate::Result<()> {
         Ok(())
     }
 }

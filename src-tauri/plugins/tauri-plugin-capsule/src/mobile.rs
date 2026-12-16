@@ -5,7 +5,7 @@ use tauri::{
 };
 
 use crate::models::{
-    CapsuleStatus, DailyActivityCapsuleArgs, EmptyArgs, StartFocusCapsuleArgs,
+    CapsuleStatus, EmptyArgs, NotificationSchedule, StartFocusCapsuleArgs,
 };
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
@@ -61,18 +61,15 @@ impl<R: Runtime> Capsule<R> {
             .map_err(Into::into)
     }
 
-    pub fn update_daily_activity_capsule(
-        &self,
-        args: DailyActivityCapsuleArgs,
-    ) -> crate::Result<()> {
+    pub fn sync_schedule(&self, args: NotificationSchedule) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin("updateDailyActivityCapsule", args)
+            .run_mobile_plugin("syncSchedule", args)
             .map_err(Into::into)
     }
 
-    pub fn clear_daily_activity_capsule(&self) -> crate::Result<()> {
+    pub fn open_exact_alarm_settings(&self) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin("clearDailyActivityCapsule", EmptyArgs {})
+            .run_mobile_plugin("openExactAlarmSettings", EmptyArgs {})
             .map_err(Into::into)
     }
 }
