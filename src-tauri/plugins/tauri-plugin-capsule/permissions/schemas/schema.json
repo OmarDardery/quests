@@ -295,18 +295,6 @@
       "type": "string",
       "oneOf": [
         {
-          "description": "Enables the clear_daily_activity_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-clear-daily-activity-capsule",
-          "markdownDescription": "Enables the clear_daily_activity_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the clear_daily_activity_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-clear-daily-activity-capsule",
-          "markdownDescription": "Denies the clear_daily_activity_capsule command without any pre-configured scope."
-        },
-        {
           "description": "Enables the get_capsule_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-capsule-status",
@@ -317,6 +305,18 @@
           "type": "string",
           "const": "deny-get-capsule-status",
           "markdownDescription": "Denies the get_capsule_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_exact_alarm_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-exact-alarm-settings",
+          "markdownDescription": "Enables the open_exact_alarm_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_exact_alarm_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-exact-alarm-settings",
+          "markdownDescription": "Denies the open_exact_alarm_settings command without any pre-configured scope."
         },
         {
           "description": "Enables the open_live_update_settings command without any pre-configured scope.",
@@ -391,22 +391,22 @@
           "markdownDescription": "Denies the stop_focus_capsule command without any pre-configured scope."
         },
         {
-          "description": "Enables the update_daily_activity_capsule command without any pre-configured scope.",
+          "description": "Enables the sync_schedule command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-update-daily-activity-capsule",
-          "markdownDescription": "Enables the update_daily_activity_capsule command without any pre-configured scope."
+          "const": "allow-sync-schedule",
+          "markdownDescription": "Enables the sync_schedule command without any pre-configured scope."
         },
         {
-          "description": "Denies the update_daily_activity_capsule command without any pre-configured scope.",
+          "description": "Denies the sync_schedule command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-update-daily-activity-capsule",
-          "markdownDescription": "Denies the update_daily_activity_capsule command without any pre-configured scope."
+          "const": "deny-sync-schedule",
+          "markdownDescription": "Denies the sync_schedule command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-start-focus-capsule`\n- `allow-pause-focus-capsule`\n- `allow-resume-focus-capsule`\n- `allow-stop-focus-capsule`\n- `allow-update-daily-activity-capsule`\n- `allow-clear-daily-activity-capsule`",
+          "description": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-start-focus-capsule`\n- `allow-pause-focus-capsule`\n- `allow-resume-focus-capsule`\n- `allow-stop-focus-capsule`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-start-focus-capsule`\n- `allow-pause-focus-capsule`\n- `allow-resume-focus-capsule`\n- `allow-stop-focus-capsule`\n- `allow-update-daily-activity-capsule`\n- `allow-clear-daily-activity-capsule`"
+          "markdownDescription": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-start-focus-capsule`\n- `allow-pause-focus-capsule`\n- `allow-resume-focus-capsule`\n- `allow-stop-focus-capsule`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`"
         }
       ]
     }

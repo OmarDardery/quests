@@ -11,8 +11,8 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-pause-focus-capsule`
 - `allow-resume-focus-capsule`
 - `allow-stop-focus-capsule`
-- `allow-update-daily-activity-capsule`
-- `allow-clear-daily-activity-capsule`
+- `allow-sync-schedule`
+- `allow-open-exact-alarm-settings`
 
 ## Permission Table
 
@@ -22,32 +22,6 @@ Default permissions for the Android Capsule & Live Updates plugin
 <th>Description</th>
 </tr>
 
-
-<tr>
-<td>
-
-`capsule:allow-clear-daily-activity-capsule`
-
-</td>
-<td>
-
-Enables the clear_daily_activity_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:deny-clear-daily-activity-capsule`
-
-</td>
-<td>
-
-Denies the clear_daily_activity_capsule command without any pre-configured scope.
-
-</td>
-</tr>
 
 <tr>
 <td>
@@ -71,6 +45,32 @@ Enables the get_capsule_status command without any pre-configured scope.
 <td>
 
 Denies the get_capsule_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-open-exact-alarm-settings`
+
+</td>
+<td>
+
+Enables the open_exact_alarm_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-open-exact-alarm-settings`
+
+</td>
+<td>
+
+Denies the open_exact_alarm_settings command without any pre-configured scope.
 
 </td>
 </tr>
@@ -234,12 +234,12 @@ Denies the stop_focus_capsule command without any pre-configured scope.
 <tr>
 <td>
 
-`capsule:allow-update-daily-activity-capsule`
+`capsule:allow-sync-schedule`
 
 </td>
 <td>
 
-Enables the update_daily_activity_capsule command without any pre-configured scope.
+Enables the sync_schedule command without any pre-configured scope.
 
 </td>
 </tr>
@@ -247,12 +247,12 @@ Enables the update_daily_activity_capsule command without any pre-configured sco
 <tr>
 <td>
 
-`capsule:deny-update-daily-activity-capsule`
+`capsule:deny-sync-schedule`
 
 </td>
 <td>
 
-Denies the update_daily_activity_capsule command without any pre-configured scope.
+Denies the sync_schedule command without any pre-configured scope.
 
 </td>
 </tr>
