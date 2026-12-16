@@ -1,6 +1,13 @@
 export type QuestKind = "daily" | "weekly" | "story" | "side";
 export type Realm = "course" | "project" | "career" | "health" | "personal";
 export type CosmeticKind = "theme" | "title" | "frame" | "consumable";
+export type Slot = "morning" | "afternoon" | "evening" | "anytime";
+/** days: 0 = Monday .. 6 = Sunday. anchor: YYYY-MM-DD. */
+export type RepeatRule =
+  | { type: "daily" }
+  | { type: "weekdays"; days: number[] }
+  | { type: "interval"; every: number; anchor: string }
+  | { type: "monthly"; day: number };
 
 export interface SubObjective {
   id: string;
@@ -25,6 +32,11 @@ export interface Quest {
   subObjectives: SubObjective[];
   focusMinutes: number;
   dueDate: string | null;
+  repeat: RepeatRule | null;
+  slot: Slot;
+  reminderTime: string | null;
+  /** Cycle day (YYYY-MM-DD) the completion counts toward. */
+  completedDay: string | null;
   completedAt: string | null;
   claimedAt: string | null;
   createdAt: string;
@@ -143,13 +155,20 @@ export interface AppSettings {
   weeklyResetWeekday: number;
   dailyCapsuleEnabled: boolean;
   focusCapsuleEnabled: boolean;
+  remindersEnabled: boolean;
+  eodWarningEnabled: boolean;
+  eodWarningHours: number;
+  soundsEnabled: boolean;
+  hapticsEnabled: boolean;
+  onboarded: boolean;
 }
 
 export interface AppState {
   schemaVersion: number;
   profile: PlayerProfile;
   settings: AppSettings;
-  dailyActivityPoints: number;
+  /** Bonus percent added to today's progress from Reserve redemptions. */
+  dailyReservePercent: number;
   weeklyActivityPoints: number;
   lastDailyCycle: string;
   lastWeeklyCycle: string;
@@ -174,6 +193,9 @@ export interface UpsertQuestPayload {
   subObjectives: string[];
   focusMinutes: number;
   dueDate: string | null;
+  repeat: RepeatRule | null;
+  slot: Slot;
+  reminderTime: string | null;
 }
 
 export interface UpsertCampaignPayload {
