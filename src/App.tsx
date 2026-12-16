@@ -1,266 +1,194 @@
-import { useMemo, useState } from "react";
-import { BottomNav } from "./components/BottomNav";
-import { CampaignEditorModal } from "./components/CampaignEditorModal";
-import { CommanderHeader } from "./components/CommanderHeader";
-import { FocusMiniBar } from "./components/FocusMiniBar";
-import { FocusOverlay } from "./components/FocusOverlay";
-import { IrlRewardModal } from "./components/IrlRewardModal";
-import { QuestEditorModal } from "./components/QuestEditorModal";
-import { RewardBurstModal } from "./components/RewardBurstModal";
-import { WarpRevealOverlay } from "./components/WarpRevealOverlay";
+import { useCallback, useMemo, useState } from "react";
+import { AiAssistSheet, AiRequest } from "./components/AiAssistSheet";
+import { CampaignEditor, RewardEditor } from "./components/Editors";
+import { FocusBar, FocusOverlay } from "./components/Focus";
+import { MissionEditor } from "./components/MissionEditor";
+import { OnboardingFlow } from "./components/OnboardingFlow";
+import { OverlayHost, WarpReveal } from "./components/Overlays";
+import { TabBar } from "./components/TabBar";
+import { TopBar } from "./components/TopBar";
+import { actions, cycleDay } from "./engine";
 import { useFocusSession } from "./hooks/useFocusSession";
-import { useQuestsStore } from "./hooks/useQuestsStore";
+import { useGame } from "./hooks/useGame";
 import { capsuleApi } from "./lib/bridge";
-import { Campaign, IrlReward, Quest, QuestKind, TabId, WarpResultItem } from "./types/quests";
-import { CampaignsView } from "./views/CampaignsView";
-import { CommanderView } from "./views/CommanderView";
-import { DailiesView } from "./views/DailiesView";
-import { WarpShopView } from "./views/WarpShopView";
-import { WeekliesView } from "./views/WeekliesView";
+import { Campaign, IrlReward, Quest, QuestKind, TabId, UpsertQuestPayload, WarpResultItem } from "./types/quests";
+import { HowItWorks, ProfileView } from "./views/ProfileView";
+import { ShopView } from "./views/ShopView";
+import { StoryView } from "./views/StoryView";
+import { TodayView } from "./views/TodayView";
+import { ViewCtx } from "./views/shared";
+import { WeekView } from "./views/WeekView";
 
-export function App() {
-  const store = useQuestsStore();
-  const [activeTab, setActiveTab] = useState<TabId>("dailies");
+type MissionDefaults = { kind: QuestKind; campaignId: string | null; dueDate: string | null };
 
-  const [questModalOpen, setQuestModalOpen] = useState(false);
-  const [editingQuest, setEditingQuest] = useState<Quest | null>(null);
-  const [questDefaultKind, setQuestDefaultKind] = useState<QuestKind>("daily");
-  const [questDefaultCampaignId, setQuestDefaultCampaignId] = useState<string | null>(null);
+export default function App() {
+  const game = useGame();
+  const [tab, setTab] = useState<TabId>("today");
+  const [mission, setMission] = useState<{ quest: Quest | null; defaults: MissionDefaults } | null>(null);
+  const [campaign, setCampaign] = useState<{ c: Campaign | null } | null>(null);
+  const [reward, setReward] = useState<{ r: IrlReward | null } | null>(null);
+  const [ai, setAi] = useState<AiRequest | null>(null);
+  const [help, setHelp] = useState(false);
+  const [warp, setWarp] = useState<WarpResultItem[] | null>(null);
 
-  const [campaignModalOpen, setCampaignModalOpen] = useState(false);
-  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
-
-  const [irlModalOpen, setIrlModalOpen] = useState(false);
-  const [editingIrl, setEditingIrl] = useState<IrlReward | null>(null);
-
-  const [warpResults, setWarpResults] = useState<WarpResultItem[] | null>(null);
+  const { state, act } = game;
 
   const focus = useFocusSession({
-    focusCapsuleEnabled: store.state?.settings.focusCapsuleEnabled ?? true,
-    onFocusComplete: store.completeFocusSession,
+    focusCapsuleEnabled: state?.settings.focusCapsuleEnabled ?? true,
+    onFocusComplete: async (questId, minutes) => {
+      act((s, n) => actions.completeFocusSession(s, n, questId, minutes), { present: "reward" });
+    },
   });
 
+  const today = state ? cycleDay(game.now, state.settings.dailyResetHour) : "";
+
+  const openMission = useCallback(
+    (quest: Quest | null, d: Partial<MissionDefaults> = {}) =>
+      setMission({ quest, defaults: { kind: d.kind ?? "side", campaignId: d.campaignId ?? null, dueDate: d.dueDate === undefined ? today : d.dueDate } }),
+    [today]
+  );
+
+  const missionHandlers = useMemo(
+    () => ({
+      onComplete: (id: string) => act((s, n) => actions.completeMission(s, n, id)),
+      onStep: (id: string, delta: number) => act((s, n) => actions.stepMission(s, n, id, delta)),
+      onToggleObjective: (q: string, sub: string) => act((s, n) => actions.toggleObjective(s, n, q, sub)),
+      onFocus: (q: Quest) => void focus.startFocus(q),
+      onEdit: (q: Quest) => openMission(q),
+    }),
+    [act, focus.startFocus, openMission]
+  );
+
   const badges = useMemo(() => {
-    const s = store.state;
-    if (!s) return {};
-
-    const dailyReady =
-      s.quests.filter((q) => q.kind === "daily" && q.completedAt && !q.claimedAt).length +
-      s.dailyChests.filter((c) => !c.claimed && s.dailyActivityPoints >= c.threshold).length;
-
-    const weeklyReady =
-      s.quests.filter((q) => q.kind === "weekly" && q.completedAt && !q.claimedAt).length +
-      s.weeklyChests.filter((c) => !c.claimed && s.weeklyActivityPoints >= c.threshold).length +
-      Array.from({ length: s.profile.seasonLevel }, (_, i) => i + 1).filter(
-        (lv) => !s.profile.claimedSeasonLevels.includes(lv)
-      ).length;
-
-    const campaignReady = s.quests.filter(
-      (q) => (q.kind === "story" || q.kind === "side") && q.completedAt && !q.claimedAt
-    ).length;
-
-    const checkInReady = s.profile.lastCheckInCycle !== s.lastDailyCycle ? 1 : 0;
-
+    if (!state || !game.progress) return {};
+    const pct = game.progress.percent;
+    const p = state.profile;
     return {
-      dailies: dailyReady,
-      weeklies: weeklyReady,
-      campaigns: campaignReady,
-      commander: checkInReady,
-    };
-  }, [store.state]);
+      today: state.dailyChests.filter((c) => !c.claimed && pct >= c.threshold && !game.progress!.restDay).length,
+      week:
+        state.weeklyChests.filter((c) => !c.claimed && state.weeklyActivityPoints >= c.threshold).length +
+        Array.from({ length: p.seasonLevel }, (_, i) => i + 1).filter((l) => !p.claimedSeasonLevels.includes(l)).length,
+      story: state.campaigns.filter((c) => {
+        const ms = state.quests.filter((q) => q.campaignId === c.id);
+        return !c.arcBonusClaimed && ms.length > 0 && ms.every((q) => q.claimedAt);
+      }).length,
+      profile: p.lastCheckInCycle !== today ? 1 : 0,
+    } satisfies Partial<Record<TabId, number>>;
+  }, [state, game.progress, today]);
 
-  if (store.loading || !store.state) {
+  if (game.loading) return <div className="loading">QUESTS</div>;
+
+  if (game.needsOnboarding || !state) {
     return (
-      <div className="app-frame" style={{ alignItems: "center", justifyContent: "center" }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 13, letterSpacing: "0.08em", color: "var(--accent-primary)", fontWeight: 700 }}>
-            LOADING PLANNER...
-          </div>
-        </div>
-      </div>
+      <OnboardingFlow
+        notificationsSupported={!!game.capsuleStatus?.supported}
+        onRequestNotifications={async () => game.setCapsuleStatus(await capsuleApi.requestPermissions())}
+        onFinish={game.finishOnboarding}
+      />
     );
   }
 
-  const { state } = store;
-  const activeFocusQuest =
-    focus.session?.questId ? state.quests.find((q) => q.id === focus.session?.questId) ?? null : null;
-
-  const openNewQuest = (kind: QuestKind, campaignId: string | null = null) => {
-    setEditingQuest(null);
-    setQuestDefaultKind(kind);
-    setQuestDefaultCampaignId(campaignId);
-    setQuestModalOpen(true);
+  const ctx: ViewCtx = {
+    game,
+    today,
+    openMission,
+    openCampaign: (c) => setCampaign({ c }),
+    openReward: (r) => setReward({ r }),
+    openAi: setAi,
+    openHelp: () => setHelp(true),
+    startFocus: (q, m) => void focus.startFocus(q, m),
+    missionHandlers,
   };
 
+  const focusQuest = focus.session?.questId ? state.quests.find((q) => q.id === focus.session?.questId) ?? null : null;
+
   return (
-    <div className="app-frame">
-      <CommanderHeader profile={state.profile} onOpenWarp={() => setActiveTab("warp")} />
+    <div className="app">
+      <TopBar profile={state.profile} onOpenShop={() => setTab("shop")} />
 
-      <main className="main-scroll">
-        {activeTab === "dailies" && (
-          <DailiesView
-            state={state}
-            onToggleStep={(id, delta) => void store.toggleQuestStep(id, delta)}
-            onToggleSub={(qId, sId) => void store.toggleSubObjective(qId, sId)}
-            onClaimQuest={(id) => void store.claimQuest(id)}
-            onClaimChest={(threshold) => void store.claimChest(false, threshold)}
-            onClaimAll={() => void store.claimAll()}
-            onRedeemEncounter={() => void store.redeemEncounterPoint()}
-            onToggleDailyCapsule={() =>
-              void store.updateSettings(
-                { ...state.settings, dailyCapsuleEnabled: !state.settings.dailyCapsuleEnabled },
-                null
-              )
-            }
-            onStartFocus={(q) => void focus.startFocus(q)}
-            onOpenNewQuest={() => openNewQuest("daily")}
-            onEditQuest={(q) => {
-              setEditingQuest(q);
-              setQuestModalOpen(true);
-            }}
-          />
-        )}
-
-        {activeTab === "weeklies" && (
-          <WeekliesView
-            state={state}
-            onToggleStep={(id, delta) => void store.toggleQuestStep(id, delta)}
-            onToggleSub={(qId, sId) => void store.toggleSubObjective(qId, sId)}
-            onClaimQuest={(id) => void store.claimQuest(id)}
-            onClaimChest={(threshold) => void store.claimChest(true, threshold)}
-            onClaimSeasonTier={(lv) => void store.claimSeasonTier(lv)}
-            onStartFocus={(q) => void focus.startFocus(q)}
-            onOpenNewQuest={() => openNewQuest("weekly")}
-            onEditQuest={(q) => {
-              setEditingQuest(q);
-              setQuestModalOpen(true);
-            }}
-          />
-        )}
-
-        {activeTab === "campaigns" && (
-          <CampaignsView
-            state={state}
-            onToggleStep={(id, delta) => void store.toggleQuestStep(id, delta)}
-            onToggleSub={(qId, sId) => void store.toggleSubObjective(qId, sId)}
-            onClaimQuest={(id) => void store.claimQuest(id)}
-            onClaimCampaignBonus={(cId) => void store.claimCampaignBonus(cId)}
-            onStartFocus={(q) => void focus.startFocus(q)}
-            onNewCampaign={() => {
-              setEditingCampaign(null);
-              setCampaignModalOpen(true);
-            }}
-            onEditCampaign={(c) => {
-              setEditingCampaign(c);
-              setCampaignModalOpen(true);
-            }}
-            onNewQuestForCampaign={(cId) => openNewQuest(cId ? "story" : "side", cId)}
-            onEditQuest={(q) => {
-              setEditingQuest(q);
-              setQuestModalOpen(true);
-            }}
-          />
-        )}
-
-        {activeTab === "warp" && (
-          <WarpShopView
-            state={state}
-            catalog={store.catalog}
-            onRedeemIrl={(id) => void store.redeemIrlReward(id)}
-            onNewIrlReward={() => {
-              setEditingIrl(null);
-              setIrlModalOpen(true);
-            }}
-            onEditIrlReward={(r) => {
-              setEditingIrl(r);
-              setIrlModalOpen(true);
-            }}
-            onConvertShards={(count) => void store.convertShardsToTickets(count)}
-            onWarp={async (count) => {
-              const res = await store.performWarp(count);
-              if (res) {
-                setWarpResults(res.results);
-                return res.results;
-              }
-              return null;
-            }}
-            onEquipCosmetic={(id) => void store.equipCosmetic(id)}
-            onBuyDustItem={(sku) => void store.buyDustItem(sku)}
-          />
-        )}
-
-        {activeTab === "commander" && (
-          <CommanderView
-            state={state}
-            capsuleStatus={store.capsuleStatus}
-            onClaimCheckIn={() => void store.claimCheckIn()}
-            onRequestCapsulePermissions={() => void store.requestCapsulePermissions()}
-            onOpenLiveUpdateSettings={() => void capsuleApi.openLiveUpdateSettings()}
-            onTestFocusCapsule={() => void focus.startFocus(null, 5)}
-            onSaveSettings={(settings, name) => void store.updateSettings(settings, name)}
-            onExportJson={store.exportStateJson}
-            onImportJson={store.importStateJson}
-          />
-        )}
+      <main className="main" key={tab}>
+        {tab === "today" && <TodayView {...ctx} />}
+        {tab === "week" && <WeekView {...ctx} />}
+        {tab === "story" && <StoryView {...ctx} />}
+        {tab === "shop" && <ShopView {...ctx} onWarp={setWarp} />}
+        {tab === "profile" && <ProfileView {...ctx} />}
       </main>
 
       {focus.session && !focus.overlayOpen && (
-        <FocusMiniBar
-          session={focus.session}
-          onExpand={() => focus.setOverlayOpen(true)}
-          onTogglePause={() => void focus.togglePause()}
-          onStop={() => void focus.stopFocus()}
-        />
+        <FocusBar session={focus.session} onExpand={() => focus.setOverlayOpen(true)} onTogglePause={() => void focus.togglePause()} />
       )}
 
-      <BottomNav activeTab={activeTab} onSelect={setActiveTab} badges={badges} />
+      {game.toast && !focus.session && (
+        <div className="toast" role="status">
+          <span>{game.toast}</span>
+        </div>
+      )}
+      {game.undo && !game.toast && !focus.session && game.overlays.length === 0 && (
+        <div className="toast" role="status">
+          <span>Passed · {game.undo.label}</span>
+          <button type="button" onClick={game.undoLast}>
+            Undo
+          </button>
+        </div>
+      )}
+
+      <TabBar active={tab} onSelect={setTab} badges={badges} />
 
       <FocusOverlay
         session={focus.session}
         open={focus.overlayOpen}
-        quest={activeFocusQuest}
-        capsuleEnabled={state.settings.focusCapsuleEnabled}
+        quest={focusQuest}
         onMinimize={() => focus.setOverlayOpen(false)}
         onTogglePause={() => void focus.togglePause()}
         onComplete={() => void focus.completeNow()}
         onStop={() => void focus.stopFocus()}
-        onToggleSubObjective={(qId, sId) => void store.toggleSubObjective(qId, sId)}
+        onToggleObjective={(q, sub) => act((s, n) => actions.toggleObjective(s, n, q, sub))}
       />
 
-      <QuestEditorModal
-        open={questModalOpen}
-        initialQuest={editingQuest}
-        defaultKind={questDefaultKind}
-        defaultCampaignId={questDefaultCampaignId}
+      <MissionEditor
+        open={!!mission}
+        initial={mission?.quest ?? null}
+        defaults={mission?.defaults ?? { kind: "side", campaignId: null, dueDate: today }}
         campaigns={state.campaigns}
-        onClose={() => setQuestModalOpen(false)}
-        onSave={store.upsertQuest}
-        onDelete={store.deleteQuest}
+        today={today}
+        onClose={() => setMission(null)}
+        onSave={(p: UpsertQuestPayload) => !!act((s, n) => actions.upsertQuest(s, n, p), { toast: p.id ? "Mission updated" : "Mission added" })}
+        onDelete={(id) => act((s, n) => actions.deleteQuest(s, n, id), { toast: "Mission deleted" })}
+        onBreakdown={(title, notes, apply) => setAi({ mode: "breakdown", title, notes, apply })}
       />
 
-      <CampaignEditorModal
-        open={campaignModalOpen}
-        initialCampaign={editingCampaign}
-        onClose={() => setCampaignModalOpen(false)}
-        onSave={store.upsertCampaign}
-        onDelete={store.deleteCampaign}
+      <CampaignEditor
+        open={!!campaign}
+        initial={campaign?.c ?? null}
+        onClose={() => setCampaign(null)}
+        onSave={(p) => !!act((s, n) => actions.upsertCampaign(s, n, p))}
+        onDelete={(id) => act((s, n) => actions.deleteCampaign(s, n, id), { toast: "Story deleted" })}
       />
 
-      <IrlRewardModal
-        open={irlModalOpen}
-        initialReward={editingIrl}
-        onClose={() => setIrlModalOpen(false)}
-        onSave={store.upsertIrlReward}
-        onDelete={store.deleteIrlReward}
+      <RewardEditor
+        open={!!reward}
+        initial={reward?.r ?? null}
+        onClose={() => setReward(null)}
+        onSave={(p) => !!act((s, n) => actions.upsertIrlReward(s, n, p))}
+        onDelete={(id) => act((s, n) => actions.deleteIrlReward(s, n, id))}
       />
 
-      <RewardBurstModal rewards={store.rewardBurst} onClose={() => store.setRewardBurst(null)} />
+      <AiAssistSheet
+        request={ai}
+        state={state}
+        now={game.now}
+        today={today}
+        onClose={() => setAi(null)}
+        onImport={(ms) => {
+          act((s, n) => ms.reduce((acc, m) => actions.upsertQuest(acc.state, n, m), { state: s, rewards: null, events: [] } as ReturnType<typeof actions.upsertQuest>), {
+            toast: `${ms.length} mission${ms.length === 1 ? "" : "s"} added`,
+          });
+        }}
+      />
 
-      <WarpRevealOverlay results={warpResults} onClose={() => setWarpResults(null)} />
-
-      {store.toast && <div className="toast-banner">{store.toast}</div>}
+      <HowItWorks open={help} onClose={() => setHelp(false)} />
+      <WarpReveal results={warp} onClose={() => setWarp(null)} />
+      <OverlayHost overlay={game.overlays[0]} onDismiss={game.dismissOverlay} />
     </div>
   );
 }
-
-export default App;
