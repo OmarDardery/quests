@@ -36,6 +36,9 @@ Every feature, free, with no tiers or limits. Quests is open source under GPL-3.
 WORKS WITH YOUR AI
 Write everything on your mind, send it to Claude, ChatGPT or Gemini with one tap, and share the reply back. Every task arrives with dates, repeats, lists and steps. Set it up once and you can brain dump right inside your AI app. No API keys, and Quests never sends anything itself.
 
+YOUR COLOURS
+Five palettes in light and dark, or your wallpaper's colours on Android 12 and later. The floating island follows along.
+
 FLOATING ISLAND
 A small pill under the status bar shows what's next: "in 25 min · Call mum". Swipe right to finish, left for the next task, tap to open today's list, add and edit anything without leaving the app you're in. Prefer something smaller? Switch to an edge bubble you can drag anywhere.
 
@@ -66,7 +69,7 @@ Questions: quests-support@dardery.work
 |---|---|
 | App icon 512×512 | `store/graphics/icon-512.png` |
 | Feature graphic 1024×500 | `store/graphics/feature-1024x500.png` |
-| Phone screenshots 1080×1920 | `store/screenshots/1-today.png` … `7-dark.png` (upload in this order) |
+| Phone screenshots 1080×1920 | `store/screenshots/1-today.png` … `8-palettes.png` (upload in this order) |
 
 Tip: add 1–2 screenshots of the floating island and the share sheet taken on your phone; the web preview can't show them.
 

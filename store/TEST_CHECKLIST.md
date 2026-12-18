@@ -72,3 +72,11 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] **Keep the island running** opens App info; set Battery to Unrestricted; the row disappears.
 - [ ] Export backup → save to Drive; Restore → pick it → data returns.
 - [ ] Light and dark theme: island colours look right in both.
+
+## Palettes
+
+- [ ] Settings → General → tap each palette (Quests, Sage, Plum, Graphite, Dusk) in light and in dark → the app recolours at once; text stays easy to read.
+- [ ] Android 12+: **Wallpaper** appears; pick it → colours match your wallpaper. Change the wallpaper, reopen Quests → colours update.
+- [ ] Android 11 or older: no Wallpaper option.
+- [ ] With the island open, change the palette → the island recolours on its next update without restarting.
+- [ ] Capsule and reminder notifications use the palette's accent colour.

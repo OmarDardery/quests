@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-12-18
+
+- **Palettes.** Settings → General → pick Quests, Sage, Plum, Graphite or Dusk, each in light and dark. On Android 12 and later, **Wallpaper** uses your phone's wallpaper colours.
+- The floating island and notifications follow your palette.
+- Every palette is checked for readable text; if your wallpaper's colours would be hard to read, Quests uses its own colours instead.
+
 ## 1.5.0 — 2026-12-18
 
 - **New Brain dump.** Write everything down, then tap **Claude**, **ChatGPT** or **Gemini** (whichever you have installed) and the app opens with the prompt already typed in. When it replies, select the reply → Share → **Add to Quests** and every task is added, with dates, times, repeats, lists and subtasks. Pasting the reply into Brain dump still works, with a list to pick from.

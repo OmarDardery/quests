@@ -1684,7 +1684,8 @@ input[type="time"].input-plain {
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  padding: 10px 12px 12px 52px;
+  justify-content: space-between;
+  padding: 10px 12px 12px;
   scrollbar-width: none;
 }
 .palettes::-webkit-scrollbar {
@@ -1696,7 +1697,7 @@ input[type="time"].input-plain {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: 64px;
+  width: 56px;
   padding: 4px 0;
   background: none;
   color: var(--label-2);

@@ -24,7 +24,7 @@ Quests keeps your day in a small "island" under the status bar: what's next, a l
 | **Today** | Overdue, open and completed tasks with a progress ring. Swipe right to complete, left to delete, undo for 5 seconds |
 | **Upcoming** | The next 14 days, later tasks and tasks with no date |
 | **Streak** | Grows on days you finish everything. Shields (2 to start, 3 at most, +1 every 7 days) cover a missed day |
-| **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, Newsreader + Geist type, spring animations, native Android haptics |
+| **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, or pick a palette (Sage, Plum, Graphite, Dusk, or your wallpaper's colours on Android 12+); the island follows it. Newsreader + Geist type, spring animations, native Android haptics |
 | **Brain dump** | Write everything down and send it to Claude, ChatGPT or Gemini with the prompt typed in. Share the reply back (Share → Add to Quests) and every task is added. A Claude skill and GPT/Gem instructions let you brain dump right in the AI app. No API keys; Quests sends nothing itself |
 
 ## How it compares
