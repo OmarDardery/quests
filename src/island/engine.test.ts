@@ -210,6 +210,13 @@ describe("day planner", () => {
     expect(req(planned())).toEqual({ sleep: { from: "23:00", to: "07:00", suggest: { date: "2026-12-17", time: "07:30" } } });
     expect(req(demo())).toEqual({ sleep: null });
   });
+  it("view carries the arc dial", () => {
+    const d = view(demo(), NOON).dial;
+    expect(d.from).toBe(NOON - 2 * 3600_000);
+    expect(d.to).toBe(NOON + 4 * 3600_000);
+    expect(d.now).toBe(NOON);
+    expect(Array.isArray(d.marks)).toBe(true);
+  });
   it("island disrupt action", () => {
     const r = act(planned(), NOON, { type: "disrupt", kind: "off" });
     expect(r.state.disruptions).toHaveLength(1);

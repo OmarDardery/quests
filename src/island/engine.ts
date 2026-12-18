@@ -3,7 +3,7 @@
  * Android plugin in a JavaScript sandbox, so the island and the app share one set of rules.
  * Everything here is plain data in, plain data out.
  */
-import { AppState, DayPhase, DisruptionKind, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
+import { AppState, DayPhase, DialModel, DisruptionKind, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
 import {
   addShared, applyQueue, completeTask, deleteTask, disrupt, toggleSubtask, uncompleteTask, undoDisruption, upsertTask, type ActionResult,
 } from "../engine/actions";
@@ -15,6 +15,7 @@ import { parseQuick } from "../engine/quickParse";
 import { buildSchedule, instantInCycle, islandSettings } from "../engine/notifications";
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
 import { DISRUPT_NAMES, disruptionLabel, phaseAt, sleepConflict } from "../engine/planner";
+import { arcWindow, dialFor } from "../engine/dial";
 import type { Task } from "../types/quests";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -58,6 +59,8 @@ export interface IslandView {
   all: IslandTask[];
   settings: IslandSettings;
   phase: DayPhase;
+  /** The panel's mini dial: now −2 h to now +4 h. */
+  dial: DialModel;
   /** Disrupt today for today, if any, with its card text. */
   disruption: { kind: DisruptionKind; label: string } | null;
 }
@@ -166,6 +169,7 @@ export function view(state: AppState, nowMs: number): IslandView {
     all: [...s.tasks].sort(byTime).map((t) => shape(t, day, false)),
     settings: islandSettings(s),
     phase: phaseAt(s, nowMs),
+    dial: dialFor(s, nowMs, arcWindow(nowMs).from, arcWindow(nowMs).to),
     disruption: (() => {
       const d = disruptionOn(s, day);
       return d ? { kind: d.kind, label: disruptionLabel(d) } : null;

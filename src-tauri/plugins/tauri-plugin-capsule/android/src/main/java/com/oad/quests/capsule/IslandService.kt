@@ -211,6 +211,7 @@ class IslandService : Service() {
 
     // Live panel views, updated in place so typing isn't interrupted.
     private var panelRing: RingView? = null
+    private var panelDial: DialView? = null
     private var panelTitle: TextView? = null
     private var panelSub: TextView? = null
     private var panelList: LinearLayout? = null
@@ -507,6 +508,7 @@ class IslandService : Service() {
 
     private fun clearPanelRefs() {
         panelRing = null
+        panelDial = null
         panelTitle = null
         panelSub = null
         panelList = null
@@ -1327,6 +1329,9 @@ class IslandService : Service() {
         head.addView(iconButton(R.drawable.ic_island_up, "Close") { collapse() }, LinearLayout.LayoutParams(dp(36f), dp(36f)).apply { marginStart = dp(6f) })
         card.addView(head)
 
+        val dial = DialView(this, palette)
+        card.addView(dial, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40f)).apply { topMargin = dp(6f) })
+
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
@@ -1366,6 +1371,7 @@ class IslandService : Service() {
         val chipsRow = chipRow(card)
 
         panelRing = ring
+        panelDial = dial
         panelTitle = title
         panelSub = sub
         panelList = list
@@ -1382,6 +1388,7 @@ class IslandService : Service() {
     private fun fillPanel(m: IslandModel) {
         val allDone = m.open.isEmpty() && m.total > 0
         panelRing?.set(progressOf(m), if (allDone) success else accent)
+        panelDial?.set(m.dial)
         panelTitle?.text = when {
             m.open.isNotEmpty() -> "${m.open.size} left today"
             m.total == 0 -> "Nothing due today"

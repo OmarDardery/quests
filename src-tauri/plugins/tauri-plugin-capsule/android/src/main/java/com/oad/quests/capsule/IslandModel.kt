@@ -130,6 +130,7 @@ internal data class IslandModel(
     val full: Boolean,
     val phase: IslandPhase? = null,
     val disruption: IslandDisruption? = null,
+    val dial: IslandDial? = null,
 ) {
     /** Can be ticked off now: one-offs any time, repeating tasks only when due today. */
     fun checkable(t: IslandTask): Boolean = !t.done && (t.repeat == null || open.any { it.id == t.id } || overdue.any { it.id == t.id })
@@ -197,6 +198,7 @@ internal data class IslandModel(
                 prefs = IslandPrefs.from(v.optJSONObject("settings")),
                 full = true,
                 phase = IslandPhase.from(v.optJSONObject("phase")),
+                dial = IslandDial.from(v.optJSONObject("dial")),
                 disruption = v.optJSONObject("disruption")?.let { IslandDisruption(it.optString("kind"), it.optString("label")) },
             )
         }
