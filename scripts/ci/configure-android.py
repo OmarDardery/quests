@@ -19,8 +19,8 @@ KEYSTORE_PROPS = ANDROID / "keystore.properties"
 
 SIGNING_BLOCK = """    signingConfigs {
         create("release") {
-            val props = java.util.Properties()
-            props.load(java.io.FileInputStream(rootProject.file("keystore.properties")))
+            val props = Properties()
+            props.load(FileInputStream(rootProject.file("keystore.properties")))
             storeFile = file(props.getProperty("storeFile"))
             storePassword = props.getProperty("password")
             keyAlias = props.getProperty("keyAlias")
@@ -54,6 +54,10 @@ def main() -> int:
             print("error: release buildType not found in build.gradle.kts", file=sys.stderr)
             return 1
         text = new
+        # Inside android { }, `java.` resolves to the Java plugin extension, so import the JDK classes.
+        for imp in ("import java.util.Properties", "import java.io.FileInputStream"):
+            if not re.search(rf"^{re.escape(imp)}\s*$", text, re.M):
+                text = imp + "\n" + text
         print("release signing configured")
     GRADLE.write_text(text, encoding="utf-8")
     print("sdk levels set: compile 36, min 26, target 36")
