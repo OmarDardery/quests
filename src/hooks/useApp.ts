@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionResult, applyRollover, bootState, createInitialState, dailyProgress, StarterPack } from "../engine";
+import { actions, ActionResult, applyRollover, bootState, createInitialState, cycleDay as cycleDayOf, dailyProgress, StarterList } from "../engine";
 import { buildSchedule } from "../engine/notifications";
 import { capsuleApi } from "../lib/bridge";
-import { feedback } from "../lib/feedback";
+import { configureFeedback, doneSound, haptic } from "../lib/haptics";
 import { loadRaw, saveRaw } from "../lib/persist";
 import { AppState, CapsuleStatus, ThemeChoice } from "../types/quests";
 
@@ -57,9 +57,12 @@ export function useApp() {
         if (cancelled) return;
         setCapsuleStatus(cap);
         try {
-          const booted = bootState(raw, new Date());
-          if (booted) commit(booted);
-          else setNeedsOnboarding(true);
+          let booted = bootState(raw, new Date());
+          if (booted) {
+            const queued = await capsuleApi.drainQueue().catch(() => []);
+            if (queued.length) booted = actions.applyQueue(booted, new Date(), queued).state;
+            commit(booted);
+          } else setNeedsOnboarding(true);
         } catch (err) {
           // Never fall through to onboarding: it would overwrite the unreadable save.
           setBootError({ message: err instanceof Error ? err.message : String(err), raw });
@@ -85,6 +88,21 @@ export function useApp() {
     if (applyRollover(next, t)) commit(next);
   }, [commit]);
 
+  /** Apply anything done from notifications (Done / Add buttons) while the app wasn't looking. */
+  const drain = useCallback(async () => {
+    const queued = await capsuleApi.drainQueue().catch(() => []);
+    const cur = stateRef.current;
+    if (!queued.length || !cur) return;
+    const r = actions.applyQueue(cur, new Date(), queued);
+    commit(r.state);
+  }, [commit]);
+
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    void capsuleApi.onQueueChanged(() => void drain()).then((f) => (off = f));
+    return () => off?.();
+  }, [drain]);
+
   const refreshCapsuleStatus = useCallback(async () => {
     const s = await capsuleApi.getStatus().catch(() => null);
     if (s) setCapsuleStatus(s);
@@ -96,6 +114,7 @@ export function useApp() {
     const onVis = () => {
       if (document.visibilityState === "visible") {
         tick();
+        void drain();
         void refreshCapsuleStatus();
       }
     };
@@ -104,14 +123,18 @@ export function useApp() {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [tick, refreshCapsuleStatus]);
+  }, [tick, refreshCapsuleStatus, drain]);
 
-  // Theme: light (cream), dark (navy), or follow the system.
+  useEffect(() => {
+    if (state) configureFeedback({ haptics: state.settings.hapticsEnabled, sounds: state.settings.soundsEnabled });
+  }, [state?.settings.hapticsEnabled, state?.settings.soundsEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Theme: light, dark, or follow the system.
   const themeChoice: ThemeChoice = state?.settings.theme ?? "system";
   const theme = themeChoice === "system" ? (systemDark ? "dark" : "light") : themeChoice;
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0B1724" : "#F7F2E8");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#F2F2F7");
   }, [theme]);
 
   // Toast auto-hide
@@ -149,18 +172,17 @@ export function useApp() {
         result = fn(cur, new Date());
       } catch (err) {
         setToast(err instanceof Error ? err.message : String(err));
-        feedback.haptic("error", cur.settings);
+        haptic("error");
         return null;
       }
       commit(result.state);
-      const s = result.state.settings;
       if (result.events.includes("day-cleared")) {
-        feedback.haptic("success", s);
-        feedback.sound("clear", s);
-        setToast("All done for today. Streak +1 at reset.");
+        haptic("success");
+        doneSound(true);
+        setToast("All done for today");
       } else if (result.events.includes("done")) {
-        feedback.haptic("light", s);
-        feedback.sound("done", s);
+        haptic("success");
+        doneSound();
       }
       if (opts.undoLabel) setUndo({ prev: cur, label: opts.undoLabel, expiresAt: Date.now() + UNDO_MS });
       if (opts.toast) setToast(opts.toast);
@@ -176,8 +198,8 @@ export function useApp() {
   }, [undo, commit]);
 
   const finishOnboarding = useCallback(
-    (name: string, pack: StarterPack) => {
-      const s = createInitialState(new Date(), pack, name);
+    (starters: StarterList[], examples: boolean) => {
+      const s = createInitialState(new Date(), starters, examples);
       s.settings.onboarded = true;
       commit(s);
       setNeedsOnboarding(false);
@@ -199,6 +221,7 @@ export function useApp() {
     [commit]
   );
 
+  const today = state ? actionsToday(state, now) : "";
   const progress = useMemo(() => (state ? dailyProgress(state, now) : null), [state, now]);
 
   return {
@@ -212,6 +235,7 @@ export function useApp() {
       setNeedsOnboarding(true);
     },
     progress,
+    today,
     theme,
     capsuleStatus,
     setCapsuleStatus,
@@ -227,3 +251,7 @@ export function useApp() {
 }
 
 export type AppModel = ReturnType<typeof useApp>;
+
+function actionsToday(state: AppState, now: Date) {
+  return cycleDayOf(now, state.settings.dailyResetHour);
+}

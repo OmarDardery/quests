@@ -4,18 +4,14 @@
 
 First release.
 
-- **A plain to-do and routine app with a status-bar counter.** Four tabs: Today, Upcoming, Projects, Settings. Cream light and navy dark themes, or follow the system.
-- **Three kinds of task.** To-dos happen once and can have a due date. Routines repeat every day, on chosen weekdays, every N days or monthly, and can sit in a morning, afternoon or evening slot. Weekly tasks happen once a week and do not count toward the day.
-- **A fair daily percentage.** It counts only what is due today. Overdue to-dos stay visible but never count against you. Tasks can be light, normal or heavy.
-- **Streak and shields.**
-  - The streak grows only on 100% days.
-  - Shields (2 to start, 3 at most, one more every 7 cleared days) cover a missed day.
-  - Days with nothing scheduled never break the streak.
-  - Missed days are replayed correctly when you come back after a few days away.
-- **Android Live Update** on Android 16 ("2 left · 4h" next to the clock), with a progress notification on Android 8–15.
-- **Reminders that keep working.** Per-task reminders and an end-of-day warning, delivered through exact alarms that survive a reboot.
-- **Focus timer** with its own live countdown.
-- **AI hand-off to your Claude or ChatGPT app:** turn a messy list into tasks, break a task into steps, or review your day.
-- **A walkthrough on first launch** that explains tasks, the streak and every notification, then asks for permissions. Replay it any time from Settings → How it works.
+- **Lists you define** (Chores, Routine, Study, anything) with a colour and icon, replacing fixed task kinds and projects.
+- **Repeat anything:** daily, weekdays, weekends, weekly, monthly, yearly, or every N days / weeks on chosen weekdays / months / years.
+- **Quick add in one line:** "Laundry every sat at 10am #chores".
+- **A capsule with buttons.** Done, Next and Add work from the notification; reminders have Done and Snooze 1 h. The capsule stays correct for 7 days even if the app is never opened.
+- **Apple-style design:** grouped lists, large titles, a floating tab bar, spring animations, swipe actions and native haptics.
+- **Streak and shields.** The streak grows on days you finish everything; shields (2 to start, 3 at most, one more every 7 days) cover a missed day.
+- **AI hand-off** to your Claude or ChatGPT app for brain dumps and task breakdowns.
+- **Walkthrough** with a live capsule demo, starter lists and permissions; replay from Settings.
 - **Backup export and restore.** Saves from earlier builds are migrated automatically.
+- Removed: focus timer, task weights, time-of-day slots, repeat counts and the day review.
 - **Signed release builds** published to GitHub Releases.

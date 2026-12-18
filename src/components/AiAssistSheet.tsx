@@ -1,29 +1,26 @@
 import { Check, ClipboardPaste, ExternalLink, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  buildBrainDumpPrompt, buildBreakdownPrompt, buildDebriefPrompt, parseTasksReply, parseObjectivesReply,
-  Provider, PROVIDER_HOME, providerUrl,
+  buildBrainDumpPrompt, buildBreakdownPrompt, parseTasksReply, parseObjectivesReply, Provider, PROVIDER_HOME, providerUrl,
 } from "../engine/ai";
+import { describeRepeat } from "../engine/schedule";
+import { dayLabel } from "../lib/format";
 import { openExternal } from "../lib/bridge";
 import { AppState, UpsertTaskPayload } from "../types/quests";
 import { Sheet } from "./Sheet";
 
 export type AiRequest =
   | { mode: "dump" }
-  | { mode: "debrief" }
   | { mode: "breakdown"; title: string; notes: string; apply: (steps: string[]) => void };
 
 interface Props {
   request: AiRequest | null;
   state: AppState;
-  now: Date;
   today: string;
   onClose: () => void;
   onImport: (tasks: UpsertTaskPayload[]) => void;
 }
 
-const KIND_LABEL = { routine: "Routine", todo: "To-do", weekly: "Weekly" } as const;
-const WEIGHT_LABEL = { 1: "light", 2: "normal", 3: "heavy" } as const;
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -34,7 +31,7 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export function AiAssistSheet({ request, state, now, today, onClose, onImport }: Props) {
+export function AiAssistSheet({ request, state, today, onClose, onImport }: Props) {
   const [dump, setDump] = useState("");
   const [reply, setReply] = useState("");
   const [sent, setSent] = useState<Provider | null>(null);
@@ -52,29 +49,26 @@ export function AiAssistSheet({ request, state, now, today, onClose, onImport }:
 
   const prompt = useMemo(() => {
     if (!request) return "";
-    if (request.mode === "dump") return buildBrainDumpPrompt(dump, today);
-    if (request.mode === "breakdown") return buildBreakdownPrompt(request.title, request.notes);
-    return buildDebriefPrompt(state, now);
-  }, [request, dump, today, state, now]);
+    if (request.mode === "dump") return buildBrainDumpPrompt(dump, today, state);
+    return buildBreakdownPrompt(request.title, request.notes);
+  }, [request, dump, today, state]);
 
   const parsed = useMemo(() => {
-    if (!request || !reply.trim() || request.mode === "debrief") return null;
+    if (!request || !reply.trim()) return null;
     try {
-      if (request.mode === "dump") return { kind: "tasks" as const, ...parseTasksReply(reply, today) };
+      if (request.mode === "dump") return { kind: "tasks" as const, ...parseTasksReply(reply, today, state) };
       const list = parseObjectivesReply(reply);
       if (!list.length) throw new Error("Couldn't find any steps in that reply.");
       return { kind: "objectives" as const, list };
     } catch (e) {
       return { kind: "error" as const, message: e instanceof Error ? e.message : String(e) };
     }
-  }, [reply, request, today]);
+  }, [reply, request, today, state]);
   const shownError = error ?? (parsed?.kind === "error" ? parsed.message : null);
 
   useEffect(() => {
     if (parsed?.kind === "tasks") setPicked(parsed.tasks.map(() => true));
   }, [parsed]);
-
-  if (!request) return null;
 
   const send = async (p: Provider) => {
     const ok = await copy(prompt);
@@ -92,27 +86,31 @@ export function AiAssistSheet({ request, state, now, today, onClose, onImport }:
     }
   };
 
-  const title = request.mode === "dump" ? "Brain dump" : request.mode === "breakdown" ? "Break it down" : "Day review";
-  const canSend = request.mode !== "dump" || dump.trim().length > 2;
+  const title = request?.mode === "breakdown" ? "Break It Down" : "Brain Dump";
+  const canSend = request?.mode !== "dump" || dump.trim().length > 2;
 
-  let footer = null;
+  let action: { label: string; run: () => void } | null = null;
   if (parsed?.kind === "tasks") {
     const n = picked.filter(Boolean).length;
-    footer = (
-      <button type="button" className="btn btn--primary btn--block" disabled={!n} onClick={() => { onImport(parsed.tasks.filter((_, i) => picked[i])); onClose(); }}>
-        Add {n} task{n === 1 ? "" : "s"}
-      </button>
-    );
-  } else if (parsed?.kind === "objectives" && request.mode === "breakdown") {
-    footer = (
-      <button type="button" className="btn btn--primary btn--block" onClick={() => { request.apply(parsed.list); onClose(); }}>
-        Use {parsed.list.length} steps
-      </button>
-    );
+    if (n) action = { label: `Add ${n}`, run: () => (onImport(parsed.tasks.filter((_, i) => picked[i])), onClose()) };
+  } else if (parsed?.kind === "objectives" && request?.mode === "breakdown") {
+    const r = request;
+    action = { label: `Use ${parsed.list.length}`, run: () => (r.apply(parsed.list), onClose()) };
   }
 
   return (
-    <Sheet open title={title} onClose={onClose} footer={footer}>
+    <Sheet
+      open={!!request}
+      onClose={onClose}
+      label={title}
+      tall
+      header={{
+        left: <button type="button" className="link" onClick={onClose}>Cancel</button>,
+        title,
+        right: <button type="button" className="link link--bold" disabled={!action} onClick={() => action?.run()}>{action?.label ?? "Add"}</button>,
+      }}
+    >
+      {request && (<div className="ai">
       {request.mode === "dump" && (
         <div className="field">
           <label htmlFor="ai-dump">Everything on your mind: chores, errands, goals. Messy is fine.</label>
@@ -137,11 +135,6 @@ export function AiAssistSheet({ request, state, now, today, onClose, onImport }:
           </div>
         </div>
       )}
-      {request.mode === "debrief" && (
-        <p className="muted" style={{ fontSize: 14 }}>
-          Sends today's progress to your AI for a short recap and one tip for tomorrow. You read it there; nothing comes back into the app.
-        </p>
-      )}
 
       <div className="field">
         <span className="field__label">1 · Send to your AI app</span>
@@ -161,7 +154,7 @@ export function AiAssistSheet({ request, state, now, today, onClose, onImport }:
         )}
       </div>
 
-      {request.mode !== "debrief" && (
+      {(
         <div className="field">
           <div className="spread">
             <label htmlFor="ai-reply" className="field__label">
@@ -188,10 +181,13 @@ export function AiAssistSheet({ request, state, now, today, onClose, onImport }:
               </span>
               <span style={{ flex: 1 }}>
                 <span style={{ fontWeight: 600, display: "block" }}>{m.title}</span>
-                <span className="label">
-                  {KIND_LABEL[m.kind]}
-                  {m.dueDate ? ` · due ${m.dueDate}` : ""}
-                  {m.checklist.length ? ` · ${m.checklist.length} steps` : ""} · {WEIGHT_LABEL[m.weight]}
+                <span className="footnote">
+                  {[
+                    m.repeat ? describeRepeat(m.repeat, m.date) : m.date ? dayLabel(m.date, today) : "No date",
+                    m.time,
+                    state.lists.find((l) => l.id === m.listId)?.name,
+                    m.subtasks.length ? `${m.subtasks.length} steps` : null,
+                  ].filter(Boolean).join(" · ")}
                 </span>
               </span>
             </button>
@@ -206,6 +202,7 @@ export function AiAssistSheet({ request, state, now, today, onClose, onImport }:
           ))}
         </ol>
       )}
+      </div>)}
     </Sheet>
   );
 }

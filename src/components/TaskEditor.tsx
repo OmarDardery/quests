@@ -1,19 +1,19 @@
-import { Plus, Sparkles, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Project, RepeatRule, Slot, Task, TaskKind, UpsertTaskPayload, Weight } from "../types/quests";
-import { Sheet } from "./Sheet";
-
-export interface TaskDefaults {
-  kind: TaskKind;
-  projectId: string | null;
-  dueDate: string | null;
-}
+import { CalendarDays, ChevronRight, Clock, Plus, Repeat as RepeatIcon, Sparkles, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ReactNode, useEffect, useState } from "react";
+import { describeRepeat } from "../engine/schedule";
+import { dayLabel } from "../lib/format";
+import { haptic } from "../lib/haptics";
+import { Repeat, Task, TaskList, UpsertTaskPayload } from "../types/quests";
+import { ListBadge } from "./icons";
+import { RepeatPicker } from "./RepeatPicker";
+import { Sheet, Switch } from "./Sheet";
 
 interface Props {
   open: boolean;
-  initial: Task | null;
-  defaults: TaskDefaults;
-  projects: Project[];
+  task: Task | null;
+  draft: UpsertTaskPayload | null;
+  lists: TaskList[];
   today: string;
   onClose: () => void;
   onSave: (p: UpsertTaskPayload) => boolean;
@@ -21,295 +21,240 @@ interface Props {
   onBreakdown: (title: string, notes: string, apply: (steps: string[]) => void) => void;
 }
 
-const KINDS: { id: TaskKind; label: string; hint: string }[] = [
-  { id: "todo", label: "To-do", hint: "Do it once. Give it a date to put it on that day." },
-  { id: "routine", label: "Routine", hint: "Repeats on a schedule and counts toward that day." },
-  { id: "weekly", label: "Weekly", hint: "Do it once a week, any day. Resets each week." },
-];
-const SLOTS: { id: Slot; label: string }[] = [
-  { id: "morning", label: "Morning" },
-  { id: "afternoon", label: "Afternoon" },
-  { id: "evening", label: "Evening" },
-  { id: "anytime", label: "Anytime" },
-];
-const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const WEIGHTS: { w: Weight; label: string }[] = [
-  { w: 1, label: "Light" },
-  { w: 2, label: "Normal" },
-  { w: 3, label: "Heavy" },
-];
+type Open = "date" | "time" | "repeat" | "list" | null;
 
-type RepeatMode = RepeatRule["type"];
+function Expand({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          className="expand"
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ type: "spring", stiffness: 420, damping: 40 }}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
-export function TaskEditor({ open, initial, defaults, projects, today, onClose, onSave, onDelete, onBreakdown }: Props) {
-  const [kind, setKind] = useState<TaskKind>("todo");
+export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, onBreakdown }: Props) {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
-  const [mode, setMode] = useState<RepeatMode>("daily");
-  const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4]);
-  const [every, setEvery] = useState(2);
-  const [monthDay, setMonthDay] = useState(1);
-  const [slot, setSlot] = useState<Slot>("anytime");
-  const [reminder, setReminder] = useState("");
-  const [due, setDue] = useState("");
-  const [projectId, setProjectId] = useState<string | null>(null);
-  const [weight, setWeight] = useState<Weight>(2);
-  const [target, setTarget] = useState(1);
-  const [checklist, setChecklist] = useState<string[]>([]);
-  const [focus, setFocus] = useState(25);
+  const [date, setDate] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const [listId, setListId] = useState<string | null>(null);
+  const [subtasks, setSubtasks] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<Open>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    const t = initial;
-    setKind(t?.kind ?? defaults.kind);
-    setTitle(t?.title ?? "");
-    setNotes(t?.notes ?? "");
-    const r = t?.repeat ?? { type: "daily" as const };
-    setMode(r.type);
-    setDays(r.type === "weekdays" ? r.days : [0, 1, 2, 3, 4]);
-    setEvery(r.type === "interval" ? r.every : 2);
-    setMonthDay(r.type === "monthly" ? r.day : Number(today.slice(8)));
-    setSlot(t?.slot ?? "anytime");
-    setReminder(t?.reminderTime ?? "");
-    setDue(t ? t.dueDate ?? "" : defaults.dueDate ?? "");
-    setProjectId(t?.projectId ?? defaults.projectId);
-    setWeight(t?.weight ?? 2);
-    setTarget(t?.targetCount ?? 1);
-    setChecklist(t?.checklist.map((c) => c.title) ?? []);
-    setFocus(t?.focusMinutes ?? 25);
+    const src = task
+      ? { title: task.title, notes: task.notes, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title) }
+      : draft ?? { title: "", notes: "", date: today, time: null, repeat: null, listId: null, subtasks: [] };
+    setTitle(src.title);
+    setNotes(src.notes);
+    setDate(src.date);
+    setTime(src.time);
+    setRepeat(src.repeat);
+    setListId(src.listId);
+    setSubtasks(src.subtasks);
+    setExpanded(null);
     setConfirmDelete(false);
-  }, [open, initial, defaults, today]);
+  }, [open, task, draft, today]);
 
-  const repeat = (): RepeatRule => {
-    switch (mode) {
-      case "weekdays":
-        return { type: "weekdays", days: days.length ? [...days].sort() : [0] };
-      case "interval":
-        return { type: "interval", every: Math.max(2, every), anchor: initial?.repeat?.type === "interval" ? initial.repeat.anchor : today };
-      case "monthly":
-        return { type: "monthly", day: Math.min(31, Math.max(1, monthDay)) };
-      default:
-        return { type: "daily" };
-    }
+  const list = lists.find((l) => l.id === listId) ?? null;
+  const toggleExpand = (o: Open) => {
+    haptic("selection");
+    setExpanded((cur) => (cur === o ? null : o));
   };
-
   const save = () => {
     const ok = onSave({
-      id: initial?.id ?? null,
+      id: task?.id ?? null,
       title,
       notes,
-      kind,
-      projectId,
-      weight,
-      targetCount: target,
-      checklist,
-      focusMinutes: focus,
-      dueDate: kind === "todo" ? due || null : null,
-      repeat: kind === "routine" ? repeat() : null,
-      slot,
-      reminderTime: reminder || null,
+      listId,
+      date: repeat ? date ?? today : date,
+      time,
+      repeat,
+      subtasks,
     });
     if (ok) onClose();
   };
 
-  const footer = (
-    <>
-      {initial && (
-        <button
-          type="button"
-          className={`btn ${confirmDelete ? "btn--danger" : "btn--icon"}`}
-          onClick={() => {
-            if (!confirmDelete) return setConfirmDelete(true);
-            onDelete(initial.id);
-            onClose();
-          }}
-          aria-label="Delete task"
-        >
-          <Trash2 size={17} />
-          {confirmDelete && "Tap again to delete"}
-        </button>
-      )}
-      <button type="button" className="btn btn--primary" style={{ flex: 1 }} onClick={save} disabled={!title.trim()}>
-        {initial ? "Save" : "Add task"}
-      </button>
-    </>
-  );
-
   return (
-    <Sheet open={open} title={initial ? "Edit task" : "New task"} onClose={onClose} footer={footer}>
-      <div className="field">
-        <label htmlFor="t-title">Task</label>
-        <input id="t-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Clean the kitchen" maxLength={80} autoFocus={!initial} />
-      </div>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      label={task ? "Task details" : "New task"}
+      tall
+      header={{
+        left: <button type="button" className="link" onClick={onClose}>Cancel</button>,
+        title: task ? "Details" : "New Task",
+        right: <button type="button" className="link link--bold" disabled={!title.trim()} onClick={save}>Done</button>,
+      }}
+    >
+      <ul className="group">
+        <li className="cell cell--input">
+          <input className="input-plain input-plain--title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" />
+        </li>
+        <li className="cell cell--input">
+          <textarea className="input-plain" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes" aria-label="Notes" />
+        </li>
+      </ul>
 
-      <div className="field">
-        <span className="field__label">Type</span>
-        <div className="seg" role="group" aria-label="Type">
-          {KINDS.map((k) => (
-            <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>
-              {k.label}
+      <ul className="group">
+        <li>
+          <div className="cell">
+            <span className="tile-icon" style={{ background: "var(--red)" }}><CalendarDays size={16} /></span>
+            <button type="button" className="cell__main" onClick={() => date && toggleExpand("date")}>
+              <span className="cell__label">{repeat ? "Starts" : "Date"}</span>
+              {date && <span className="cell__sub tint">{dayLabel(date, today)}</span>}
             </button>
-          ))}
-        </div>
-        <span className="hint">{KINDS.find((k) => k.id === kind)?.hint}</span>
-      </div>
-
-      {kind === "routine" && (
-        <div className="field">
-          <span className="field__label">Repeats</span>
-          <div className="choices">
-            {(
-              [
-                ["daily", "Every day"],
-                ["weekdays", "On days"],
-                ["interval", "Every N days"],
-                ["monthly", "Monthly"],
-              ] as const
-            ).map(([id, label]) => (
-              <button key={id} type="button" className="choice" aria-pressed={mode === id} onClick={() => setMode(id)}>
-                {label}
-              </button>
-            ))}
+            <Switch
+              checked={!!date}
+              label="Date"
+              onChange={(on) => {
+                if (!on && repeat) return;
+                setDate(on ? today : null);
+                setExpanded(on ? "date" : null);
+              }}
+            />
           </div>
-          {mode === "weekdays" && (
-            <div className="choices">
-              {DAYS.map((d, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className="choice choice--round"
-                  aria-pressed={days.includes(i)}
-                  aria-label={DAY_NAMES[i]}
-                  onClick={() => setDays((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]))}
-                >
-                  {d}
+          <Expand open={expanded === "date" && !!date}>
+            <div className="cell cell--input">
+              <input type="date" className="input-plain" value={date ?? ""} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Date" />
+            </div>
+          </Expand>
+        </li>
+        <li>
+          <div className="cell">
+            <span className="tile-icon" style={{ background: "var(--blue)" }}><Clock size={16} /></span>
+            <button type="button" className="cell__main" onClick={() => time && toggleExpand("time")}>
+              <span className="cell__label">Time</span>
+              {time && <span className="cell__sub tint">{time} · reminder</span>}
+            </button>
+            <Switch
+              checked={!!time}
+              label="Time"
+              onChange={(on) => {
+                setTime(on ? "09:00" : null);
+                setExpanded(on ? "time" : null);
+              }}
+            />
+          </div>
+          <Expand open={expanded === "time" && !!time}>
+            <div className="cell cell--input">
+              <input type="time" className="input-plain" value={time ?? ""} onChange={(e) => setTime(e.target.value || null)} aria-label="Time" />
+            </div>
+          </Expand>
+        </li>
+        <li>
+          <button type="button" className="cell" onClick={() => toggleExpand("repeat")}>
+            <span className="tile-icon" style={{ background: "var(--gray)" }}><RepeatIcon size={16} /></span>
+            <span className="cell__label">Repeat</span>
+            <span className="cell__value">{describeRepeat(repeat, date ?? today)}</span>
+            <ChevronRight size={18} className="cell__chev" data-open={expanded === "repeat"} />
+          </button>
+          <Expand open={expanded === "repeat"}>
+            <div className="expand__pad">
+              <RepeatPicker
+                value={repeat}
+                anchor={date ?? today}
+                onChange={(r) => {
+                  setRepeat(r);
+                  if (r && !date) setDate(today);
+                }}
+              />
+            </div>
+          </Expand>
+        </li>
+      </ul>
+
+      <ul className="group">
+        <li>
+          <button type="button" className="cell" onClick={() => toggleExpand("list")}>
+            <ListBadge list={list} size={28} />
+            <span className="cell__label">List</span>
+            <span className="cell__value">{list?.name ?? "None"}</span>
+            <ChevronRight size={18} className="cell__chev" data-open={expanded === "list"} />
+          </button>
+          <Expand open={expanded === "list"}>
+            <div className="option-grid expand__pad">
+              <button type="button" className="option option--list" aria-pressed={listId === null} onClick={() => (haptic("selection"), setListId(null), setExpanded(null))}>
+                <ListBadge list={null} size={22} />
+                <span>None</span>
+              </button>
+              {lists.map((l) => (
+                <button key={l.id} type="button" className="option option--list" aria-pressed={listId === l.id} onClick={() => (haptic("selection"), setListId(l.id), setExpanded(null))}>
+                  <ListBadge list={l} size={22} />
+                  <span>{l.name}</span>
                 </button>
               ))}
             </div>
-          )}
-          {mode === "interval" && (
-            <label className="inline-num">
-              Every
-              <input className="input" type="number" inputMode="numeric" min={2} max={60} value={every} onChange={(e) => setEvery(Number(e.target.value))} />
-              days, starting today
-            </label>
-          )}
-          {mode === "monthly" && (
-            <label className="inline-num">
-              On day
-              <input className="input" type="number" inputMode="numeric" min={1} max={31} value={monthDay} onChange={(e) => setMonthDay(Number(e.target.value))} />
-              of each month
-            </label>
-          )}
-        </div>
-      )}
+          </Expand>
+        </li>
+      </ul>
 
-      {kind === "todo" && (
-        <div className="field">
-          <label htmlFor="t-due">Due</label>
-          <div className="row" style={{ gap: 6 }}>
-            <input id="t-due" className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-            {due && (
-              <button type="button" className="btn btn--icon" onClick={() => setDue("")} aria-label="Remove due date">
+      <p className="group-title">Subtasks</p>
+      <ul className="group">
+        <AnimatePresence initial={false}>
+          {subtasks.map((s, i) => (
+            <motion.li key={i} className="cell cell--input" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
+              <span className="sub-dot" />
+              <input
+                className="input-plain"
+                value={s}
+                autoFocus={!s}
+                onChange={(e) => setSubtasks((list) => list.map((x, j) => (j === i ? e.target.value : x)))}
+                placeholder="Subtask"
+                aria-label={`Subtask ${i + 1}`}
+              />
+              <button type="button" className="icon-btn" aria-label="Remove subtask" onClick={() => setSubtasks((list) => list.filter((_, j) => j !== i))}>
                 <X size={16} />
               </button>
-            )}
-          </div>
-          <span className="hint">{due ? "Counts toward that day. If it slips, it waits at the top of Today." : "No date: it stays in Upcoming until you do it."}</span>
-        </div>
-      )}
-
-      {kind !== "weekly" && (
-        <div className="grid-2">
-          <div className="field">
-            <label htmlFor="t-slot">Time of day</label>
-            <select id="t-slot" className="select" value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-              {SLOTS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="t-rem">Reminder</label>
-            <div className="row" style={{ gap: 6 }}>
-              <input id="t-rem" className="input" type="time" value={reminder} onChange={(e) => setReminder(e.target.value)} />
-              {reminder && (
-                <button type="button" className="btn btn--icon" onClick={() => setReminder("")} aria-label="Remove reminder">
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {kind !== "weekly" && (
-        <div className="field">
-          <span className="field__label">Weight</span>
-          <div className="seg" role="group" aria-label="Weight">
-            {WEIGHTS.map((w) => (
-              <button key={w.w} type="button" aria-pressed={weight === w.w} onClick={() => setWeight(w.w)}>
-                {w.label}
-              </button>
-            ))}
-          </div>
-          <span className="hint">How much of the day's progress this task is worth.</span>
-        </div>
-      )}
-
-      <div className="field">
-        <label htmlFor="t-project">Project</label>
-        <select id="t-project" className="select" value={projectId ?? ""} onChange={(e) => setProjectId(e.target.value || null)}>
-          <option value="">None</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
+            </motion.li>
           ))}
-        </select>
-      </div>
-
-      <div className="grid-2">
-        <div className="field">
-          <label htmlFor="t-target">Times to do it</label>
-          <input id="t-target" className="input" type="number" inputMode="numeric" min={1} max={99} value={target} onChange={(e) => setTarget(Number(e.target.value))} />
-        </div>
-        <div className="field">
-          <label htmlFor="t-focus">Focus timer (min)</label>
-          <input id="t-focus" className="input" type="number" inputMode="numeric" min={5} max={240} value={focus} onChange={(e) => setFocus(Number(e.target.value))} />
-        </div>
-      </div>
-
-      <div className="field">
-        <div className="spread">
-          <span className="field__label">Checklist</span>
-          <button type="button" className="btn btn--sm btn--quiet" onClick={() => onBreakdown(title, notes, (list) => setChecklist(list))} disabled={!title.trim()}>
-            <Sparkles size={14} /> Break down with AI
+        </AnimatePresence>
+        <li>
+          <button type="button" className="cell tint" onClick={() => (haptic("light"), setSubtasks((l) => [...l, ""]))}>
+            <Plus size={18} /> <span className="cell__label tint">Add subtask</span>
           </button>
-        </div>
-        <div className="stack" style={{ gap: 6 }}>
-          {checklist.map((o, i) => (
-            <div key={i} className="row" style={{ gap: 6 }}>
-              <input className="input" value={o} onChange={(e) => setChecklist((cur) => cur.map((x, j) => (j === i ? e.target.value : x)))} aria-label={`Step ${i + 1}`} />
-              <button type="button" className="btn btn--icon" onClick={() => setChecklist((cur) => cur.filter((_, j) => j !== i))} aria-label="Remove step">
-                <X size={16} />
-              </button>
-            </div>
-          ))}
-          <button type="button" className="btn btn--sm" onClick={() => setChecklist((cur) => [...cur, ""])}>
-            <Plus size={14} /> Add step
+        </li>
+        <li>
+          <button type="button" className="cell tint" disabled={!title.trim()} onClick={() => onBreakdown(title, notes, (steps) => setSubtasks(steps))}>
+            <Sparkles size={18} /> <span className="cell__label tint">Break down with AI</span>
           </button>
-        </div>
-      </div>
+        </li>
+      </ul>
 
-      <div className="field">
-        <label htmlFor="t-notes">Notes</label>
-        <textarea id="t-notes" className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
-      </div>
+      {task && (
+        <ul className="group">
+          <li>
+            <button
+              type="button"
+              className="cell cell--center tone-red"
+              onClick={() => {
+                if (!confirmDelete) {
+                  haptic("selection");
+                  setConfirmDelete(true);
+                  return;
+                }
+                haptic("heavy");
+                onDelete(task.id);
+                onClose();
+              }}
+            >
+              {confirmDelete ? "Tap again to delete" : "Delete Task"}
+            </button>
+          </li>
+        </ul>
+      )}
     </Sheet>
   );
 }

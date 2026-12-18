@@ -1,0 +1,187 @@
+import { Bell, BellRing, ChevronRight, Clock, Download, Flame, HelpCircle, Moon, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { motion } from "motion/react";
+import { ReactNode, useState } from "react";
+import { Page } from "../components/Page";
+import { Sheet, Switch } from "../components/Sheet";
+import { actions } from "../engine";
+import { capsuleApi } from "../lib/bridge";
+import { haptic } from "../lib/haptics";
+import { AppSettings, ThemeChoice } from "../types/quests";
+import { ViewCtx } from "./shared";
+
+function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; color: string; label: string; sub?: string; children?: ReactNode; onClick?: () => void }) {
+  const inner = (
+    <>
+      <span className="tile-icon" style={{ background: color }}>{icon}</span>
+      <span className="cell__main">
+        <span className="cell__label">{label}</span>
+        {sub && <span className="cell__sub">{sub}</span>}
+      </span>
+      {children}
+    </>
+  );
+  return <li>{onClick ? <button type="button" className="cell" onClick={onClick}>{inner}</button> : <div className="cell">{inner}</div>}</li>;
+}
+
+const THEMES: { id: ThemeChoice; label: string }[] = [
+  { id: "system", label: "Auto" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+];
+
+export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => void; onBrainDump: () => void }) {
+  const { app } = ctx;
+  const state = app.state!;
+  const s = state.settings;
+  const cap = app.capsuleStatus;
+  const [restore, setRestore] = useState(false);
+  const [restoreText, setRestoreText] = useState("");
+  const update = (patch: Partial<AppSettings>) => app.act((st, now) => actions.updateSettings(st, now, { ...st.settings, ...patch }, null));
+
+  const exportBackup = async () => {
+    const json = JSON.stringify(state, null, 2);
+    try {
+      await navigator.clipboard.writeText(json);
+      app.setToast("Backup copied to the clipboard");
+    } catch {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      a.download = `quests-backup-${ctx.today}.json`;
+      a.click();
+      app.setToast("Backup downloaded");
+    }
+  };
+
+  return (
+    <Page title="Settings" back="Today" onBack={ctx.onBack}>
+      <div className="stats">
+        {[
+          { n: state.profile.streakDays, l: "Streak", icon: <Flame size={14} /> },
+          { n: state.profile.bestStreak, l: "Best" },
+          { n: state.profile.streakShields, l: "Shields", icon: <Shield size={13} /> },
+          { n: state.profile.totalDone, l: "Done" },
+        ].map((x) => (
+          <div key={x.l} className="stat">
+            <b>{x.n}{x.icon}</b>
+            <span>{x.l}</span>
+          </div>
+        ))}
+      </div>
+      <p className="footnote footnote--pad">Finish everything due in a day to grow your streak. A shield covers a missed day; you earn one every 7 days, up to 3.</p>
+
+      <p className="group-title">Notifications</p>
+      <ul className="group">
+        {cap?.supported && !cap.notificationsEnabled && (
+          <Row icon={<BellRing size={16} />} color="var(--red)" label="Allow notifications" sub="Needed for the counter and reminders" onClick={async () => app.setCapsuleStatus(await capsuleApi.requestPermissions())}>
+            <ChevronRight size={18} className="cell__chev" />
+          </Row>
+        )}
+        <Row icon={<Radio size={16} />} color="var(--blue)" label="Status-bar counter" sub="What's left today, with Done, Next and Add">
+          <Switch checked={s.dailyCapsuleEnabled} onChange={(v) => update({ dailyCapsuleEnabled: v })} label="Status-bar counter" />
+        </Row>
+        <Row icon={<Bell size={16} />} color="var(--red)" label="Reminders" sub="At a task's time">
+          <Switch checked={s.remindersEnabled} onChange={(v) => update({ remindersEnabled: v })} label="Reminders" />
+        </Row>
+        <Row icon={<Clock size={16} />} color="var(--orange)" label="End-of-day nudge" sub="If tasks are still open">
+          <select
+            className="select-plain"
+            value={s.eodWarningEnabled ? s.eodWarningHours : 0}
+            onChange={(e) => {
+              const h = Number(e.target.value);
+              update(h ? { eodWarningEnabled: true, eodWarningHours: h } : { eodWarningEnabled: false });
+            }}
+            aria-label="End-of-day nudge"
+          >
+            <option value={0}>Off</option>
+            {[1, 2, 3, 4, 6].map((h) => (
+              <option key={h} value={h}>{h} h before</option>
+            ))}
+          </select>
+        </Row>
+        {cap?.supported && (cap.sdkInt ?? 0) >= 31 && !cap.exactAlarmsAllowed && (
+          <Row icon={<Clock size={16} />} color="var(--gray)" label="On-time reminders" sub="Allow Alarms & reminders" onClick={() => void capsuleApi.openExactAlarmSettings()}>
+            <ChevronRight size={18} className="cell__chev" />
+          </Row>
+        )}
+        {cap?.supported && (
+          <Row icon={<Bell size={16} />} color="var(--gray)" label="Android notification settings" sub={(cap.sdkInt ?? 0) >= 36 ? (cap.promotedNotificationsEnabled ? "Live updates on" : "Turn on Live updates") : undefined} onClick={() => void capsuleApi.openLiveUpdateSettings()}>
+            <ChevronRight size={18} className="cell__chev" />
+          </Row>
+        )}
+      </ul>
+      {!cap?.supported && <p className="footnote footnote--pad">The counter and reminders run in the Android app.</p>}
+
+      <p className="group-title">General</p>
+      <ul className="group">
+        <Row icon={<Moon size={16} />} color="var(--indigo)" label="Appearance">
+          <div className="segmented segmented--sm" role="tablist">
+            {THEMES.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={s.theme === t.id} onClick={() => (haptic("selection"), update({ theme: t.id }))}>
+                {t.label}
+                {s.theme === t.id && <motion.span layoutId="seg-pill-theme" className="segmented__pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row icon={<Clock size={16} />} color="var(--gray)" label="New day starts at" sub="Late nights count toward the day before">
+          <select className="select-plain" value={s.dailyResetHour} onChange={(e) => update({ dailyResetHour: Number(e.target.value) })} aria-label="New day starts at">
+            {[0, 1, 2, 3, 4, 5, 6].map((h) => (
+              <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
+            ))}
+          </select>
+        </Row>
+        <Row icon={<Vibrate size={16} />} color="var(--pink)" label="Haptics">
+          <Switch checked={s.hapticsEnabled} onChange={(v) => update({ hapticsEnabled: v })} label="Haptics" />
+        </Row>
+        <Row icon={<Volume2 size={16} />} color="var(--pink)" label="Sounds">
+          <Switch checked={s.soundsEnabled} onChange={(v) => update({ soundsEnabled: v })} label="Sounds" />
+        </Row>
+      </ul>
+
+      <p className="group-title">Help</p>
+      <ul className="group">
+        <Row icon={<HelpCircle size={16} />} color="var(--blue)" label="How Quests works" onClick={ctx.onHelp}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+        <Row icon={<Sparkles size={16} />} color="var(--purple)" label="Brain dump with AI" sub="Turn a messy list into tasks" onClick={ctx.onBrainDump}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+      </ul>
+
+      <p className="group-title">Data</p>
+      <ul className="group">
+        <Row icon={<Upload size={16} />} color="var(--green)" label="Export backup" onClick={() => void exportBackup()}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+        <Row icon={<Download size={16} />} color="var(--green)" label="Restore backup" onClick={() => (setRestoreText(""), setRestore(true))}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+      </ul>
+      <p className="footnote footnote--pad">
+        Everything stays on this device. No account, no analytics, no servers. Quests {__APP_VERSION__}
+      </p>
+
+      <Sheet
+        open={restore}
+        onClose={() => setRestore(false)}
+        label="Restore backup"
+        header={{
+          left: <button type="button" className="link" onClick={() => setRestore(false)}>Cancel</button>,
+          title: "Restore",
+          right: (
+            <button type="button" className="link link--bold" disabled={!restoreText.trim()} onClick={() => (app.replaceState(restoreText), setRestore(false))}>
+              Restore
+            </button>
+          ),
+        }}
+      >
+        <p className="footnote">Paste a backup. It replaces everything in the app.</p>
+        <ul className="group">
+          <li className="cell cell--input">
+            <textarea className="input-plain mono" rows={8} value={restoreText} onChange={(e) => setRestoreText(e.target.value)} placeholder='{"schemaVersion": 5, ...}' aria-label="Backup" />
+          </li>
+        </ul>
+      </Sheet>
+    </Page>
+  );
+}

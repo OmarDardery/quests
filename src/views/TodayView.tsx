@@ -1,126 +1,127 @@
-import { Brain, ChevronDown, MessageSquareText, Moon, Sun, Sunrise, Sunset } from "lucide-react";
+import { ChevronDown, Flame, Plus, Settings, Shield } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { QuickAdd } from "../components/QuickAdd";
-import { TaskCard } from "../components/TaskCard";
-import { TodayHeader } from "../components/TodayHeader";
-import { actions, daysBetween, isDone, overdue, todayPool, weeklyTasks } from "../engine";
-import { Slot, Task } from "../types/quests";
+import { ProgressRing } from "../components/ProgressRing";
+import { TaskRow } from "../components/TaskRow";
+import { byTime, extraDoneToday, isDoneOn, overdue, poolFor } from "../engine";
+import { MAX_SHIELDS } from "../engine/seed";
+import { longDate } from "../lib/format";
+import { haptic } from "../lib/haptics";
 import { ViewCtx } from "./shared";
 
-const SLOTS: { id: Slot; label: string; Icon: typeof Sun }[] = [
-  { id: "morning", label: "Morning", Icon: Sunrise },
-  { id: "afternoon", label: "Afternoon", Icon: Sun },
-  { id: "evening", label: "Evening", Icon: Sunset },
-  { id: "anytime", label: "Anytime", Icon: Moon },
-];
-
-export function TodayView(ctx: ViewCtx) {
-  const { app, taskHandlers, today } = ctx;
+export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
+  const { app, today, lists, toggle, open, remove, add } = ctx;
   const state = app.state!;
-  const progress = app.progress!;
-  const now = app.now;
   const [showDone, setShowDone] = useState(false);
-
-  const pool = todayPool(state, now);
-  const doneToday = (t: Task) => isDone(t) && (t.kind !== "todo" || t.completedDay === today);
-  const pending = pool.filter((t) => !doneToday(t));
-  const done = pool.filter(doneToday);
-  const late = overdue(state, now);
-  const weekly = weeklyTasks(state);
-  const projects = new Map(state.projects.map((p) => [p.id, p]));
-
-  const card = (t: Task, extra: Partial<Parameters<typeof TaskCard>[0]> = {}) => (
-    <TaskCard key={t.id} task={t} done={isDone(t)} project={t.projectId ? projects.get(t.projectId) : undefined} {...taskHandlers} {...extra} />
+  const pool = poolFor(state, today).sort(byTime);
+  const openTasks = pool.filter((t) => !isDoneOn(t, today));
+  const doneTasks = [...pool.filter((t) => isDoneOn(t, today)), ...extraDoneToday(state, app.now)];
+  const late = overdue(state, app.now);
+  const p = app.progress!;
+  const listOf = (id: string | null) => (id ? lists.get(id) ?? null : null);
+  const row = (t: (typeof pool)[number], extra: { overdue?: boolean; showDate?: boolean } = {}) => (
+    <TaskRow
+      key={t.id}
+      task={t}
+      done={isDoneOn(t, today) || (!t.repeat && !!t.completedAt)}
+      today={today}
+      list={listOf(t.listId)}
+      onToggle={() => toggle(t)}
+      onOpen={() => open(t)}
+      onDelete={() => remove(t)}
+      {...extra}
+    />
   );
 
-  const hasRoutines = state.tasks.some((t) => t.kind === "routine");
+  const cleared = !p.restDay && p.remaining === 0;
+  const shields = state.profile.streakShields;
 
   return (
     <>
-      <header className="page-head">
-        <h1>Today</h1>
-        {state.profile.name && <span className="label">Hi, {state.profile.name}</span>}
-      </header>
-
-      <TodayHeader state={state} progress={progress} now={now} />
-
-      <QuickAdd
-        onAdd={(title, mode) =>
-          !!app.act((s, n) => actions.quickAdd(s, n, title, mode), { toast: mode === "today" ? "Added to today" : "Added as a daily routine" })
-        }
-      />
-
-      <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn btn--sm" style={{ flex: 1 }} onClick={() => ctx.openAi({ mode: "dump" })}>
-          <Brain size={15} /> Brain dump with AI
-        </button>
-        <button type="button" className="btn btn--sm" style={{ flex: 1 }} onClick={() => ctx.openAi({ mode: "debrief" })}>
-          <MessageSquareText size={15} /> Day review
+      <div className="page-top">
+        <span className="eyebrow">{longDate(today)}</span>
+        <button type="button" className="icon-btn icon-btn--fill" aria-label="Settings" onClick={() => (haptic("light"), ctx.onSettings())}>
+          <Settings size={20} />
         </button>
       </div>
+      <h1 className="large-title">Today</h1>
+
+      <motion.section className="summary" layout>
+        <div className="summary__ring">
+          <ProgressRing value={p.restDay ? 0 : p.percent / 100} color={cleared ? "var(--green)" : "var(--tint)"} />
+          <span className="summary__pct">{p.restDay ? "–" : `${p.percent}%`}</span>
+        </div>
+        <div className="summary__text">
+          <b>{p.restDay ? "Nothing due" : cleared ? "All done" : `${p.remaining} left`}</b>
+          <span>{p.restDay ? "Your streak is safe today" : `${p.done} of ${p.total} done`}</span>
+        </div>
+        <div className="summary__streak" aria-label={`Streak ${state.profile.streakDays} days, ${shields} shields`}>
+          <span className="streak">
+            <Flame size={16} /> {state.profile.streakDays}
+          </span>
+          <span className="shields">
+            {Array.from({ length: MAX_SHIELDS }, (_, i) => (
+              <Shield key={i} size={11} fill={i < shields ? "currentColor" : "none"} data-on={i < shields} />
+            ))}
+          </span>
+        </div>
+      </motion.section>
 
       {late.length > 0 && (
-        <section className="stack" aria-label="Overdue">
-          <div className="sec">
-            <span className="sec__title tone-warning">Overdue · {late.length}</span>
-            <span className="label">Not counted today</span>
-          </div>
-          {late.map((t) => {
-            const d = daysBetween(t.dueDate!, today);
-            return card(t, { dateLabel: d === 1 ? "Yesterday" : `${d} days late`, dateTone: "warning" });
-          })}
-        </section>
-      )}
-
-      {pool.length === 0 && late.length === 0 && (
-        <div className="empty">
-          <h3>{hasRoutines ? "Nothing due today" : "No tasks yet"}</h3>
-          <p>
-            {hasRoutines
-              ? "Nothing is scheduled today, so your streak is safe. Add a task above if you want one."
-              : "Add a task or routine above, or use Brain dump to turn a messy list into tasks."}
-          </p>
-        </div>
-      )}
-
-      {SLOTS.map(({ id, label, Icon }) => {
-        const items = pending.filter((t) => t.slot === id);
-        if (!items.length) return null;
-        return (
-          <section key={id} className="stack" aria-label={label}>
-            <div className="sec">
-              <span className="sec__title">
-                <Icon size={14} aria-hidden /> {label} · {items.length}
-              </span>
-            </div>
-            {items.map((t) => card(t))}
-          </section>
-        );
-      })}
-
-      {pending.length === 0 && pool.length > 0 && (
-        <div className="empty empty--ok">
-          <h3>All done</h3>
-          <p>Everything due today is finished. Your streak goes up at reset.</p>
-        </div>
-      )}
-
-      {weekly.length > 0 && (
-        <section className="stack" aria-label="This week">
-          <div className="sec">
-            <span className="sec__title">This week · {weekly.filter((t) => isDone(t)).length}/{weekly.length}</span>
-            <span className="label">Not counted daily</span>
-          </div>
-          {weekly.map((t) => card(t))}
-        </section>
-      )}
-
-      {done.length > 0 && (
         <>
-          <button type="button" className="done-toggle" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
-            Done today · {done.length} <ChevronDown size={15} style={{ transform: showDone ? "rotate(180deg)" : undefined }} />
+          <p className="group-title tone-red">Overdue</p>
+          <ul className="group">
+            <AnimatePresence initial={false}>{late.map((t) => row(t, { overdue: true, showDate: true }))}</AnimatePresence>
+          </ul>
+        </>
+      )}
+
+      {openTasks.length > 0 && (
+        <>
+          {late.length > 0 && <p className="group-title">Today</p>}
+          <ul className="group">
+            <AnimatePresence initial={false}>{openTasks.map((t) => row(t))}</AnimatePresence>
+          </ul>
+        </>
+      )}
+
+      {openTasks.length === 0 && (
+        <motion.div className="empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
+          {cleared ? (
+            <>
+              <motion.div className="empty__badge" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 400, damping: 15, delay: 0.1 }}>
+                <svg viewBox="0 0 24 24" width="34" height="34"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </motion.div>
+              <h3>All done for today</h3>
+              <p>Enjoy the rest of your day.</p>
+            </>
+          ) : (
+            <>
+              <h3>Nothing due today</h3>
+              <p>Add something, or enjoy the quiet.</p>
+              <button type="button" className="btn-small" onClick={() => add({ date: today, listId: null })}>
+                <Plus size={16} /> Add a task
+              </button>
+            </>
+          )}
+        </motion.div>
+      )}
+
+      {doneTasks.length > 0 && (
+        <>
+          <button type="button" className="disclosure" aria-expanded={showDone} onClick={() => (haptic("selection"), setShowDone((v) => !v))}>
+            <span>Completed · {doneTasks.length}</span>
+            <motion.span animate={{ rotate: showDone ? 180 : 0 }}>
+              <ChevronDown size={18} />
+            </motion.span>
           </button>
-          {showDone && <div className="stack">{done.map((t) => card(t))}</div>}
+          <AnimatePresence initial={false}>
+            {showDone && (
+              <motion.ul className="group" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
+                <AnimatePresence initial={false}>{doneTasks.map((t) => row(t))}</AnimatePresence>
+              </motion.ul>
+            )}
+          </AnimatePresence>
         </>
       )}
     </>

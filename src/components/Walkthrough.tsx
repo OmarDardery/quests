@@ -1,274 +1,241 @@
-import { AlarmClock, ArrowLeft, Bell, BookOpen, Briefcase, Check, Dumbbell, Flame, Home, Radio, Repeat, Shield, Sparkles } from "lucide-react";
+import { Bell, Check, ChevronLeft, Clock, Repeat as RepeatIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useState } from "react";
-import { StarterPack } from "../engine";
+import { LIST_COLORS, STARTERS, StarterList } from "../engine/seed";
+import { haptic } from "../lib/haptics";
 import { CapsuleStatus } from "../types/quests";
+import { ListBadge } from "./icons";
+import { Switch } from "./Sheet";
 
 interface Props {
-  /** "setup" runs the whole first-run flow; "replay" shows only the explainer screens. */
   mode: "setup" | "replay";
   capsule: CapsuleStatus | null;
+  onFinish: (starters: StarterList[], examples: boolean) => void;
+  onClose?: () => void;
   onRequestNotifications?: () => Promise<void>;
   onOpenExactAlarms?: () => Promise<void>;
   onOpenLiveUpdates?: () => Promise<void>;
-  onFinish: (name: string, pack: StarterPack) => void;
-  onClose?: () => void;
 }
 
-const PACKS: { id: StarterPack; title: string; sub: string; Icon: typeof Home }[] = [
-  { id: "home", title: "Home", sub: "Chores: dishes, laundry, bills", Icon: Home },
-  { id: "work", title: "Work", sub: "Inbox, deep work, shut-down", Icon: Briefcase },
-  { id: "student", title: "Study", sub: "Notes, study blocks, flashcards", Icon: BookOpen },
-  { id: "fitness", title: "Fitness", sub: "Mobility, training, water", Icon: Dumbbell },
-  { id: "blank", title: "Start empty", sub: "Add your own tasks", Icon: Sparkles },
-];
-
-function MockTask({ title, meta, done = false }: { title: string; meta: ReactNode; done?: boolean }) {
+function CapsuleMock() {
+  const [done, setDone] = useState(0);
+  const tasks = [
+    { t: "Dishes", c: LIST_COLORS.orange, l: "Chores" },
+    { t: "Flashcards", c: LIST_COLORS.blue, l: "Study" },
+    { t: "Call the dentist", c: LIST_COLORS.green, l: "Personal" },
+  ];
+  const cur = tasks[done] ?? null;
+  const left = tasks.length - done;
   return (
-    <div className="task task--mock" data-done={done} aria-hidden>
-      <span className="check" data-on={done}>
-        <Check size={16} strokeWidth={3} />
-      </span>
-      <div className="task__body">
-        <span className="task__title">{title}</span>
-        <div className="task__meta">{meta}</div>
+    <div className="mock-phone">
+      <div className="mock-status">
+        <span>9:41</span>
+        <motion.span key={left} className="mock-chip" initial={{ scale: 0.8 }} animate={{ scale: 1 }}>
+          <Check size={11} strokeWidth={3} /> {left ? `${left} left` : "Done"}
+        </motion.span>
+      </div>
+      <div className="mock-notif">
+        <div className="mock-notif__app"><span className="mock-app-dot" /> Quests · {done}/{tasks.length}</div>
+        <AnimatePresence mode="wait">
+          <motion.div key={cur?.t ?? "done"} className="mock-notif__text" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.18 }}>
+            <b>{cur ? cur.t : "All done"}</b>
+            <span>{cur ? `${left} left · ${cur.l}` : "3 of 3"}</span>
+          </motion.div>
+        </AnimatePresence>
+        <div className="mock-bar">
+          {tasks.map((x, i) => (
+            <i key={i} style={{ background: x.c, opacity: i < done ? 1 : 0.28 }} />
+          ))}
+        </div>
+        <div className="mock-actions">
+          <button type="button" onClick={() => (haptic("success"), setDone((d) => (d + 1) % (tasks.length + 1)))}>Done</button>
+          <button type="button" onClick={() => haptic("selection")}>Next</button>
+          <button type="button" onClick={() => haptic("selection")}>Add</button>
+        </div>
+      </div>
+      <p className="mock-caption">Try the Done button</p>
+    </div>
+  );
+}
+
+function QuickAddMock() {
+  return (
+    <div className="mock-qa">
+      <div className="mock-qa__input">Laundry every sat at 10am #chores</div>
+      <div className="chips">
+        <span className="chip" data-on="true"><RepeatIcon size={14} /> Weekly on Sat</span>
+        <span className="chip" data-on="true"><Clock size={14} /> 10:00</span>
+        <span className="chip" data-on="true"><ListBadge list={{ color: "orange", icon: "home" }} size={16} /> Chores</span>
       </div>
     </div>
   );
 }
 
-function Explainers(): { key: string; title: ReactNode; lead: string; art: ReactNode }[] {
-  return [
+interface Step {
+  key: string;
+  art: ReactNode;
+  title: string;
+  lead: string;
+}
+
+export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates }: Props) {
+  const [i, setI] = useState(0);
+  const [dir, setDir] = useState(1);
+  const [starters, setStarters] = useState<StarterList[]>(["chores", "routine", "personal"]);
+  const [examples, setExamples] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const explainers: Step[] = [
     {
       key: "welcome",
-      title: (
-        <>
-          Quests<span className="dot">.</span>
-        </>
-      ),
-      lead: "A to-do list for your tasks and routines, with a live counter in your status bar.",
-      art: (
-        <div className="wt-art">
-          <MockTask title="Make the bed" meta={<span>Morning</span>} done />
-          <MockTask title="Dishes" meta={<span><Repeat size={11} /> Every day</span>} />
-          <MockTask title="Call the dentist" meta={<span>Today</span>} />
-        </div>
-      ),
-    },
-    {
-      key: "kinds",
-      title: "Three kinds of task",
-      lead: "To-dos happen once. Routines repeat on the days you pick. Weekly tasks happen once a week, any day.",
-      art: (
-        <div className="wt-art">
-          <MockTask title="Renew passport" meta={<><span className="pill">To-do</span><span>Fri 20 Dec</span></>} />
-          <MockTask title="Laundry" meta={<><span className="pill">Routine</span><span><Repeat size={11} /> Wed · Sat</span></>} />
-          <MockTask title="Deep clean one room" meta={<><span className="pill">Weekly</span><span>This week</span></>} />
-        </div>
-      ),
-    },
-    {
-      key: "today",
-      title: "Clear the day",
-      lead: "Today counts what's due today. Hit 100% and your streak grows at reset. A shield covers a missed day, and you earn a new one every 7 days. Days with nothing due never break it.",
-      art: (
-        <div className="panel wt-today" aria-hidden>
-          <div className="spread">
-            <span className="label">Wednesday</span>
-            <span className="streak">
-              <Flame size={15} /> <span className="num">12</span>
-              <span className="shields">
-                <Shield size={13} fill="currentColor" data-on />
-                <Shield size={13} fill="currentColor" data-on />
-                <Shield size={13} />
-              </span>
-            </span>
-          </div>
-          <div className="today-head__pct">
-            <b>60</b>
-            <span>%</span>
-          </div>
-          <div className="bar">
-            <i style={{ transform: "scaleX(0.6)" }} />
-          </div>
-          <div className="today-head__status label">
-            <span>2 left</span>
-            <span>Resets in 9h 12m</span>
-          </div>
-        </div>
-      ),
+      art: <img src="/icon.svg" alt="" className="wt-icon" onError={(e) => (e.currentTarget.style.display = "none")} />,
+      title: "Quests",
+      lead: "A simple to-do list that lives in your status bar. Open the app to plan. Tick things off from anywhere.",
     },
     {
       key: "capsule",
-      title: "Live in your status bar",
-      lead: "On Android 16 your day shows as a live chip next to the clock: tasks left and time until reset. Older Android versions show the same as a regular notification. The focus timer gets one too.",
-      art: (
-        <div className="wt-phone" aria-hidden>
-          <div className="wt-statusbar">
-            <span className="num">9:41</span>
-            <span className="wt-chip">
-              <Radio size={11} /> 2 left · 4h
-            </span>
-            <span className="wt-sb-right" />
-          </div>
-          <div className="wt-notif">
-            <div className="spread">
-              <span className="label">Quests · Streak 12d</span>
-            </div>
-            <b>Today · 60%</b>
-            <span className="muted">2 tasks left · resets in 4h 05m</span>
-            <div className="bar bar--light">
-              <i style={{ transform: "scaleX(0.6)" }} />
-            </div>
-          </div>
-        </div>
-      ),
+      art: <CapsuleMock />,
+      title: "Today, next to the clock",
+      lead: "The counter shows what's left today. Done ticks off the task shown, Next skips to another, and Add lets you type a new one without opening the app.",
     },
     {
-      key: "reminders",
-      title: "Reminders that arrive",
-      lead: "Give any task a reminder time. If the day isn't done, you get a heads-up 3 hours before reset. Reminders are set again after your phone restarts.",
-      art: (
-        <div className="wt-art">
-          <div className="wt-notif" aria-hidden>
-            <span className="label">
-              <Bell size={11} /> Quests · 18:00
-            </span>
-            <b>Dishes</b>
-            <span className="muted">Scheduled for today</span>
-          </div>
-          <div className="wt-notif" aria-hidden>
-            <span className="label">
-              <AlarmClock size={11} /> Quests · 01:00
-            </span>
-            <b>Day ends in 3h</b>
-            <span className="muted">2 tasks left today · 12-day streak at stake</span>
-          </div>
-        </div>
-      ),
+      key: "add",
+      art: <QuickAddMock />,
+      title: "Add in one line",
+      lead: "Type naturally. Dates, times, repeats like “every 2 weeks” and #lists are picked up as you type. Reminders arrive at the time you set, with Done and Snooze.",
     },
   ];
-}
-
-export function Walkthrough({ mode, capsule, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onFinish, onClose }: Props) {
-  const explainers = Explainers();
-  const needsPermissions = mode === "setup" && !!capsule?.supported;
-  const steps = explainers.length + (mode === "setup" ? 1 : 0) + (needsPermissions ? 1 : 0);
-  const [i, setI] = useState(0);
-  const [name, setName] = useState("");
-  const [pack, setPack] = useState<StarterPack>("home");
-  const [busy, setBusy] = useState(false);
-
-  const isSetup = mode === "setup" && i === explainers.length;
-  const isPerms = needsPermissions && i === explainers.length + 1;
-  const last = i === steps - 1;
-  const finish = () => (mode === "setup" ? onFinish(name, pack) : onClose?.());
-  const next = () => (last ? finish() : setI(i + 1));
-
+  const setup = mode === "setup";
+  const perms = setup && !!capsule?.supported;
+  const total = explainers.length + (setup ? 1 : 0) + (perms ? 1 : 0);
+  const last = i === total - 1;
+  const go = (n: number) => {
+    haptic("selection");
+    setDir(n > i ? 1 : -1);
+    setI(n);
+  };
+  const next = () => {
+    if (!last) return go(i + 1);
+    haptic("success");
+    if (setup) onFinish(starters, examples);
+    else onClose?.();
+  };
   const ex = explainers[i];
+  const isLists = setup && i === explainers.length;
+  const isPerms = perms && i === explainers.length + 1;
+
   return (
     <div className="wt" role="dialog" aria-label="How Quests works">
       <div className="wt__top">
         {i > 0 ? (
-          <button type="button" className="btn btn--icon" onClick={() => setI(i - 1)} aria-label="Back">
-            <ArrowLeft size={18} />
+          <button type="button" className="icon-btn" onClick={() => go(i - 1)} aria-label="Back">
+            <ChevronLeft size={24} />
           </button>
         ) : (
-          <span style={{ width: 44 }} />
+          <span className="icon-btn" />
         )}
-        <div className="wt__dots" aria-label={`Step ${i + 1} of ${steps}`}>
-          {Array.from({ length: steps }, (_, n) => (
-            <i key={n} data-on={n <= i} />
+        <div className="wt__dots" aria-label={`Step ${i + 1} of ${total}`}>
+          {Array.from({ length: total }, (_, n) => (
+            <motion.i key={n} animate={{ width: n === i ? 20 : 7, opacity: n === i ? 1 : 0.35 }} />
           ))}
         </div>
         {mode === "replay" ? (
-          <button type="button" className="btn btn--sm btn--quiet" onClick={onClose}>
-            Close
-          </button>
+          <button type="button" className="link" onClick={onClose}>Close</button>
         ) : i < explainers.length ? (
-          <button type="button" className="btn btn--sm btn--quiet" onClick={() => setI(explainers.length)}>
-            Skip
-          </button>
+          <button type="button" className="link" onClick={() => go(explainers.length)}>Skip</button>
         ) : (
-          <span style={{ width: 44 }} />
+          <span className="icon-btn" />
         )}
       </div>
 
-      {ex && (
-        <div className="wt__page" key={ex.key}>
-          <div className="wt__art">{ex.art}</div>
-          <h1 className={ex.key === "welcome" ? "wt__name" : undefined}>{ex.title}</h1>
-          <p className="wt__lead">{ex.lead}</p>
-        </div>
-      )}
-
-      {isSetup && (
-        <div className="wt__page" key="setup">
-          <h1>Set up</h1>
-          <div className="field">
-            <label htmlFor="wt-name">Your name</label>
-            <input id="wt-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Optional" maxLength={24} autoComplete="given-name" />
-          </div>
-          <div className="field">
-            <span className="field__label">Starter tasks</span>
-            <div className="stack" style={{ gap: 8 }}>
-              {PACKS.map(({ id, title, sub, Icon }) => (
-                <button key={id} type="button" className="option" aria-pressed={pack === id} onClick={() => setPack(id)}>
-                  <Icon size={20} aria-hidden />
-                  <span>
-                    <b>{title}</b>
-                    <span className="muted">{sub}</span>
+      <AnimatePresence mode="wait" custom={dir} initial={false}>
+        <motion.div
+          key={i}
+          className="wt__page"
+          custom={dir}
+          initial={{ opacity: 0, x: 40 * dir }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -40 * dir }}
+          transition={{ type: "spring", stiffness: 420, damping: 40 }}
+        >
+          {ex && (
+            <>
+              <div className="wt__art">{ex.art}</div>
+              <h1 className={ex.key === "welcome" ? "wt__name" : undefined}>{ex.title}</h1>
+              <p className="wt__lead">{ex.lead}</p>
+            </>
+          )}
+          {isLists && (
+            <>
+              <h1>Your lists</h1>
+              <p className="wt__lead">Group tasks however you think. Pick a few to start; you can rename, recolour and add more any time.</p>
+              <ul className="group">
+                {(Object.keys(STARTERS) as StarterList[]).map((k) => {
+                  const s = STARTERS[k];
+                  const on = starters.includes(k);
+                  return (
+                    <li key={k}>
+                      <button
+                        type="button"
+                        className="cell"
+                        aria-pressed={on}
+                        onClick={() => {
+                          haptic("selection");
+                          setStarters((cur) => (on ? cur.filter((x) => x !== k) : [...cur, k]));
+                        }}
+                      >
+                        <ListBadge list={s} size={30} />
+                        <span className="cell__label">{s.name}</span>
+                        <span className="pick" data-on={on}>{on && <Check size={14} strokeWidth={3} />}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <ul className="group">
+                <li className="cell">
+                  <span className="cell__main">
+                    <span className="cell__label">Add a few examples</span>
+                    <span className="cell__sub">Like “Dishes, daily at 20:00”. Delete them any time.</span>
                   </span>
-                </button>
-              ))}
-            </div>
-            <span className="hint">Edit or delete any of them later.</span>
-          </div>
-        </div>
-      )}
-
-      {isPerms && (
-        <div className="wt__page" key="perms">
-          <h1>Turn on notifications</h1>
-          <p className="wt__lead">Quests needs these for the status-bar counter and reminders. Nothing leaves your phone.</p>
-          <div className="stack" style={{ gap: 8 }}>
-            <PermRow
-              title="Notifications"
-              sub="Status-bar counter, reminders, focus timer"
-              ok={!!capsule?.notificationsEnabled}
-              busy={busy}
-              onClick={async () => {
-                setBusy(true);
-                await onRequestNotifications?.();
-                setBusy(false);
-              }}
-            />
-            {(capsule?.sdkInt ?? 0) >= 31 && (
-              <PermRow
-                title="Alarms & reminders"
-                sub="So reminders fire on the minute"
-                ok={!!capsule?.exactAlarmsAllowed}
-                busy={busy}
-                onClick={() => onOpenExactAlarms?.() ?? Promise.resolve()}
-              />
-            )}
-            {(capsule?.sdkInt ?? 0) >= 36 && (
-              <PermRow
-                title="Live updates"
-                sub="Lets the counter sit next to the clock"
-                ok={!!capsule?.promotedNotificationsEnabled}
-                busy={busy}
-                onClick={() => onOpenLiveUpdates?.() ?? Promise.resolve()}
-              />
-            )}
-          </div>
-          <span className="hint">You can change these later in Settings.</span>
-        </div>
-      )}
+                  <Switch checked={examples} onChange={setExamples} label="Add examples" />
+                </li>
+              </ul>
+            </>
+          )}
+          {isPerms && (
+            <>
+              <h1>Allow notifications</h1>
+              <p className="wt__lead">So the counter can sit in your status bar and reminders can arrive on time.</p>
+              <ul className="group">
+                <PermRow
+                  title="Notifications"
+                  sub="Counter, buttons and reminders"
+                  ok={!!capsule?.notificationsEnabled}
+                  busy={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    await onRequestNotifications?.();
+                    setBusy(false);
+                  }}
+                />
+                {(capsule?.sdkInt ?? 0) >= 31 && (
+                  <PermRow title="Alarms & reminders" sub="So reminders fire on the minute" ok={!!capsule?.exactAlarmsAllowed} busy={busy} onClick={() => onOpenExactAlarms?.() ?? Promise.resolve()} />
+                )}
+                {(capsule?.sdkInt ?? 0) >= 36 && (
+                  <PermRow title="Live updates" sub="Puts the counter next to the clock" ok={!!capsule?.promotedNotificationsEnabled} busy={busy} onClick={() => onOpenLiveUpdates?.() ?? Promise.resolve()} />
+                )}
+              </ul>
+              <p className="footnote">You can change these later in Settings.</p>
+            </>
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       <div className="wt__foot">
-        <button type="button" className="btn btn--primary btn--block btn--lg" onClick={next}>
-          {last ? (mode === "setup" ? "Start" : "Done") : "Next"}
-        </button>
+        <motion.button type="button" className="btn-primary" onClick={next} whileTap={{ scale: 0.97 }}>
+          {last ? (setup ? "Start" : "Done") : "Continue"}
+        </motion.button>
       </div>
     </div>
   );
@@ -276,21 +243,21 @@ export function Walkthrough({ mode, capsule, onRequestNotifications, onOpenExact
 
 function PermRow({ title, sub, ok, busy, onClick }: { title: string; sub: string; ok: boolean; busy: boolean; onClick: () => Promise<void> }) {
   return (
-    <div className="option" data-static>
-      <span className="check check--sm" data-on={ok} aria-hidden>
-        <Check size={12} strokeWidth={3} />
+    <li className="cell">
+      <span className="tile-icon" style={{ background: ok ? "var(--green)" : "var(--red)" }}>
+        <Bell size={16} />
       </span>
-      <span style={{ flex: 1 }}>
-        <b>{title}</b>
-        <span className="muted">{sub}</span>
+      <span className="cell__main">
+        <span className="cell__label">{title}</span>
+        <span className="cell__sub">{sub}</span>
       </span>
       {ok ? (
-        <span className="label tone-success">On</span>
+        <span className="tone-green cell__value">On</span>
       ) : (
-        <button type="button" className="btn btn--sm btn--accent" disabled={busy} onClick={() => void onClick()}>
+        <button type="button" className="btn-small" disabled={busy} onClick={() => void onClick()}>
           Allow
         </button>
       )}
-    </div>
+    </li>
   );
 }

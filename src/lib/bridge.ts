@@ -1,6 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen, UnlistenFn } from "@tauri-apps/api/event";
-import { CapsuleActionEvent, CapsuleStatus, NotificationSchedule } from "../types/quests";
+import { addPluginListener, invoke } from "@tauri-apps/api/core";
+import { CapsuleStatus, NotificationSchedule, QueuedAction } from "../types/quests";
 import { isTauriRuntime } from "./persist";
 
 const WEB_STATUS: CapsuleStatus = {
@@ -20,25 +19,19 @@ export const capsuleApi = {
   requestPermissions: () => native<CapsuleStatus>("request_capsule_permissions", undefined, WEB_STATUS),
   openLiveUpdateSettings: () => native<void>("open_live_update_settings"),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
-
-  startFocusCapsule: (args: {
-    questId: string;
-    title: string;
-    subtitle: string;
-    totalSeconds: number;
-    remainingSeconds: number;
-    completedSteps: number;
-    totalSteps: number;
-  }) => native<void>("start_focus_capsule", { args }),
-  pauseFocusCapsule: () => native<void>("pause_focus_capsule"),
-  resumeFocusCapsule: () => native<void>("resume_focus_capsule"),
-  stopFocusCapsule: () => native<void>("stop_focus_capsule"),
-
   syncSchedule: (args: NotificationSchedule) => native<void>("sync_schedule", { args }),
-
-  onCapsuleAction: async (handler: (event: CapsuleActionEvent) => void): Promise<UnlistenFn> => {
+  /** What the user did from notifications since last time; cleared by this call. */
+  drainQueue: async (): Promise<QueuedAction[]> => (await native<{ actions: QueuedAction[] }>("drain_queue", undefined, { actions: [] })).actions ?? [],
+  haptic: (kind: string) => native<void>("haptic", { args: { kind } }),
+  /** Fires when a notification button was used while the app is running. */
+  onQueueChanged: async (handler: () => void): Promise<() => void> => {
     if (!isTauriRuntime()) return () => {};
-    return listen<CapsuleActionEvent>("capsule-action", (event) => handler(event.payload));
+    try {
+      const l = await addPluginListener("capsule", "queue-changed", handler);
+      return () => void l.unregister();
+    } catch {
+      return () => {};
+    }
   },
 };
 

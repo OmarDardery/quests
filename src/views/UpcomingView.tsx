@@ -1,66 +1,82 @@
 import { Plus } from "lucide-react";
-import { TaskCard } from "../components/TaskCard";
-import { addDays, isDone, poolFor, undated } from "../engine";
+import { AnimatePresence } from "motion/react";
+import { TaskRow } from "../components/TaskRow";
+import { addDays, byTime, isDoneOn, poolFor, undated } from "../engine";
+import { dayLabel, longDate } from "../lib/format";
 import { Task } from "../types/quests";
-import { shortDate, ViewCtx } from "./shared";
+import { ViewCtx } from "./shared";
 
-const DAYS_AHEAD = 7;
+const DAYS = 14;
 
 export function UpcomingView(ctx: ViewCtx) {
-  const { app, today, taskHandlers } = ctx;
+  const { app, today, lists, toggle, open, remove, add } = ctx;
   const state = app.state!;
-  const projects = new Map(state.projects.map((p) => [p.id, p]));
-  const card = (t: Task) => (
-    <TaskCard key={t.id} task={t} done={false} preview={t.kind === "routine"} project={t.projectId ? projects.get(t.projectId) : undefined} {...taskHandlers} />
+  const listOf = (id: string | null) => (id ? lists.get(id) ?? null : null);
+  const row = (t: Task, day: string | null) => (
+    <TaskRow
+      key={`${t.id}@${day}`}
+      task={t}
+      done={false}
+      today={today}
+      list={listOf(t.listId)}
+      preview={!!t.repeat}
+      showDate={day === null}
+      onToggle={() => toggle(t)}
+      onOpen={() => open(t)}
+      onDelete={t.repeat ? undefined : () => remove(t)}
+    />
   );
-
-  const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i + 1));
+  const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i + 1));
+  const last = days[days.length - 1];
   const later = state.tasks
-    .filter((t) => t.kind === "todo" && !isDone(t) && t.dueDate !== null && t.dueDate > days[days.length - 1])
-    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+    .filter((t) => !t.repeat && !t.completedAt && t.date !== null && t.date > last)
+    .sort((a, b) => a.date!.localeCompare(b.date!));
   const noDate = undated(state);
 
   return (
     <>
-      <header className="page-head">
-        <h1>Upcoming</h1>
-        <button type="button" className="btn btn--sm btn--primary" onClick={() => ctx.openTask(null, { kind: "todo", dueDate: null })}>
-          <Plus size={15} /> Task
-        </button>
-      </header>
+      <div className="page-top" />
+      <h1 className="large-title">Upcoming</h1>
 
-      <section className="stack" aria-label="No date">
-        <div className="sec">
-          <span className="sec__title">No date · {noDate.length}</span>
-          <span className="label">Do whenever</span>
-        </div>
-        {noDate.length ? noDate.map(card) : <p className="muted small">To-dos without a due date wait here until you do them.</p>}
-      </section>
-
-      {days.map((day, i) => {
-        const items = poolFor(state, day).filter((t) => t.kind !== "todo" || !isDone(t));
+      {days.map((day) => {
+        const items = poolFor(state, day).filter((t) => !isDoneOn(t, day)).sort(byTime);
+        const label = dayLabel(day, today);
         return (
-          <section key={day} className="stack" aria-label={day}>
-            <div className="sec">
-              <span className="sec__title">{i === 0 ? "Tomorrow" : shortDate(day)} · {items.length}</span>
-              <button type="button" className="btn btn--sm btn--quiet" onClick={() => ctx.openTask(null, { kind: "todo", dueDate: day })} aria-label={`Add a task on ${shortDate(day)}`}>
-                <Plus size={14} /> Add
+          <section key={day} className="day">
+            <div className="day__head">
+              <span className="day__label">{label}</span>
+              <span className="day__date">{label.length > 9 ? "" : longDate(day).split(", ")[1]}</span>
+              <button type="button" className="icon-btn tint" aria-label={`Add a task on ${label}`} onClick={() => add({ date: day, listId: null })}>
+                <Plus size={20} />
               </button>
             </div>
-            {items.length ? items.map(card) : <p className="muted small">Nothing scheduled.</p>}
+            {items.length > 0 ? (
+              <ul className="group">
+                <AnimatePresence initial={false}>{items.map((t) => row(t, day))}</AnimatePresence>
+              </ul>
+            ) : (
+              <div className="day__empty" />
+            )}
           </section>
         );
       })}
 
       {later.length > 0 && (
-        <section className="stack" aria-label="Later">
-          <div className="sec">
-            <span className="sec__title">Later · {later.length}</span>
-          </div>
-          {later.map((t) => (
-            <TaskCard key={t.id} task={t} done={false} dateLabel={shortDate(t.dueDate!)} project={t.projectId ? projects.get(t.projectId) : undefined} {...taskHandlers} />
-          ))}
-        </section>
+        <>
+          <p className="group-title">Later</p>
+          <ul className="group">
+            <AnimatePresence initial={false}>{later.map((t) => row(t, null))}</AnimatePresence>
+          </ul>
+        </>
+      )}
+
+      <p className="group-title">No date</p>
+      {noDate.length > 0 ? (
+        <ul className="group">
+          <AnimatePresence initial={false}>{noDate.map((t) => row(t, null))}</AnimatePresence>
+        </ul>
+      ) : (
+        <p className="footnote footnote--pad">Tasks without a date wait here until you do them.</p>
       )}
     </>
   );

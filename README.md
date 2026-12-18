@@ -7,14 +7,16 @@ Android-first app built with Tauri 2 and React. It works offline, keeps everythi
 
 | Area | What you get |
 |---|---|
-| **Today** | A percentage that counts only what is due today, tasks grouped by Morning / Afternoon / Evening / Anytime, one-tap done with a 5-second undo. Overdue to-dos are shown but never counted |
-| **Tasks** | To-dos (once, optional due date), routines (every day, chosen weekdays, every N days, monthly) and weekly tasks. Tasks can have a checklist, a repeat count, a weight, a focus timer and a reminder time |
-| **Upcoming** | The next seven days, later to-dos, and to-dos with no date |
-| **Projects** | Group to-dos under a project with its own progress bar |
-| **Streak** | Grows only on days you reach 100%. Shields (start with 2, cap 3, +1 every 7 cleared days) cover a missed day. Days with nothing scheduled never break it |
-| **Notifications** | Android 16 **Live Update** (status-bar chip: "2 left · 4h"), plus a plain progress notification on Android 8–15. Per-task reminders, an end-of-day warning and a focus-timer countdown. Alarms are re-armed after a reboot |
-| **AI hand-off** | Brain dump, task breakdown and day review. The app writes the prompt and opens it in your own Claude or ChatGPT app; you paste the reply back and preview it before importing. No API keys, and nothing is sent anywhere by Quests itself |
-| **Walkthrough** | Explains the app and its notifications on first launch; replay it from Settings → How it works |
+| **Status-bar capsule** | What's left today, next to the clock (Android 16 Live Update; a plain notification on 8–15). **Done** ticks off the task shown, **Next** skips to another, **Add** lets you type a new task. Works for 7 days without opening the app |
+| **Reminders** | At a task's time, with **Done** and **Snooze 1 h**, plus an optional end-of-day nudge if tasks are still open. Exact alarms, re-armed after a reboot |
+| **Lists** | Your own lists (Chores, Routine, Study… any name, colour and icon). Smart lists: Today, Scheduled, All, Repeating |
+| **Repeats** | Daily, weekdays, weekends, weekly, monthly, yearly, or custom: every N days / weeks (on chosen weekdays) / months / years |
+| **Quick add** | One line: `Gym every mon and thu at 7pm #routine`. Dates, times, repeats and lists are picked up as you type |
+| **Today** | Overdue, open and completed tasks with a progress ring. Swipe right to complete, left to delete, undo for 5 seconds |
+| **Upcoming** | The next 14 days, later tasks and tasks with no date |
+| **Streak** | Grows on days you finish everything. Shields (2 to start, 3 at most, +1 every 7 days) cover a missed day |
+| **Feel** | Apple-style grouped design, light/dark, spring animations, native Android haptics |
+| **AI hand-off** | Brain dump and task breakdown via your own Claude or ChatGPT app. No API keys; Quests sends nothing |
 
 ## Install
 
@@ -35,10 +37,10 @@ Project layout:
 
 ```
 src/engine/        all app rules as pure TypeScript functions (+ tests)
-src/hooks/         useApp (state, rollover, theme, notification sync), useFocusSession
-src/components/    UI building blocks; src/views/ the four tabs
+src/hooks/         useApp (state, rollover, theme, notification sync, notification queue)
+src/components/    UI building blocks; src/views/ Today, Upcoming, Lists, list page, Settings
 src-tauri/         Rust shell: atomic JSON save/load only
-src-tauri/plugins/tauri-plugin-capsule/   Kotlin: capsule, reminders, AlarmManager, boot receiver
+src-tauri/plugins/tauri-plugin-capsule/   Kotlin: capsule + buttons, action queue, reminders, haptics, alarms, boot receiver
 ```
 
 ## Releasing
