@@ -3,7 +3,7 @@ import { cycleDay } from "./dates";
 import { isDoneOn, isRepeating, progressFor } from "./progress";
 import { clockOf } from "./planner";
 import { applyRollover } from "./rollover";
-import { newId } from "./seed";
+import { newId, ROUTINE_TEMPLATES } from "./seed";
 import { looksLikeTasks, parseTasksReply } from "./ai";
 import { parseQuick } from "./quickParse";
 
@@ -164,7 +164,35 @@ export function updateSettings(state: AppState, _now: Date, settings: AppSetting
   const s = clone(state);
   s.settings = { ...settings };
   if (name !== null) s.profile.name = name.trim();
+  syncRoutines(s, _now);
   return result(s);
+}
+
+/** Adds or removes the morning and evening routine tasks to match the planner. Keeps edited steps. Mutates. */
+export function syncRoutines(state: AppState, now: Date): void {
+  const p = state.settings.planner;
+  for (const kind of ["morning", "evening"] as const) {
+    const want = p.enabled && (kind === "morning" ? p.morningRoutine : p.eveningRoutine);
+    const has = state.tasks.some((t) => t.routine === kind);
+    if (!want) {
+      if (has) state.tasks = state.tasks.filter((t) => t.routine !== kind);
+    } else if (!has) {
+      state.tasks.push({
+        id: newId("t"),
+        title: kind === "morning" ? "Morning routine" : "Evening routine",
+        notes: "",
+        listId: null,
+        date: todayOf(state, now),
+        time: null,
+        repeat: { every: 1, unit: "day", weekdays: [] },
+        subtasks: ROUTINE_TEMPLATES[kind].map((title) => ({ id: newId("c"), title, done: false })),
+        completedDay: null,
+        completedAt: null,
+        createdAt: now.toISOString(),
+        routine: kind,
+      });
+    }
+  }
 }
 
 const URL_RE = /https?:\/\//i;

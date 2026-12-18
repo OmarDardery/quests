@@ -78,8 +78,10 @@ export function undated(state: AppState): Task[] {
   return state.tasks.filter((t) => !isRepeating(t) && t.date === null && t.completedAt === null);
 }
 
-/** Sort by time (timed first), then title. */
+/** Morning routine first, evening routine last; between them by time (timed first), then age. */
 export function byTime(a: Task, b: Task): number {
+  const rank = (t: Task) => (t.routine === "morning" ? -1 : t.routine === "evening" ? 1 : 0);
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
   if (a.time && b.time) return a.time.localeCompare(b.time);
   if (a.time) return -1;
   if (b.time) return 1;

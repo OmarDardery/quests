@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addShared, applyQueue, completeTask, disrupt, undoDisruption, deleteList, toggleSubtask, uncompleteTask, upsertList, upsertTask } from "./actions";
+import { addShared, applyQueue, completeTask, disrupt, undoDisruption, updateSettings, deleteList, toggleSubtask, uncompleteTask, upsertList, upsertTask } from "./actions";
 import { makeState, makeTask, oneOff } from "./testUtils";
-import { progressFor } from "./progress";
+import { byTime, poolFor, progressFor } from "./progress";
 
 const NOW = new Date(2026, 11, 18, 12, 0);
 const base = { id: null, notes: "", listId: null, date: null, time: null, repeat: null, subtasks: [] };
@@ -122,5 +122,47 @@ describe("disrupt today", () => {
     const b = disrupt(a, NOW, { kind: "late-night", lateBy: 2, moveAlarm: true }).state;
     expect(b.disruptions).toHaveLength(1);
     expect(b.disruptions[0]).toMatchObject({ kind: "late-night", lateBy: 2, moveAlarm: true });
+  });
+});
+
+describe("routines", () => {
+  const on = (s: ReturnType<typeof makeState>, enabled = true) =>
+    updateSettings(s, NOW, { ...s.settings, planner: { ...s.settings.planner, enabled } }, null).state;
+  const routines = (s: ReturnType<typeof makeState>) => s.tasks.filter((t) => t.routine);
+
+  it("enabling the planner adds routines", () => {
+    const r = routines(on(makeState(NOW)));
+    expect(r.map((t) => t.routine).sort()).toEqual(["evening", "morning"]);
+    for (const t of r) {
+      expect(t.subtasks).toHaveLength(4);
+      expect(t.repeat?.unit).toBe("day");
+      expect(t.time).toBeNull();
+      expect(t.date).toBe("2026-12-18");
+    }
+    expect(r.find((t) => t.routine === "morning")!.title).toBe("Morning routine");
+  });
+  it("edited steps survive a settings save", () => {
+    const s = on(makeState(NOW));
+    s.tasks.find((t) => t.routine === "morning")!.subtasks = [{ id: "x", title: "Coffee", done: false }];
+    const again = on(s);
+    expect(routines(again)).toHaveLength(2);
+    expect(again.tasks.find((t) => t.routine === "morning")!.subtasks.map((c) => c.title)).toEqual(["Coffee"]);
+  });
+  it("turning a routine or the planner off removes it", () => {
+    const s = on(makeState(NOW));
+    const noEvening = updateSettings(s, NOW, { ...s.settings, planner: { ...s.settings.planner, eveningRoutine: false } }, null).state;
+    expect(routines(noEvening).map((t) => t.routine)).toEqual(["morning"]);
+    expect(routines(on(s, false))).toEqual([]);
+  });
+  it("ticking the last step completes the routine", () => {
+    let s = on(makeState(NOW));
+    const m = s.tasks.find((t) => t.routine === "morning")!;
+    for (const c of m.subtasks) s = toggleSubtask(s, NOW, m.id, c.id).state;
+    expect(s.tasks.find((t) => t.id === m.id)!.completedDay).toBe("2026-12-18");
+  });
+  it("routines sort first and last", () => {
+    const s = on(makeState(NOW, [oneOff({ id: "a", date: "2026-12-18", time: "09:00" }), oneOff({ id: "b", date: "2026-12-18" })]));
+    const order = poolFor(s, "2026-12-18").sort(byTime).map((t) => t.routine ?? t.id);
+    expect(order).toEqual(["morning", "a", "b", "evening"]);
   });
 });

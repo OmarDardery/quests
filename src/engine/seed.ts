@@ -99,6 +99,12 @@ export const STARTERS: Record<StarterList, Starter> = {
   },
 };
 
+/** Starter steps for the day planner's routines. */
+export const ROUTINE_TEMPLATES: Record<"morning" | "evening", string[]> = {
+  morning: ["Water", "Stretch", "Shower", "Plan the day"],
+  evening: ["Tidy up", "Lay out tomorrow", "Screens off", "Read"],
+};
+
 export function defaultPlanner(): PlannerSettings {
   return {
     enabled: false,
