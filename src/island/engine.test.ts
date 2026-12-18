@@ -182,3 +182,27 @@ describe("call (string bridge)", () => {
     expect(JSON.parse(call("{oops")).error).toBeTruthy();
   });
 });
+
+describe("day planner", () => {
+  const planned = () => {
+    const s = demo();
+    s.settings.planner.enabled = true;
+    return s;
+  };
+  it("view carries the phase", () => {
+    expect(view(planned(), new Date(2026, 11, 17, 2).getTime()).phase.kind).toBe("sleep");
+    expect(view(demo(), NOON).phase.kind).toBe("day");
+  });
+  it("parse warns about sleep", () => {
+    expect(parse("Call mum 23:30", planned(), NOON).sleep).toEqual({ from: "23:00", to: "07:00", suggest: { date: "2026-12-17", time: "07:30" } });
+    expect(parse("Call mum 23:30", demo(), NOON).sleep).toBeNull();
+  });
+  it("island disrupt action", () => {
+    const r = act(planned(), NOON, { type: "disrupt", kind: "off" });
+    expect(r.state.disruptions).toHaveLength(1);
+    expect(r.message).toBe("Off day");
+    const u = act(r.state, NOON, { type: "undisrupt" });
+    expect(u.state.disruptions).toEqual([]);
+    expect(u.message).toBe("Back to normal");
+  });
+});

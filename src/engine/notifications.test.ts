@@ -106,3 +106,57 @@ describe("island colours", () => {
     expect(buildSchedule(s, NOON).island.colors).toEqual(islandColors("sage"));
   });
 });
+
+describe("day planner schedule", () => {
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
+  const planned = (tasks: Parameters<typeof makeState>[1] = []) => {
+    const s = makeState(NOON, tasks);
+    s.settings.planner.enabled = true;
+    return s;
+  };
+  it("alarms for the next 7 wakes", () => {
+    const a = buildSchedule(planned(), NOON).alarms;
+    expect(a).toHaveLength(7);
+    expect(a[0]).toEqual({ id: "wake@2026-12-17", day: "2026-12-17", atMillis: at(17, 7), label: "07:00" });
+    expect(a.find((x) => x.day === "2026-12-19")!.atMillis).toBe(at(19, 9));
+  });
+  it("alarm carries its settings", () => {
+    const s = planned();
+    const sch = buildSchedule(s, NOON);
+    expect(sch.planner).toEqual({ enabled: true, alarm: s.settings.planner.alarm, sleepIsland: "moon" });
+    expect(sch.alarms.every((x) => x.id === `wake@${x.day}`)).toBe(true);
+  });
+  it("no alarms when the planner or the alarm is off", () => {
+    expect(buildSchedule(makeState(NOON), NOON).alarms).toEqual([]);
+    const s = planned();
+    s.settings.planner.alarm.enabled = false;
+    expect(buildSchedule(s, NOON).alarms).toEqual([]);
+  });
+  it("reminder during sleep moves to wake", () => {
+    const sch = buildSchedule(planned([makeTask({ id: "a", title: "Pills", time: "23:30" })]), NOON);
+    const r = sch.notices.find((n) => n.id === "a@2026-12-16")!;
+    expect(r.atMillis).toBe(at(17, 7));
+    expect(r.body.startsWith("From last night · ")).toBe(true);
+  });
+  it("quiet at night off keeps the time", () => {
+    const s = planned([makeTask({ id: "a", time: "23:30" })]);
+    s.settings.planner.quietAtNight = false;
+    expect(buildSchedule(s, NOON).notices.find((n) => n.id === "a@2026-12-16")!.atMillis).toBe(at(16, 23, 30));
+  });
+  it("eod during sleep is dropped", () => {
+    const s = planned([makeTask({ id: "a" })]);
+    s.settings.eodWarningHours = 1; // 03:00, asleep
+    expect(buildSchedule(s, NOON).notices.some((n) => n.kind === "eod")).toBe(false);
+  });
+  it("wind-down notice", () => {
+    const n = buildSchedule(planned(), NOON).notices.find((x) => x.id === "winddown@2026-12-16")!;
+    expect(n).toMatchObject({ kind: "winddown", atMillis: at(16, 22, 30), title: "Wind down", body: "Bed at 23:00" });
+  });
+  it("out all day quiets reminders until the chosen time", () => {
+    const s = planned([oneOff({ id: "a", date: "2026-12-16", time: "14:00" }), oneOff({ id: "b", date: "2026-12-16", time: "19:00" })]);
+    s.disruptions = [{ day: "2026-12-16", kind: "out", at: "18:00", lateBy: 0, moveAlarm: false, untimed: [] }];
+    const n = buildSchedule(s, NOON).notices;
+    expect(n.find((x) => x.id === "a@2026-12-16")!.atMillis).toBe(at(16, 18));
+    expect(n.find((x) => x.id === "b@2026-12-16")!.atMillis).toBe(at(16, 19));
+  });
+});

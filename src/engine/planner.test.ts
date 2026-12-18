@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clockOf, planFor, sleepConflict, sleepWindowAt } from "./planner";
+import { clockOf, phaseAt, planFor, sleepConflict, sleepWindowAt } from "./planner";
+import { updateSettings } from "./actions";
 import { makeState } from "./testUtils";
 import { Disruption } from "../types/quests";
 
@@ -80,5 +81,30 @@ describe("sleep", () => {
     const s = makeState(NOON);
     expect(sleepConflict(s, "2026-12-16", "23:30")).toBeNull();
     expect(sleepWindowAt(s, at(2026, 11, 16, 23, 30))).toBeNull();
+  });
+});
+
+describe("phase", () => {
+  const withRoutines = () => {
+    const s = planner();
+    return updateSettings(s, NOON, s.settings, null).state;
+  };
+  it("morning routine after waking", () => {
+    const p = phaseAt(withRoutines(), at(2026, 11, 16, 7, 30));
+    expect(p).toMatchObject({ kind: "routine", label: "Morning routine · 1 of 4", stepTitle: "Water", done: 0, total: 4, untilMs: at(2026, 11, 16, 9) });
+  });
+  it("evening routine at wind-down", () => {
+    expect(phaseAt(withRoutines(), at(2026, 11, 16, 22, 45))).toMatchObject({ kind: "routine", label: "Evening routine · 1 of 4" });
+  });
+  it("wind down without an evening routine", () => {
+    const s = planner();
+    expect(phaseAt(s, at(2026, 11, 16, 22, 45))).toMatchObject({ kind: "winddown", label: "Wind down · bed in 15 min", untilMs: at(2026, 11, 16, 23) });
+  });
+  it("sleep", () => {
+    expect(phaseAt(planner(), at(2026, 11, 17, 2))).toMatchObject({ kind: "sleep", label: "Sleeping · alarm 07:00", untilMs: at(2026, 11, 17, 7) });
+  });
+  it("day", () => {
+    expect(phaseAt(planner(), at(2026, 11, 16, 12))).toMatchObject({ kind: "day", untilMs: at(2026, 11, 16, 22, 30) });
+    expect(phaseAt(makeState(NOON), at(2026, 11, 17, 2)).kind).toBe("day");
   });
 });

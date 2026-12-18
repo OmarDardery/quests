@@ -3,17 +3,18 @@
  * Android plugin in a JavaScript sandbox, so the island and the app share one set of rules.
  * Everything here is plain data in, plain data out.
  */
-import { AppState, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
+import { AppState, DayPhase, DisruptionKind, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
 import {
-  addShared, applyQueue, completeTask, deleteTask, toggleSubtask, uncompleteTask, upsertTask, type ActionResult,
+  addShared, applyQueue, completeTask, deleteTask, disrupt, toggleSubtask, uncompleteTask, undoDisruption, upsertTask, type ActionResult,
 } from "../engine/actions";
 import { addDays, daysBetween, parseDay } from "../engine/dates";
-import { byTime, isDoneOn, isRepeating, overdue, poolFor, progressFor, today, undated } from "../engine/progress";
+import { byTime, disruptionOn, isDoneOn, isRepeating, overdue, poolFor, progressFor, today, undated } from "../engine/progress";
 import { applyRollover } from "../engine/rollover";
 import { describeRepeat } from "../engine/schedule";
 import { parseQuick } from "../engine/quickParse";
 import { buildSchedule, instantInCycle, islandSettings } from "../engine/notifications";
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
+import { DISRUPT_NAMES, disruptionLabel, phaseAt, sleepConflict } from "../engine/planner";
 import type { Task } from "../types/quests";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -56,6 +57,9 @@ export interface IslandView {
   /** Every task, for list views and search. Finished one-offs and repeats done today are marked done. */
   all: IslandTask[];
   settings: IslandSettings;
+  phase: DayPhase;
+  /** Disrupt today for today, if any, with its card text. */
+  disruption: { kind: DisruptionKind; label: string } | null;
 }
 
 export type IslandAction =
@@ -66,7 +70,9 @@ export type IslandAction =
   | { type: "queue"; queue: QueuedAction[] }
   | { type: "postpone" }
   | { type: "share"; text: string; subject?: string }
-  | { type: "refresh" };
+  | { type: "refresh" }
+  | { type: "disrupt"; kind: DisruptionKind; at?: string | null; lateBy?: number; moveAlarm?: boolean }
+  | { type: "undisrupt" };
 
 export interface IslandResult {
   state: AppState;
@@ -85,6 +91,8 @@ export interface ParsedChips {
   listId: string | null;
   listName: string | null;
   listColor: string | null;
+  /** The time falls during sleep (day planner). */
+  sleep: { from: string; to: string; suggest: { date: string; time: string } } | null;
 }
 
 /** "Wednesday, Dec 16" */
@@ -157,6 +165,11 @@ export function view(state: AppState, nowMs: number): IslandView {
     undated: undated(s).sort(byTime).map((t) => shape(t, day, false)),
     all: [...s.tasks].sort(byTime).map((t) => shape(t, day, false)),
     settings: islandSettings(s),
+    phase: phaseAt(s, nowMs),
+    disruption: (() => {
+      const d = disruptionOn(s, day);
+      return d ? { kind: d.kind, label: disruptionLabel(d) } : null;
+    })(),
   };
 }
 
@@ -175,12 +188,13 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
     listId: l?.id ?? null,
     listName: l?.name ?? null,
     listColor: l ? LIST_COLORS[l.color] : null,
+    sleep: p.time ? sleepConflict(state, date ?? day, p.time) : null,
   };
 }
 
 const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
-  queue: undefined, refresh: undefined, postpone: undefined, share: "Added",
+  queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal",
 };
 
 export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
@@ -197,6 +211,11 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       case "queue": r = applyQueue(base, now, a.queue); break;
       case "refresh": r = { state: base, events: [] }; break;
       case "update": r = upsertTask(base, now, a.task); break;
+      case "undisrupt": r = undoDisruption(base, now); break;
+      case "disrupt": {
+        const d = disrupt(base, now, a);
+        return { state: d.state, schedule: buildSchedule(d.state, now), message: DISRUPT_NAMES[a.kind] };
+      }
       case "postpone": {
         const day = today(base, now);
         const tomorrow = addDays(day, 1);

@@ -1,6 +1,7 @@
-import { AgendaDay, AppState, IslandSettings, NotificationSchedule, ScheduledNotice, Task } from "../types/quests";
+import { AgendaDay, AppState, IslandSettings, NotificationSchedule, ScheduledNotice, Task, WakeAlarm } from "../types/quests";
 import { addDays, cycleDay, parseDay } from "./dates";
-import { byTime, isDoneOn, poolFor } from "./progress";
+import { byTime, disruptionOn, isDoneOn, poolFor } from "./progress";
+import { clockOf, planFor, sleepWindowAt } from "./planner";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
 import { islandColors } from "./palettes";
 
@@ -95,6 +96,44 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
       notices.push({ id: `${d.kind}@${day}`, kind: d.kind, taskId: "", day, atMillis: at, title: d.title, body: `${plural(pool.length)} today` });
     }
   }
-  notices.sort((a, b) => a.atMillis - b.atMillis);
-  return { capsuleEnabled: dailyCapsuleEnabled, islandEnabled: state.settings.islandEnabled, island: islandSettings(state), streakDays: state.profile.streakDays, agenda, notices };
+  const planner = state.settings.planner;
+  const alarms: WakeAlarm[] = [];
+  let quiet = notices;
+  if (planner.enabled) {
+    for (let i = 0; i <= AGENDA_DAYS; i++) {
+      const day = addDays(today, i);
+      const plan = planFor(state, day);
+      if (planner.alarm.enabled && plan.wakeAt > nowMs) alarms.push({ id: `wake@${day}`, day, atMillis: plan.wakeAt, label: clockOf(plan.wakeAt) });
+      if (i < AGENDA_DAYS && plan.windDownAt > nowMs) {
+        const evening = poolFor(state, day).some((t) => t.routine === "evening");
+        notices.push({
+          id: `winddown@${day}`, kind: "winddown", taskId: "", day, atMillis: plan.windDownAt,
+          title: "Wind down", body: `Bed at ${clockOf(plan.bedAt)}${evening ? " · evening routine" : ""}`,
+        });
+      }
+    }
+    alarms.splice(AGENDA_DAYS);
+    // Out all day: reminders before the chosen time wait for it.
+    const out = disruptionOn(state, today);
+    const until = out?.kind === "out" && out.at ? instantInCycle(today, out.at, resetHour) : null;
+    if (until !== null) {
+      for (const n of notices) if (n.kind === "reminder" && n.day === today && n.atMillis < until) n.atMillis = until;
+    }
+    // Quiet at night: reminders and the morning brief wait for wake; the rest is skipped.
+    if (planner.quietAtNight) {
+      quiet = [];
+      for (const n of notices) {
+        const w = sleepWindowAt(state, n.atMillis);
+        if (!w) quiet.push(n);
+        else if (n.kind === "reminder") quiet.push({ ...n, atMillis: w.to, body: `From last night · ${n.body}` });
+        else if (n.kind === "brief") quiet.push({ ...n, atMillis: w.to });
+      }
+    }
+  }
+  quiet.sort((a, b) => a.atMillis - b.atMillis);
+  return {
+    capsuleEnabled: dailyCapsuleEnabled, islandEnabled: state.settings.islandEnabled, island: islandSettings(state),
+    streakDays: state.profile.streakDays, agenda, notices: quiet, alarms,
+    planner: { enabled: planner.enabled, alarm: planner.alarm, sleepIsland: planner.sleepIsland },
+  };
 }

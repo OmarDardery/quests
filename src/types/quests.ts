@@ -217,7 +217,7 @@ export interface AgendaDay {
 
 export interface ScheduledNotice {
   id: string;
-  kind: "reminder" | "eod" | "brief" | "check";
+  kind: "reminder" | "eod" | "brief" | "check" | "winddown";
   /** For reminders: the task; for eod: empty. */
   taskId: string;
   day: string;
@@ -243,4 +243,28 @@ export interface NotificationSchedule {
   streakDays: number;
   agenda: AgendaDay[];
   notices: ScheduledNotice[];
+  /** Wake alarms, soonest first (day planner). */
+  alarms: WakeAlarm[];
+  planner: { enabled: boolean; alarm: PlannerAlarm; sleepIsland: "moon" | "hidden" };
+}
+
+export interface WakeAlarm {
+  id: string;
+  day: string;
+  atMillis: number;
+  /** HH:MM */
+  label: string;
+}
+
+/** Where the day is, for the island: a routine, winding down, asleep, or the ordinary day. */
+export interface DayPhase {
+  kind: "day" | "routine" | "winddown" | "sleep";
+  label: string;
+  /** When this phase ends (re-render then), or null. */
+  untilMs: number | null;
+  routineId: string | null;
+  stepId: string | null;
+  stepTitle: string | null;
+  done: number;
+  total: number;
 }
