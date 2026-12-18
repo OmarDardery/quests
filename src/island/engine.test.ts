@@ -197,6 +197,19 @@ describe("day planner", () => {
     expect(parse("Call mum 23:30", planned(), NOON).sleep).toEqual({ from: "23:00", to: "07:00", suggest: { date: "2026-12-17", time: "07:30" } });
     expect(parse("Call mum 23:30", demo(), NOON).sleep).toBeNull();
   });
+  it("view settings carry the sleep island style", () => {
+    const s = planned();
+    s.settings.planner.sleepIsland = "hidden";
+    expect(view(s, NOON).settings.sleepIsland).toBe("hidden");
+    expect(view(demo(), NOON).settings.sleepIsland).toBe("moon");
+    expect(view(s, NOON).settings.planner).toBe(true);
+    expect(view(demo(), NOON).settings.planner).toBe(false);
+  });
+  it("conflict call checks an editor time against sleep", () => {
+    const req = (state: unknown) => JSON.parse(call(JSON.stringify({ fn: "conflict", state, date: "2026-12-16", time: "23:30" })));
+    expect(req(planned())).toEqual({ sleep: { from: "23:00", to: "07:00", suggest: { date: "2026-12-17", time: "07:30" } } });
+    expect(req(demo())).toEqual({ sleep: null });
+  });
   it("island disrupt action", () => {
     const r = act(planned(), NOON, { type: "disrupt", kind: "off" });
     expect(r.state.disruptions).toHaveLength(1);

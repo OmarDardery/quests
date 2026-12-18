@@ -236,6 +236,10 @@ export interface IslandSettings {
   hideWhenDone: boolean;
   style: IslandStyle;
   colors: IslandColors;
+  /** How the island looks while asleep (day planner). */
+  sleepIsland: "moon" | "hidden";
+  /** The day planner is on (the island offers Disrupt today). */
+  planner: boolean;
 }
 
 export interface NotificationSchedule {

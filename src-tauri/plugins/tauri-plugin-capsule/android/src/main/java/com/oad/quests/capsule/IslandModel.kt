@@ -25,6 +25,41 @@ internal data class IslandTask(
     val overdue: Boolean,
 )
 
+/** Where the day is, from the day planner: "day", "routine", "winddown" or "sleep". */
+internal data class IslandPhase(
+    val kind: String,
+    val label: String,
+    val untilMs: Long?,
+    val routineId: String?,
+    val stepId: String?,
+    val stepTitle: String?,
+    val done: Int,
+    val total: Int,
+) {
+    /** Asleep right now (the phase may be a little stale between reloads). */
+    fun asleep(now: Long = System.currentTimeMillis()): Boolean = kind == "sleep" && (untilMs == null || now < untilMs)
+
+    companion object {
+        private fun str(o: JSONObject, key: String): String? = if (o.isNull(key)) null else o.optString(key).takeIf { it.isNotEmpty() }
+
+        fun from(o: JSONObject?): IslandPhase? = o?.let {
+            IslandPhase(
+                kind = it.optString("kind", "day"),
+                label = it.optString("label"),
+                untilMs = if (it.isNull("untilMs") || !it.has("untilMs")) null else it.optLong("untilMs"),
+                routineId = str(it, "routineId"),
+                stepId = str(it, "stepId"),
+                stepTitle = str(it, "stepTitle"),
+                done = it.optInt("done"),
+                total = it.optInt("total"),
+            )
+        }
+    }
+}
+
+/** Today's Disrupt today choice, if any. */
+internal data class IslandDisruption(val kind: String, val label: String)
+
 internal data class IslandList(val id: String, val name: String, val color: Int, val count: Int)
 
 internal data class IslandDay(val day: String, val label: String, val tasks: List<IslandTask>)
@@ -53,7 +88,14 @@ internal data class IslandPalette(
 }
 
 /** The island's own settings, from the app. */
-internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean, val bubble: Boolean, val colors: IslandPalette = IslandPalette.DEFAULT) {
+internal data class IslandPrefs(
+    val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean, val bubble: Boolean,
+    val colors: IslandPalette = IslandPalette.DEFAULT,
+    /** Hide the island while asleep instead of showing the dim moon. */
+    val sleepHidden: Boolean = false,
+    /** The day planner is on: the panel offers Disrupt today. */
+    val planner: Boolean = false,
+) {
     companion object {
         fun from(o: JSONObject?) = IslandPrefs(
             alerts = o?.optBoolean("alerts", true) ?: true,
@@ -61,6 +103,8 @@ internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean
             hideWhenDone = o?.optBoolean("hideWhenDone", false) ?: false,
             bubble = o?.optString("style") == "bubble",
             colors = IslandPalette.from(o?.optJSONObject("colors")),
+            sleepHidden = o?.optString("sleepIsland") == "hidden",
+            planner = o?.optBoolean("planner", false) ?: false,
         )
     }
 }
@@ -84,6 +128,8 @@ internal data class IslandModel(
     val all: List<IslandTask>,
     val prefs: IslandPrefs,
     val full: Boolean,
+    val phase: IslandPhase? = null,
+    val disruption: IslandDisruption? = null,
 ) {
     /** Can be ticked off now: one-offs any time, repeating tasks only when due today. */
     fun checkable(t: IslandTask): Boolean = !t.done && (t.repeat == null || open.any { it.id == t.id } || overdue.any { it.id == t.id })
@@ -150,6 +196,8 @@ internal data class IslandModel(
                 all = tasks(v.optJSONArray("all"), false),
                 prefs = IslandPrefs.from(v.optJSONObject("settings")),
                 full = true,
+                phase = IslandPhase.from(v.optJSONObject("phase")),
+                disruption = v.optJSONObject("disruption")?.let { IslandDisruption(it.optString("kind"), it.optString("label")) },
             )
         }
 

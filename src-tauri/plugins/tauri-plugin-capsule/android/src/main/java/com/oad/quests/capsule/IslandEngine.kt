@@ -74,6 +74,11 @@ internal object IslandEngine {
         call(context, JSONObject().put("fn", "parse").put("text", text).put("state", JSONObject(state)).put("now", now))
             ?.takeIf { !it.has("error") || it.has("title") }
 
+    /** { sleep: { from, to, suggest: { date, time } } | null } for a task at [date] [time]. */
+    fun conflict(context: Context, state: String, date: String, time: String): JSONObject? =
+        call(context, JSONObject().put("fn", "conflict").put("state", JSONObject(state)).put("date", date).put("time", time))
+            ?.takeIf { it.has("sleep") }
+
     /** { state, schedule, message?, error? } */
     fun act(context: Context, state: String, action: JSONObject, now: Long = System.currentTimeMillis()): JSONObject? =
         call(context, JSONObject().put("fn", "act").put("state", JSONObject(state)).put("now", now).put("action", action))

@@ -200,6 +200,10 @@ class IslandService : Service() {
     private var pinnedUntil = 0L
     private val endAlert = Runnable { if (mode == Mode.ALERT) switchMode(Mode.PILL) }
     private val tick = Runnable { if (mode == Mode.PILL) render() }
+    /** Reload through the engine when the day planner's phase ends (wake, wind-down, bed). */
+    private val phaseReload = Runnable { load() }
+    private var disruptOpen = false
+    private var sleepSeq = 0
 
     // Full-screen detection
     private var probe: View? = null
@@ -272,10 +276,17 @@ class IslandService : Service() {
             IslandEngine.onMain {
                 if (!alive) return@onMain
                 model = v?.let { IslandModel.fromEngine(it) } ?: agendaModel()
+                schedulePhase()
                 render()
                 if (consumed) changed()
             }
         }
+    }
+
+    private fun schedulePhase() {
+        main.removeCallbacks(phaseReload)
+        val until = model?.phase?.untilMs ?: return
+        main.postDelayed(phaseReload, (until - System.currentTimeMillis()).coerceAtLeast(0L) + 1000L)
     }
 
     private fun agendaModel(): IslandModel? {
@@ -529,7 +540,14 @@ class IslandService : Service() {
         val m = model
         val now = System.currentTimeMillis()
         main.removeCallbacks(tick)
+        // The handler doesn't run in deep sleep: catch up if the phase ended meanwhile.
+        if (m?.full == true && m.phase?.untilMs?.let { now >= it } == true) {
+            main.removeCallbacks(phaseReload)
+            main.post(phaseReload)
+        }
+        val asleep = m?.phase?.asleep(now) == true
         val hidden = m != null && mode == Mode.PILL && (
+            (asleep && m.prefs.sleepHidden) ||
             LiveStore.islandHiddenDay(this) == m.day ||
                 LiveStore.islandHiddenUntil(this) > now ||
                 (m.prefs.hideFullscreen && fullscreen) ||
@@ -547,7 +565,7 @@ class IslandService : Service() {
             Mode.PILL -> {
                 r.removeAllViews()
                 clearPanelRefs()
-                r.addView(if (m.prefs.bubble) buildBubble(m) else buildPill(m))
+                r.addView(if (m.prefs.bubble) buildBubble(m).apply { if (asleep) alpha = 0.55f } else buildPill(m))
                 scheduleTick(m)
             }
             Mode.ALERT -> if (r.childCount == 0) {
@@ -725,6 +743,9 @@ class IslandService : Service() {
         val pinned = pinnedId?.takeIf { System.currentTimeMillis() < pinnedUntil }?.let { id -> m.queue.firstOrNull { it.id == id } }
         if (pinned == null) pinnedId = null
         val cur = pinned ?: m.current(cursor)
+        val phase = m.phase?.takeIf { snack == null && it.kind != "day" }
+        if (phase != null && phase.asleep()) return buildSleepPill(m, phase, cursor)
+        val routine = phase?.takeIf { it.kind == "routine" }
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -734,7 +755,8 @@ class IslandService : Service() {
             minimumHeight = dp(34f)
         }
         val allDone = m.open.isEmpty() && m.total > 0
-        pill.addView(RingView(this, progressOf(m), if (allDone) success else accent), LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(8f) })
+        val ringValue = if (routine != null && routine.total > 0) routine.done / routine.total.toFloat() else progressOf(m)
+        pill.addView(RingView(this, ringValue, if (allDone && routine == null) success else accent), LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(8f) })
 
         val message = snack
         val label: String
@@ -744,6 +766,26 @@ class IslandService : Service() {
             if (undoState != null) {
                 pill.addView(text("  ·  ", 13f, creamMuted))
                 pill.addView(text("Undo", 13f, accent, bold = true))
+            }
+        } else if (routine != null) {
+            label = routine.label
+            pill.addView(text(label, 13f, accent, bold = true))
+            routine.stepTitle?.let { step ->
+                pill.addView(text("  ·  ", 13f, creamMuted))
+                pill.addView(text(step, 13f, cream).apply {
+                    maxWidth = dp(150f)
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+            }
+        } else if (phase?.kind == "winddown") {
+            label = phase.label
+            pill.addView(text("☾  $label", 13f, creamMuted, bold = true))
+            if (cur != null) {
+                pill.addView(text("  ·  ", 13f, creamMuted))
+                pill.addView(text(cur.title, 13f, creamMuted).apply {
+                    maxWidth = dp(150f)
+                    ellipsize = TextUtils.TruncateAt.END
+                })
             }
         } else {
             val countdown = cur?.dueAt?.let { countdown(it) }
@@ -770,13 +812,17 @@ class IslandService : Service() {
             }
         }
 
-        pill.setOnTouchListener(PillGestures(m, cur, cursor))
+        val step = routine?.takeIf { it.stepId != null }
+        pill.setOnTouchListener(PillGestures(m, cur, cursor, step?.let { { tickStep(it) } }))
         pill.contentDescription = buildString {
             append(label)
-            if (cur != null && message == null) append(". Next: ${cur.title}")
+            if (step != null) append(". Step: ${step.stepTitle}")
+            else if (cur != null && message == null) append(". Next: ${cur.title}")
             append(". Tap to open. Swipe right to finish, left for the next task, up to hide for an hour.")
         }
-        if (cur != null) {
+        if (step != null) {
+            ViewCompat.addAccessibilityAction(pill, "Finish ${step.stepTitle}") { _, _ -> tickStep(step); true }
+        } else if (cur != null) {
             ViewCompat.addAccessibilityAction(pill, "Finish ${cur.title}") { _, _ -> completeFromPill(cur); true }
             ViewCompat.addAccessibilityAction(pill, "Next task") { _, _ -> nextFromPill(cursor); true }
         }
@@ -788,6 +834,38 @@ class IslandService : Service() {
             clipChildren = false
             addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
+    }
+
+    /** Asleep: a small dim moon with the alarm time; tap still opens the panel. */
+    private fun buildSleepPill(m: IslandModel, phase: IslandPhase, cursor: Int): View {
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), dp(5f), dp(12f), dp(5f))
+            background = rounded(navy, dp(16f).toFloat())
+            elevation = dp(3f).toFloat()
+            minimumHeight = dp(28f)
+            alpha = 0.55f
+        }
+        pill.addView(text("☾", 14f, cream, bold = true))
+        pill.addView(text("  " + phase.label.substringAfter(" · ", phase.label), 12f, creamMuted))
+        pill.setOnTouchListener(PillGestures(m, null, cursor))
+        pill.contentDescription = "${phase.label}. Tap to open."
+        ViewCompat.addAccessibilityAction(pill, "Hide for today") { _, _ -> hideForToday(m.day); true }
+        return FrameLayout(this).apply {
+            setPadding(dp(8f), dp(4f), dp(8f), dp(10f))
+            clipToPadding = false
+            clipChildren = false
+            addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /** Swipe right on the routine pill: tick the current step. */
+    private fun tickStep(phase: IslandPhase) {
+        val id = phase.routineId ?: return
+        val item = phase.stepId ?: return
+        root?.let { Haptics.perform(it, "success") }
+        perform(JSONObject().put("type", "subtask").put("id", id).put("itemId", item), undoable = true)
     }
 
     // ---- Edge bubble -------------------------------------------------------------------------
@@ -935,7 +1013,13 @@ class IslandService : Service() {
     }
 
     /** Tap, swipes and long-press on the pill. */
-    private inner class PillGestures(private val m: IslandModel, private val cur: IslandTask?, private val cursor: Int) : View.OnTouchListener {
+    private inner class PillGestures(
+        private val m: IslandModel,
+        private val cur: IslandTask?,
+        private val cursor: Int,
+        /** Swipe right does this instead of finishing [cur] (the routine's step). */
+        private val finish: (() -> Unit)? = null,
+    ) : View.OnTouchListener {
         private val slop = ViewConfiguration.get(this@IslandService).scaledTouchSlop
         private val swipe = dp(36f)
         private var downX = 0f
@@ -988,7 +1072,7 @@ class IslandService : Service() {
                     val dy = e.rawY - downY
                     when {
                         !moved -> if (snack != null && undoState != null) undo() else expand()
-                        abs(dx) > abs(dy) && dx > swipe -> cur?.let { completeFromPill(it) }
+                        abs(dx) > abs(dy) && dx > swipe -> finish?.invoke() ?: cur?.let { completeFromPill(it) }
                         abs(dx) > abs(dy) && dx < -swipe -> if (m.queue.size > 1) nextFromPill(cursor)
                         dy > swipe * 0.7f -> expand()
                         dy < -swipe * 0.7f -> {
@@ -1023,6 +1107,12 @@ class IslandService : Service() {
     /** Re-render the pill at the next minute while a countdown could change. */
     private fun scheduleTick(m: IslandModel) {
         val now = System.currentTimeMillis()
+        if (m.full && m.phase?.kind == "winddown") {
+            // "bed in 25 min" comes from the engine: reload each minute.
+            main.removeCallbacks(phaseReload)
+            main.postDelayed(phaseReload, 60_000L - now % 60_000L + 250)
+            return
+        }
         val soon = m.queue.any { t -> t.dueAt?.let { it - now in -3 * HOUR..HOUR + 60_000 } == true }
         if (!soon) return
         main.postDelayed(tick, 60_000L - now % 60_000L + 250)
@@ -1037,6 +1127,7 @@ class IslandService : Service() {
         if (!alive || appVisible || !prefs.alerts || !canDraw(this)) return false
         if (prefs.hideFullscreen && fullscreen) return false
         if (m != null && LiveStore.islandHiddenDay(this) == m.day) return false
+        if (m?.phase?.asleep() == true) return false // quiet while asleep; the alarm has its own screen
         if (isOpen(mode)) return false // the user is in the island already: a notification won't interrupt
         val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
         val keyguard = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
@@ -1452,6 +1543,43 @@ class IslandService : Service() {
             })
             if (showDone) m.finished.forEach { list.addView(taskRow(m, it)) }
         }
+        if (m.full) addDisruptRow(m, list)
+    }
+
+    /** Today's disruption with Undo, or (planner on) a folded Disrupt today row. */
+    private fun addDisruptRow(m: IslandModel, list: LinearLayout) {
+        val d = m.disruption
+        if (d != null) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12f), dp(8f), dp(6f), dp(8f))
+                background = rounded(navyRaised, dp(14f).toFloat())
+            }
+            row.addView(text(d.label, 13f, creamMuted), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(chip("Undo") { perform(JSONObject().put("type", "undisrupt")) })
+            list.addView(row, fullWidth(top = 12f))
+            return
+        }
+        if (!m.prefs.planner) return
+        list.addView(text(if (disruptOpen) "Disrupt today ‹" else "Disrupt today ›", 13f, creamMuted, bold = true).apply {
+            setPadding(0, dp(12f), 0, dp(2f))
+            setOnClickListener {
+                Haptics.perform(it, "selection")
+                disruptOpen = !disruptOpen
+                model?.let { mm -> fillList(mm) }
+            }
+        })
+        if (!disruptOpen) return
+        val row = chipRow(list)
+        fun go(action: JSONObject) {
+            disruptOpen = false
+            perform(action.put("type", "disrupt"))
+        }
+        row.addView(chip("Slept in") { go(JSONObject().put("kind", "slept-in")) })
+        row.addView(chip("Late night +2 h") { go(JSONObject().put("kind", "late-night").put("lateBy", 2)) })
+        row.addView(chip("Out till 18:00") { go(JSONObject().put("kind", "out").put("at", "18:00")) })
+        row.addView(chip("Off day") { go(JSONObject().put("kind", "off")) })
     }
 
     private fun sectionLabel(value: String, color: Int) = text(value.uppercase(Locale.getDefault()), 11f, color, bold = true).apply {
@@ -1678,6 +1806,21 @@ class IslandService : Service() {
             val dot = s("listColor")?.let { hex -> try { Color.parseColor(hex) } catch (_: Throwable) { null } }
             row.addView(infoChip(name, dot))
         }
+        c.optJSONObject("sleep")?.let { sl ->
+            val move = sl.optJSONObject("suggest")
+            row.addView(chip("During sleep (${sl.optString("from")}–${sl.optString("to")}) · Move to morning") {
+                if (move == null) return@chip
+                val d = EditDraft(
+                    null, s("title") ?: draft.trim(), "", s("listId"), move.optString("date"), move.optString("time"),
+                    c.optJSONObject("repeat"), s("repeatLabel"), mutableListOf()
+                )
+                draft = ""
+                chips = null
+                addInput()?.setText("")
+                fillChips()
+                save(d)
+            })
+        }
         row.addView(chip("Details ›", selected = true) {
             val d = EditDraft(
                 null, s("title") ?: draft.trim(), "", s("listId"), s("date"), s("time"),
@@ -1687,6 +1830,16 @@ class IslandService : Service() {
             chips = null
             openEditor(d)
         })
+    }
+
+    /** The quick add field in the panel. */
+    private fun addInput(): EditText? {
+        fun find(v: View?): EditText? = when (v) {
+            is EditText -> v
+            is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+            else -> null
+        }
+        return find(panelAdd)
     }
 
     // ---- Editor ------------------------------------------------------------------------------
@@ -1738,10 +1891,48 @@ class IslandService : Service() {
 
         val today = try { LocalDate.parse(m.day) } catch (_: Throwable) { LocalDate.now() }
 
+        // "During sleep (23:00–07:00) · Move to morning", from the engine, under the time.
+        val sleepWarn = text("", 13f, late, bold = true).apply {
+            visibility = View.GONE
+            setPadding(dp(4f), dp(8f), 0, 0)
+        }
+        var onSleepMove: () -> Unit = {}
+        fun checkSleep() {
+            val t = d.time
+            val state = LiveStore.islandState(this)
+            val seq = ++sleepSeq
+            if (t == null || !m.full || state == null) {
+                sleepWarn.visibility = View.GONE
+                return
+            }
+            val ctx = this
+            val date = d.date ?: m.day
+            IslandEngine.post {
+                val sl = IslandEngine.conflict(ctx, state, date, t)?.optJSONObject("sleep")
+                IslandEngine.onMain {
+                    if (!alive || seq != sleepSeq || editor !== d) return@onMain
+                    val move = sl?.optJSONObject("suggest")
+                    if (sl == null || move == null) {
+                        sleepWarn.visibility = View.GONE
+                        return@onMain
+                    }
+                    sleepWarn.text = "During sleep (${sl.optString("from")}–${sl.optString("to")}) · Move to morning"
+                    sleepWarn.visibility = View.VISIBLE
+                    sleepWarn.setOnClickListener {
+                        Haptics.perform(it, "selection")
+                        d.date = move.optString("date")
+                        d.time = move.optString("time")
+                        onSleepMove()
+                    }
+                }
+            }
+        }
+
         // Date
         body.addView(sectionLabel("Date", creamMuted))
         val dateRow = chipRow(body)
         fun fillDate() {
+            checkSleep()
             dateRow.removeAllViews()
             val weekend = if (today.dayOfWeek == DayOfWeek.SATURDAY || today.dayOfWeek == DayOfWeek.SUNDAY) today
             else today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY))
@@ -1769,6 +1960,7 @@ class IslandService : Service() {
         val timeBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(timeBox)
         fun fillTime() {
+            checkSleep()
             timeBox.removeAllViews()
             val row = chipRow(timeBox)
             val presets = listOf("09:00", "12:00", "18:00", "21:00")
@@ -1801,6 +1993,11 @@ class IslandService : Service() {
             timeBox.addView(step, fullWidth(top = 6f))
         }
         fillTime()
+        body.addView(sleepWarn)
+        onSleepMove = {
+            fillDate()
+            fillTime()
+        }
 
         // Repeat
         body.addView(sectionLabel("Repeat", creamMuted))

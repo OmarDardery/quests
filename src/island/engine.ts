@@ -265,6 +265,7 @@ export function call(json: string): string {
       case "view": return JSON.stringify(view(req.state, req.now));
       case "parse": return JSON.stringify(parse(req.text, req.state, req.now));
       case "act": return JSON.stringify(act(req.state, req.now, req.action));
+      case "conflict": return JSON.stringify({ sleep: sleepConflict(req.state, req.date, req.time) });
       case "tz": return JSON.stringify((req.probes as number[]).map((ms) => new Date(ms).getTimezoneOffset()));
       default: return JSON.stringify({ error: `Unknown call ${req.fn}` });
     }
