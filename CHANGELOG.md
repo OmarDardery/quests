@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — 2026-12-18
+
+- **The whole app in the floating island.** The island now runs the app's own engine, so everything it does follows the same rules as the app, even when the app is closed for days.
+  - **Edit any task from the island:** title, notes, date (Today, Tomorrow, Weekend, Next week, none), time (presets plus ±15 min / ±1 h), repeat, list and subtasks. Delete with two taps.
+  - **Quick add with live chips:** type "Call mum tomorrow 6pm #home" and see the date, time, repeat and list it picked up; **Details** opens the full editor.
+  - **Overdue tasks, subtasks and repeat labels** in the island's list; tick subtasks off in place.
+  - **Pill gestures:** swipe right to finish the task shown, left for the next one, down to open, up to hide for an hour; long-press still hides it for the day.
+  - **Undo** for 5 seconds after finishing, adding, editing or deleting.
+- **Stays running.** A new "Keep the island running" step asks Android not to pause Quests in the background, an hourly check brings the island back if the system stopped it, and it returns after a restart, an update or a time-zone change.
+- The app takes the island's changes when you open it; nothing is lost if you never do.
+- On phones whose system WebView can't run the engine, the island keeps the 1.1 behaviour (tick off and add for today).
+
 ## 1.1.0 — 2026-12-18
 
 - **Floating island.** A pill under the status bar, drawn over every app, shows what's left today. Tap it and it springs open into today's list: tick tasks off, add a task, or open the app. Long-press to hide it for the day. Works with the app closed and syncs when you open it. Turn it off in Settings → Notifications.

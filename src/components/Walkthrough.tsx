@@ -143,7 +143,7 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
       key: "capsule",
       art: <IslandMock />,
       title: "Today, over every app",
-      lead: "The island floats under the status bar wherever you are. Tap it to see today, tick things off or add a task, without opening the app. Long-press it to hide it for the day.",
+      lead: "The island floats under the status bar wherever you are. Swipe it right to finish what it shows, left for the next. Tap it to see today, add or edit anything, without opening the app.",
     },
     {
       key: "add",

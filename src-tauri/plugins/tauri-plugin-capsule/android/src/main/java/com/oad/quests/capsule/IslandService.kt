@@ -214,10 +214,7 @@ class IslandService : Service() {
                 if (!alive) return@onMain
                 model = v?.let { IslandModel.fromEngine(it) } ?: agendaModel()
                 render()
-                if (consumed) {
-                    LiveStore.postCapsule(ctx)
-                    LiveStore.arm(ctx)
-                }
+                if (consumed) changed()
             }
         }
     }
