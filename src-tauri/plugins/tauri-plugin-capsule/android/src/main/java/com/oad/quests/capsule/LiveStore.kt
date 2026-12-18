@@ -102,6 +102,27 @@ internal object LiveStore {
     }
 
     fun hasQueue(context: Context): Boolean = readArray(context, KEY_QUEUE).length() > 0
+    fun peekQueue(context: Context): JSONArray = readArray(context, KEY_QUEUE)
+
+    /** The island applied [processed] (a peek of the queue) to its state: drop those and save the result. */
+    fun commitConsumed(context: Context, processed: JSONArray, state: JSONObject, schedule: JSONObject) {
+        synchronized(lock) {
+            val key = { o: JSONObject -> o.optString("type") + "|" + o.optString("taskId") + "|" + o.optLong("atMillis") }
+            val done = (0 until processed.length()).mapNotNull { processed.optJSONObject(it)?.let(key) }.toMutableList()
+            val left = JSONArray()
+            val q = readArray(context, KEY_QUEUE)
+            for (i in 0 until q.length()) {
+                val o = q.optJSONObject(i) ?: continue
+                if (!done.remove(key(o))) left.put(o)
+            }
+            prefs(context).edit()
+                .putString(KEY_QUEUE, left.toString())
+                .putString(KEY_STATE, state.toString())
+                .putString(KEY_SCHEDULE, schedule.toString())
+                .putBoolean(KEY_DIRTY, true)
+                .commit()
+        }
+    }
 
     fun load(context: Context): JSONObject? {
         val raw = prefs(context).getString(KEY_SCHEDULE, null) ?: return null

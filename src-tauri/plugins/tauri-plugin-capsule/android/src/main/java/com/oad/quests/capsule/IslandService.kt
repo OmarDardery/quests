@@ -23,15 +23,19 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -41,21 +45,37 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import org.json.JSONArray
+import org.json.JSONObject
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
- * The floating island: a pill under the status bar, drawn over other apps, that springs open
- * into a panel with today's tasks, quick add and a way into the app. Works with the app closed:
- * it reads the same agenda as the capsule and writes to the same action queue.
+ * The floating island: a pill under the status bar, drawn over other apps.
+ *
+ *  - Pill: tap or swipe down to open, swipe right to finish the task it shows, left for the next one,
+ *    up to hide for an hour, long-press to hide for the day.
+ *  - Panel: today with overdue, check-off, subtasks, quick add with live chips, undo.
+ *  - Editor: everything about a task (title, notes, date, time, repeat, list, subtasks, delete).
+ *
+ * Edits run through the app's own engine ([IslandEngine]) on the island's copy of the state, which
+ * the app takes back when it next opens. Without the engine the island falls back to 1.1 behaviour:
+ * done and add go through the notification queue.
  */
 class IslandService : Service() {
 
@@ -65,6 +85,9 @@ class IslandService : Service() {
 
         @Volatile
         private var appVisible = false
+
+        private const val HOUR = 60L * 60 * 1000
+        private const val SNACK_MS = 5000L
 
         val running: Boolean get() = instance?.get() != null
 
@@ -79,7 +102,7 @@ class IslandService : Service() {
                 want && svc == null -> try {
                     ContextCompat.startForegroundService(app, Intent(app, IslandService::class.java))
                 } catch (_: Throwable) {
-                    // Not allowed from the background right now; the next sync from the app starts it.
+                    // Not allowed from the background right now; the watchdog or the app retries.
                 }
                 !want && svc != null -> svc.stopSelf()
                 else -> svc?.postRefresh()
@@ -93,26 +116,55 @@ class IslandService : Service() {
         }
     }
 
-    // ---- Brand colours (navy panel in both themes, like the status bar island) ----------
+    private enum class Mode { PILL, PANEL, EDITOR }
+
+    // ---- Brand colours (navy island in both themes) ----------------------------------------
     private val navy = 0xFF112940.toInt()
     private val navyRaised = 0xFF1B3350.toInt()
     private val cream = 0xFFF4EEE1.toInt()
     private val creamMuted = 0xFFD3C8B2.toInt()
     private val accent = 0xFF8EB8FF.toInt()
     private val success = 0xFF8FD18F.toInt()
+    private val late = 0xFFFFA494.toInt()
 
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
+    private var alive = false
     private var root: IslandRoot? = null
-    private var expanded = false
-    private var showDone = false
-    private var draft = ""
+    private var mode = Mode.PILL
+    private var model: IslandModel? = null
+
     private var busy = false
+    private var pendingRender = false
+    private var showDone = false
+
+    // Quick add
+    private var draft = ""
+    private var chips: JSONObject? = null
+    private var parseSeq = 0
+
+    // Undo + message
+    private var undoState: String? = null
+    private var snack: String? = null
+    private val clearSnack = Runnable { snack = null; undoState = null; refreshSnack() }
+
+    // Editor
+    private var editor: EditDraft? = null
+
+    // Live panel views, updated in place so typing isn't interrupted.
+    private var panelRing: RingView? = null
+    private var panelTitle: TextView? = null
+    private var panelSub: TextView? = null
+    private var panelList: LinearLayout? = null
+    private var panelSnack: LinearLayout? = null
+    private var panelChips: LinearLayout? = null
+    private var editorMsg: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        alive = true
         instance = WeakReference(this)
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val n = LiveStore.foregroundNotification(this)
@@ -130,6 +182,7 @@ class IslandService : Service() {
     }
 
     override fun onDestroy() {
+        alive = false
         instance = null
         main.removeCallbacksAndMessages(null)
         removeWindow()
@@ -140,10 +193,158 @@ class IslandService : Service() {
     }
 
     fun postRefresh() {
-        main.post { if (!busy) render() }
+        main.post { load() }
     }
 
-    // ---- Window ----------------------------------------------------------------------------
+    // ---- Loading -----------------------------------------------------------------------------
+
+    /** Rebuilds the model: through the engine when the app has shared its state, else from the agenda. */
+    private fun load() {
+        if (!alive) return
+        if (LiveStore.islandState(this) == null) {
+            model = agendaModel()
+            render()
+            return
+        }
+        val ctx = this
+        IslandEngine.post {
+            val consumed = consumeQueue()
+            val v = LiveStore.islandState(ctx)?.let { IslandEngine.view(ctx, it) }
+            IslandEngine.onMain {
+                if (!alive) return@onMain
+                model = v?.let { IslandModel.fromEngine(it) } ?: agendaModel()
+                render()
+                if (consumed) {
+                    LiveStore.postCapsule(ctx)
+                    LiveStore.arm(ctx)
+                }
+            }
+        }
+    }
+
+    private fun agendaModel(): IslandModel? {
+        val view = LiveStore.dayView(this) ?: return null
+        val label = SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
+        return IslandModel.fromAgenda(view, LiveStore.streakDays(this), label)
+    }
+
+    /** Engine thread: fold Done/Add taps from notifications into the island's state. */
+    private fun consumeQueue(): Boolean {
+        if (appVisible) return false // the app drains them itself
+        val q = LiveStore.peekQueue(this)
+        if (q.length() == 0) return false
+        val state = LiveStore.islandState(this) ?: return false
+        val r = IslandEngine.act(this, state, JSONObject().put("type", "queue").put("queue", q)) ?: return false
+        if (r.has("error")) return false
+        LiveStore.commitConsumed(this, q, r.getJSONObject("state"), r.getJSONObject("schedule"))
+        return true
+    }
+
+    // ---- Actions -----------------------------------------------------------------------------
+
+    /** Runs an engine action on the island's state. [undoable] keeps the previous state for 5 seconds. */
+    private fun perform(action: JSONObject, undoable: Boolean = false, onSuccess: (() -> Unit)? = null) {
+        if (model?.full != true) {
+            fallback(action)
+            return
+        }
+        val ctx = this
+        IslandEngine.post {
+            val state = LiveStore.islandState(ctx)
+            val r = state?.let { IslandEngine.act(ctx, it, action) }
+            IslandEngine.onMain {
+                if (!alive) return@onMain
+                if (r == null || state == null) {
+                    fallback(action)
+                    return@onMain
+                }
+                if (r.has("error")) {
+                    root?.let { Haptics.perform(it, "error") }
+                    showSnack(r.optString("error"), withUndo = false)
+                    return@onMain
+                }
+                LiveStore.saveFromIsland(ctx, r.getJSONObject("state"), r.getJSONObject("schedule"))
+                undoState = if (undoable) state else null
+                val msg = r.optString("message")
+                if (msg.isNotEmpty()) showSnack(msg, undoable)
+                onSuccess?.invoke()
+                changed()
+            }
+        }
+    }
+
+    /** Without the engine: done and add go through the notification queue, the rest opens the app. */
+    private fun fallback(action: JSONObject) {
+        val day = model?.day ?: LiveStore.dayView(this)?.day ?: return
+        when (action.optString("type")) {
+            "complete" -> {
+                val id = action.optString("id")
+                if (!LiveStore.isDone(this, id, day)) LiveStore.enqueue(this, "done", id, day, "")
+            }
+            "add" -> {
+                val value = action.optString("text").trim()
+                if (value.isNotEmpty()) LiveStore.enqueue(this, "add", "n-" + System.currentTimeMillis().toString(36), day, value.take(120))
+            }
+            else -> {
+                openApp()
+                return
+            }
+        }
+        changed()
+    }
+
+    private fun undo() {
+        val prev = undoState ?: return
+        undoState = null
+        snack = null
+        main.removeCallbacks(clearSnack)
+        root?.let { Haptics.perform(it, "light") }
+        val ctx = this
+        IslandEngine.post {
+            val r = IslandEngine.act(ctx, prev, JSONObject().put("type", "refresh"))
+            IslandEngine.onMain {
+                if (!alive || r == null || r.has("error")) return@onMain
+                LiveStore.saveFromIsland(ctx, r.getJSONObject("state"), r.getJSONObject("schedule"))
+                changed()
+            }
+        }
+        refreshSnack()
+    }
+
+    private fun changed() {
+        LiveStore.postCapsule(this)
+        LiveStore.arm(this)
+        CapsulePlugin.notifyQueueChanged()
+    }
+
+    private fun showSnack(message: String, withUndo: Boolean) {
+        snack = message
+        if (!withUndo) undoState = null
+        main.removeCallbacks(clearSnack)
+        main.postDelayed(clearSnack, SNACK_MS)
+        refreshSnack()
+    }
+
+    private fun refreshSnack() {
+        when (mode) {
+            Mode.PILL -> render()
+            Mode.PANEL -> fillSnack()
+            Mode.EDITOR -> editorMsg?.let {
+                it.text = snack.orEmpty()
+                it.visibility = if (snack == null) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    private fun openApp() {
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        root?.let { hideKeyboard(it) }
+        try { startActivity(launch) } catch (_: Throwable) { }
+        switchMode(Mode.PILL)
+    }
+
+    // ---- Window ------------------------------------------------------------------------------
 
     private fun dp(v: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
 
@@ -153,7 +354,6 @@ class IslandService : Service() {
     }
 
     private fun params(open: Boolean): WindowManager.LayoutParams {
-        val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         var flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         flags = if (open) {
             flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_DIM_BEHIND
@@ -163,7 +363,7 @@ class IslandService : Service() {
         return WindowManager.LayoutParams(
             if (open) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            type, flags, PixelFormat.TRANSLUCENT
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = statusBarHeight() + dp(2f)
@@ -176,14 +376,15 @@ class IslandService : Service() {
         }
     }
 
-    private fun ensureWindow(): IslandRoot {
+    private fun ensureWindow(): IslandRoot? {
         root?.let { return it }
         val r = IslandRoot(this)
         try {
-            wm.addView(r, params(expanded))
+            wm.addView(r, params(mode != Mode.PILL))
         } catch (_: Throwable) {
             // Permission revoked between checks.
             stopSelf()
+            return null
         }
         root = r
         return r
@@ -195,6 +396,7 @@ class IslandService : Service() {
             try { wm.removeViewImmediate(r) } catch (_: Throwable) { }
         }
         root = null
+        clearPanelRefs()
     }
 
     private fun setWindowOpen(open: Boolean) {
@@ -202,27 +404,99 @@ class IslandService : Service() {
         try { wm.updateViewLayout(r, params(open)) } catch (_: Throwable) { }
     }
 
-    // ---- State -----------------------------------------------------------------------------
+    private fun clearPanelRefs() {
+        panelRing = null
+        panelTitle = null
+        panelSub = null
+        panelList = null
+        panelSnack = null
+        panelChips = null
+        editorMsg = null
+    }
+
+    private fun hideKeyboard(v: View) {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(v.windowToken, 0)
+    }
+
+    private fun showKeyboard(v: View) {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    // ---- Rendering ---------------------------------------------------------------------------
 
     private fun render() {
-        val view = LiveStore.dayView(this)
-        val hidden = view != null && LiveStore.islandHiddenDay(this) == view.day
-        if (appVisible || view == null || hidden || !canDraw(this)) {
-            if (expanded) expanded = false
+        if (!alive) return
+        if (busy) {
+            pendingRender = true
+            return
+        }
+        pendingRender = false
+        val m = model
+        val now = System.currentTimeMillis()
+        val hidden = m != null && (LiveStore.islandHiddenDay(this) == m.day || LiveStore.islandHiddenUntil(this) > now)
+        if (appVisible || m == null || hidden || !canDraw(this)) {
+            mode = Mode.PILL
+            editor = null
             removeWindow()
             return
         }
-        val r = ensureWindow()
-        r.removeAllViews()
-        if (expanded) r.addView(buildPanel(view)) else r.addView(buildPill(view))
+        val r = ensureWindow() ?: return
+        when (mode) {
+            Mode.PILL -> {
+                r.removeAllViews()
+                clearPanelRefs()
+                r.addView(buildPill(m))
+            }
+            Mode.PANEL -> if (panelList == null || r.childCount == 0) {
+                r.removeAllViews()
+                clearPanelRefs()
+                r.addView(buildPanel(m))
+            } else {
+                fillPanel(m)
+            }
+            Mode.EDITOR -> if (r.childCount == 0) {
+                val d = editor
+                if (d != null) r.addView(buildEditor(d, m)) else switchMode(Mode.PANEL)
+            }
+        }
+    }
+
+    private fun finishBusy() {
+        busy = false
+        if (pendingRender) render()
+    }
+
+    /** Swap what the island shows, with a short fade for panel and editor. */
+    private fun switchMode(to: Mode) {
+        val r = root
+        if (to == mode && r != null && r.childCount > 0) return
+        val wasOpen = mode != Mode.PILL
+        mode = to
+        if (to != Mode.EDITOR) editor = null
+        r?.let {
+            hideKeyboard(it)
+            it.removeAllViews()
+        }
+        clearPanelRefs()
+        if (wasOpen != (to != Mode.PILL)) setWindowOpen(to != Mode.PILL)
+        render()
+        if (to != Mode.PILL) root?.getChildAt(0)?.let { v ->
+            v.alpha = 0f
+            v.translationY = dp(6f).toFloat()
+            v.animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator()).start()
+        }
     }
 
     private fun expand() {
-        if (expanded) return
+        if (mode != Mode.PILL) return
         val r = root ?: return
         Haptics.perform(r, "light")
-        expanded = true
         showDone = false
+        mode = Mode.PANEL
+        r.removeAllViews()
+        clearPanelRefs()
         setWindowOpen(true)
         render()
         val panel = r.getChildAt(0) ?: return
@@ -238,56 +512,58 @@ class IslandService : Service() {
     }
 
     private fun collapse() {
-        if (!expanded) return
+        if (mode == Mode.PILL) return
         val r = root ?: return
         hideKeyboard(r)
         val panel = r.getChildAt(0)
         busy = true
         val finish = {
             busy = false
-            expanded = false
+            mode = Mode.PILL
+            editor = null
+            r.removeAllViews()
+            clearPanelRefs()
             setWindowOpen(false)
             render()
             root?.getChildAt(0)?.let { pill ->
-                pill.scaleX = 0.85f; pill.scaleY = 0.85f
+                pill.scaleX = 0.85f
+                pill.scaleY = 0.85f
                 pill.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(2f)).setDuration(260).start()
             }
         }
-        if (panel == null) { finish(); return }
+        if (panel == null) {
+            finish()
+            return
+        }
         panel.pivotY = 0f
         panel.pivotX = panel.width / 2f
         panel.animate().scaleX(0.35f).scaleY(0.12f).alpha(0f)
             .setInterpolator(AccelerateInterpolator(1.4f)).setDuration(200)
             .setListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) { panel.animate().setListener(null); finish() }
+                override fun onAnimationEnd(animation: Animator) {
+                    panel.animate().setListener(null)
+                    finish()
+                }
             }).start()
     }
 
-    private fun changed() {
-        LiveStore.postCapsule(this)
-        CapsulePlugin.notifyQueueChanged()
-    }
-
-    private fun openApp() {
-        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        expanded = false
-        try { startActivity(launch) } catch (_: Throwable) { }
-        setWindowOpen(false)
+    private fun hideForHour() {
+        LiveStore.setIslandHiddenUntil(this, System.currentTimeMillis() + HOUR)
+        main.postDelayed({ load() }, HOUR + 1000)
         render()
     }
 
-    private fun hideKeyboard(v: View) {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(v.windowToken, 0)
+    private fun hideForToday(day: String) {
+        LiveStore.setIslandHiddenDay(this, day)
+        render()
     }
 
-    // ---- Pill ------------------------------------------------------------------------------
+    // ---- Pill --------------------------------------------------------------------------------
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun buildPill(view: DayView): View {
-        val total = view.items.size
-        val open = view.open
+    private fun buildPill(m: IslandModel): View {
+        val cursor = LiveStore.cursor(this)
+        val cur = m.current(cursor)
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -296,119 +572,273 @@ class IslandService : Service() {
             elevation = dp(6f).toFloat()
             minimumHeight = dp(34f)
         }
-        val ring = RingView(this, if (total == 0) 0f else view.doneCount / total.toFloat(), if (open.isEmpty() && total > 0) success else accent)
-        pill.addView(ring, LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(8f) })
+        val allDone = m.open.isEmpty() && m.total > 0
+        pill.addView(RingView(this, progressOf(m), if (allDone) success else accent), LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(8f) })
 
-        val label = when {
-            total == 0 -> "Nothing due"
-            open.isEmpty() -> "All done"
-            else -> "${open.size} left"
-        }
-        pill.addView(text(label, 13f, cream, bold = true))
-        val next = open.firstOrNull()
-        if (next != null) {
-            pill.addView(text("  ·  ", 13f, creamMuted))
-            pill.addView(text(next.title, 13f, creamMuted).apply {
-                maxWidth = dp(170f)
-                ellipsize = TextUtils.TruncateAt.END
-            })
+        val message = snack
+        val label: String
+        if (message != null) {
+            label = message
+            pill.addView(text(message, 13f, cream, bold = true))
+            if (undoState != null) {
+                pill.addView(text("  ·  ", 13f, creamMuted))
+                pill.addView(text("Undo", 13f, accent, bold = true))
+            }
+        } else {
+            label = when {
+                m.open.isNotEmpty() -> "${m.open.size} left"
+                m.overdue.isNotEmpty() -> "${m.overdue.size} overdue"
+                m.total == 0 -> "Nothing due"
+                else -> "All done"
+            }
+            pill.addView(text(label, 13f, if (m.open.isEmpty() && m.overdue.isNotEmpty()) late else cream, bold = true))
+            if (cur != null) {
+                pill.addView(text("  ·  ", 13f, creamMuted))
+                pill.addView(text(cur.title, 13f, creamMuted).apply {
+                    maxWidth = dp(170f)
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+            }
         }
 
-        pill.setOnClickListener { expand() }
-        pill.setOnLongClickListener {
-            Haptics.perform(it, "heavy")
-            LiveStore.setIslandHiddenDay(this, view.day)
-            it.animate().scaleX(0.2f).scaleY(0.2f).alpha(0f).setDuration(180).withEndAction { render() }.start()
-            true
+        pill.setOnTouchListener(PillGestures(m, cur, cursor))
+        pill.contentDescription = buildString {
+            append(label)
+            if (cur != null && message == null) append(". Next: ${cur.title}")
+            append(". Tap to open. Swipe right to finish, left for the next task, up to hide for an hour.")
         }
-        pill.contentDescription = "$label. Tap to open, long-press to hide for today"
+        if (cur != null) {
+            ViewCompat.addAccessibilityAction(pill, "Finish ${cur.title}") { _, _ -> completeFromPill(cur); true }
+            ViewCompat.addAccessibilityAction(pill, "Next task") { _, _ -> nextFromPill(cursor); true }
+        }
+        ViewCompat.addAccessibilityAction(pill, "Hide for today") { _, _ -> hideForToday(m.day); true }
 
         return FrameLayout(this).apply {
             setPadding(dp(8f), dp(4f), dp(8f), dp(10f))
             clipToPadding = false
+            clipChildren = false
             addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
     }
 
-    // ---- Panel -----------------------------------------------------------------------------
+    private fun progressOf(m: IslandModel): Float = if (m.total == 0) 0f else m.done / m.total.toFloat()
 
-    private fun buildPanel(view: DayView): View {
-        val total = view.items.size
-        val open = view.open
-        val streak = LiveStore.streakDays(this)
+    private fun completeFromPill(task: IslandTask) {
+        root?.let { Haptics.perform(it, "success") }
+        perform(JSONObject().put("type", "complete").put("id", task.id), undoable = true)
+    }
 
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
-            background = rounded(navy, dp(28f).toFloat())
-            elevation = dp(12f).toFloat()
-            isClickable = true // swallow taps so they don't count as outside
+    private fun nextFromPill(cursor: Int) {
+        LiveStore.setCursor(this, cursor + 1)
+        root?.let { Haptics.perform(it, "selection") }
+        render()
+        val frame = root?.getChildAt(0) as? ViewGroup ?: return
+        val p = frame.getChildAt(0) ?: return
+        p.translationX = dp(10f).toFloat()
+        p.alpha = 0.4f
+        p.animate().translationX(0f).alpha(1f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    /** Tap, swipes and long-press on the pill. */
+    private inner class PillGestures(private val m: IslandModel, private val cur: IslandTask?, private val cursor: Int) : View.OnTouchListener {
+        private val slop = ViewConfiguration.get(this@IslandService).scaledTouchSlop
+        private val swipe = dp(36f)
+        private var downX = 0f
+        private var downY = 0f
+        private var moved = false
+        private var longFired = false
+        private var target: View? = null
+        private val longPress = Runnable {
+            longFired = true
+            target?.let { v ->
+                Haptics.perform(v, "heavy")
+                v.animate().scaleX(0.2f).scaleY(0.2f).alpha(0f).setDuration(180).withEndAction { hideForToday(m.day) }.start()
+            }
         }
 
-        // Header
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(
-            RingView(this, if (total == 0) 0f else view.doneCount / total.toFloat(), if (open.isEmpty() && total > 0) success else accent),
-            LinearLayout.LayoutParams(dp(34f), dp(34f)).apply { marginEnd = dp(12f) }
-        )
+        private fun settle(v: View) {
+            v.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(160).start()
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    target = v
+                    downX = e.rawX
+                    downY = e.rawY
+                    moved = false
+                    longFired = false
+                    v.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).start()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
+                        moved = true
+                        v.removeCallbacks(longPress)
+                    }
+                    if (moved && !longFired) {
+                        val lim = dp(8f).toFloat()
+                        v.translationX = (dx * 0.25f).coerceIn(-lim, lim)
+                        v.translationY = (dy * 0.2f).coerceIn(-lim / 2, lim / 2)
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.removeCallbacks(longPress)
+                    if (longFired) return true
+                    settle(v)
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    when {
+                        !moved -> if (snack != null && undoState != null) undo() else expand()
+                        abs(dx) > abs(dy) && dx > swipe -> cur?.let { completeFromPill(it) }
+                        abs(dx) > abs(dy) && dx < -swipe -> if (m.queue.size > 1) nextFromPill(cursor)
+                        dy > swipe * 0.7f -> expand()
+                        dy < -swipe * 0.7f -> {
+                            Haptics.perform(v, "light")
+                            hideForHour()
+                        }
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.removeCallbacks(longPress)
+                    settle(v)
+                }
+            }
+            return true
+        }
+    }
+
+    // ---- Panel -------------------------------------------------------------------------------
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+        background = rounded(navy, dp(28f).toFloat())
+        elevation = dp(12f).toFloat()
+        isClickable = true // swallow taps so they don't count as outside
+    }
+
+    private fun frame(card: View): View = FrameLayout(this).apply {
+        setPadding(dp(10f), dp(4f), dp(10f), dp(16f))
+        clipToPadding = false
+        val w = minOf(resources.displayMetrics.widthPixels - dp(20f), dp(480f))
+        addView(card, FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+    }
+
+    private fun buildPanel(m: IslandModel): View {
+        val card = card()
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val ring = RingView(this, 0f, accent)
+        head.addView(ring, LinearLayout.LayoutParams(dp(34f), dp(34f)).apply { marginEnd = dp(12f) })
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val title = when {
-            total == 0 -> "Nothing due today"
-            open.isEmpty() -> "All done"
-            else -> "${open.size} left today"
-        }
-        titles.addView(text(title, 20f, cream, bold = true, serif = true))
-        val date = SimpleDateFormat("EEEE d MMM", Locale.getDefault()).format(Date())
-        val sub = buildString {
-            append(date)
-            if (total > 0) append(" · ${view.doneCount} of $total done")
-            if (streak > 0) append(" · $streak-day streak")
-        }
-        titles.addView(text(sub, 12f, creamMuted))
+        val title = text("", 20f, cream, bold = true, serif = true)
+        val sub = text("", 12f, creamMuted)
+        titles.addView(title)
+        titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(iconButton(R.drawable.ic_island_open, "Open Quests") { openApp() })
         head.addView(iconButton(R.drawable.ic_island_up, "Close") { collapse() }, LinearLayout.LayoutParams(dp(36f), dp(36f)).apply { marginStart = dp(6f) })
         card.addView(head)
 
-        // Tasks
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        open.forEach { list.addView(taskRow(view.day, it)) }
-        val done = view.items.filter { it.done }
-        if (done.isNotEmpty()) {
-            val toggle = text(if (showDone) "Hide done · ${done.size}" else "Done · ${done.size}", 13f, creamMuted, bold = true).apply {
-                setPadding(0, dp(10f), 0, dp(6f))
-                setOnClickListener {
-                    Haptics.perform(it, "selection")
-                    showDone = !showDone
-                    render()
-                }
-            }
-            list.addView(toggle)
-            if (showDone) done.forEach { list.addView(taskRow(view.day, it)) }
-        }
-        if (open.isEmpty() && total > 0) {
-            list.addView(text("Everything due today is done. Nice.", 14f, creamMuted).apply { setPadding(0, dp(12f), 0, dp(4f)) }, 0)
-        }
         val scroll = MaxHeightScrollView(this, (resources.displayMetrics.heightPixels * 0.42f).toInt()).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(list)
         }
-        card.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f) })
+        card.addView(scroll, fullWidth(top = 6f))
 
-        // Quick add
-        card.addView(addRow(view.day), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12f) })
-
-        return FrameLayout(this).apply {
-            setPadding(dp(10f), dp(4f), dp(10f), dp(16f))
-            clipToPadding = false
-            val maxW = dp(480f)
-            val w = minOf(resources.displayMetrics.widthPixels - dp(20f), maxW)
-            addView(card, FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+        val snackRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14f), dp(8f), dp(8f), dp(8f))
+            background = rounded(ColorUtils.setAlphaComponent(accent, 40), dp(16f).toFloat())
+            visibility = View.GONE
         }
+        card.addView(snackRow, fullWidth(top = 8f))
+
+        card.addView(addRow(m), fullWidth(top = 10f))
+        val chipsRow = chipRow(card)
+
+        panelRing = ring
+        panelTitle = title
+        panelSub = sub
+        panelList = list
+        panelSnack = snackRow
+        panelChips = chipsRow
+        fillPanel(m)
+        fillChips()
+        return frame(card)
     }
 
-    private fun taskRow(day: String, task: AgendaTask): View {
+    private fun fillPanel(m: IslandModel) {
+        val allDone = m.open.isEmpty() && m.total > 0
+        panelRing?.set(progressOf(m), if (allDone) success else accent)
+        panelTitle?.text = when {
+            m.open.isNotEmpty() -> "${m.open.size} left today"
+            m.total == 0 -> "Nothing due today"
+            else -> "All done"
+        }
+        panelSub?.text = buildString {
+            append(m.dateLabel)
+            if (m.total > 0) append(" · ${m.done} of ${m.total} done")
+            if (m.streak > 0) append(" · ${m.streak}-day streak")
+        }
+        val list = panelList ?: return
+        list.removeAllViews()
+        if (m.overdue.isNotEmpty()) {
+            list.addView(sectionLabel("Overdue", late))
+            m.overdue.forEach { list.addView(taskRow(m, it)) }
+            if (m.open.isNotEmpty()) list.addView(sectionLabel("Today", creamMuted))
+        }
+        m.open.forEach { list.addView(taskRow(m, it)) }
+        if (allDone && m.overdue.isEmpty()) {
+            list.addView(text("Everything due today is done. Nice.", 14f, creamMuted).apply { setPadding(0, dp(12f), 0, dp(4f)) })
+        }
+        if (m.finished.isNotEmpty()) {
+            list.addView(text(if (showDone) "Hide done · ${m.finished.size}" else "Done · ${m.finished.size}", 13f, creamMuted, bold = true).apply {
+                setPadding(0, dp(10f), 0, dp(6f))
+                setOnClickListener {
+                    Haptics.perform(it, "selection")
+                    showDone = !showDone
+                    model?.let { mm -> fillPanel(mm) }
+                }
+            })
+            if (showDone) m.finished.forEach { list.addView(taskRow(m, it)) }
+        }
+        fillSnack()
+    }
+
+    private fun sectionLabel(value: String, color: Int) = text(value.uppercase(Locale.getDefault()), 11f, color, bold = true).apply {
+        letterSpacing = 0.08f
+        setPadding(0, dp(10f), 0, dp(2f))
+    }
+
+    private fun fillSnack() {
+        val row = panelSnack ?: return
+        row.removeAllViews()
+        val message = snack
+        if (message == null) {
+            row.visibility = View.GONE
+            return
+        }
+        row.visibility = View.VISIBLE
+        row.addView(text(message, 14f, cream, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (undoState != null) row.addView(text("Undo", 14f, accent, bold = true).apply {
+            setPadding(dp(12f), dp(4f), dp(8f), dp(4f))
+            setOnClickListener { undo() }
+        })
+    }
+
+    private fun taskRow(m: IslandModel, task: IslandTask): View {
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -419,46 +849,97 @@ class IslandService : Service() {
         row.addView(check, LinearLayout.LayoutParams(dp(26f), dp(26f)).apply { marginEnd = dp(12f) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(text(task.title, 15f, cream).apply {
+            isSingleLine = false
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             if (task.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         })
         val meta = SpannableStringBuilder()
-        task.time?.let { meta.append(it) }
-        if (task.listName.isNotEmpty()) {
+        fun sep() {
             if (meta.isNotEmpty()) meta.append("  ")
+        }
+        if (task.overdue) {
+            val start = meta.length
+            meta.append(task.dateLabel)
+            meta.setSpan(ForegroundColorSpan(late), start, meta.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        task.time?.let {
+            sep()
+            meta.append(it)
+        }
+        if (task.listName.isNotEmpty()) {
+            sep()
             val start = meta.length
             meta.append("● ")
             meta.setSpan(ForegroundColorSpan(ColorUtils.blendARGB(task.color, cream, 0.3f)), start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             meta.append(task.listName)
         }
+        if (task.repeatLabel.isNotEmpty()) {
+            sep()
+            meta.append("↻ ").append(task.repeatLabel)
+        }
+        if (task.subtasks.isNotEmpty()) {
+            sep()
+            meta.append("${task.subtasks.count { it.done }}/${task.subtasks.size}")
+        }
         if (meta.isNotEmpty()) col.addView(TextView(this).apply {
-            setText(meta)
+            text = meta
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(creamMuted)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        outer.addView(row)
 
-        if (!task.done) {
+        if (task.done) {
+            check.setOnClickListener {
+                Haptics.perform(it, "light")
+                perform(JSONObject().put("type", "uncomplete").put("id", task.id))
+            }
+            check.contentDescription = "Mark ${task.title} not done"
+        } else {
             check.setOnClickListener {
                 if (check.checked) return@setOnClickListener
                 Haptics.perform(it, "success")
                 busy = true
                 check.animateChecked {
-                    row.animate().alpha(0f).translationX(dp(24f).toFloat()).setDuration(220).withEndAction {
-                        if (!LiveStore.isDone(this, task.id, day)) LiveStore.enqueue(this, "done", task.id, day, "")
-                        busy = false
-                        changed()
+                    outer.animate().alpha(0f).translationX(dp(24f).toFloat()).setDuration(220).withEndAction {
+                        perform(JSONObject().put("type", "complete").put("id", task.id), undoable = true)
+                        finishBusy()
                     }.start()
                 }
             }
             check.contentDescription = "Complete ${task.title}"
-            row.setOnClickListener { openApp() }
+            task.subtasks.take(8).forEach { s -> outer.addView(subRow(task, s)) }
         }
-        return row
+        row.setOnClickListener {
+            Haptics.perform(it, "selection")
+            if (m.full) openEditor(EditDraft.of(task)) else openApp()
+        }
+        row.contentDescription = if (m.full) "${task.title}. Tap to edit" else task.title
+        return outer
     }
 
-    private fun addRow(day: String): View {
+    private fun subRow(task: IslandTask, s: IslandSub): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(38f), 0, 0, dp(6f))
+        val box = CheckView(this@IslandService, ColorUtils.setAlphaComponent(cream, 120), accent, s.done)
+        addView(box, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(10f) })
+        addView(text(s.title, 13f, if (s.done) creamMuted else cream).apply {
+            if (s.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        contentDescription = "${s.title}, ${if (s.done) "done" else "not done"}"
+        setOnClickListener {
+            Haptics.perform(it, "selection")
+            if (!s.done) box.animateChecked { }
+            perform(JSONObject().put("type", "subtask").put("id", task.id).put("itemId", s.id))
+        }
+    }
+
+    private fun addRow(m: IslandModel): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -466,46 +947,453 @@ class IslandService : Service() {
             background = rounded(navyRaised, dp(22f).toFloat())
         }
         val input = EditText(this).apply {
-            hint = "Add a task for today"
+            hint = if (m.full) "Add · “Call mum tomorrow 6pm”" else "Add a task for today"
             setHintTextColor(ColorUtils.setAlphaComponent(creamMuted, 150))
             setTextColor(cream)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             background = null
             isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_DONE
             setText(draft)
             setSelection(draft.length)
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: android.text.Editable?) { draft = s?.toString().orEmpty() }
+            addTextChangedListener(watcher {
+                draft = it
+                requestParse()
             })
         }
-        val send = iconButton(R.drawable.ic_island_send, "Add", fill = accent, tint = navy) {
-            submit(day, input)
-        }
+        val send = iconButton(R.drawable.ic_island_send, "Add", fill = accent, tint = navy) { submit(input) }
         input.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) { submit(day, input); true } else false
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submit(input)
+                true
+            } else false
         }
         row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(send, LinearLayout.LayoutParams(dp(34f), dp(34f)))
         return row
     }
 
-    private fun submit(day: String, input: EditText) {
-        val title = input.text.toString().trim()
-        if (title.isEmpty()) {
+    private fun submit(input: EditText) {
+        val value = input.text.toString().trim()
+        if (value.isEmpty()) {
             Haptics.perform(input, "error")
             return
         }
         Haptics.perform(input, "success")
-        LiveStore.enqueue(this, "add", "n-" + System.currentTimeMillis().toString(36), day, title.take(120))
         draft = ""
+        chips = null
         input.setText("")
-        changed()
+        fillChips()
+        perform(JSONObject().put("type", "add").put("text", value), undoable = true)
     }
 
-    // ---- Small builders --------------------------------------------------------------------
+    private val parseNow = Runnable {
+        val value = draft
+        val seq = ++parseSeq
+        val state = LiveStore.islandState(this)
+        if (model?.full != true || value.isBlank() || state == null) {
+            chips = null
+            fillChips()
+        } else {
+            val ctx = this
+            IslandEngine.post {
+                val r = IslandEngine.parse(ctx, value, state)
+                IslandEngine.onMain {
+                    if (!alive || seq != parseSeq) return@onMain
+                    chips = r
+                    fillChips()
+                }
+            }
+        }
+    }
+
+    private fun requestParse() {
+        main.removeCallbacks(parseNow)
+        main.postDelayed(parseNow, 140)
+    }
+
+    /** Live preview of what quick add understood, plus a way into the full editor. */
+    private fun fillChips() {
+        val row = panelChips ?: return
+        row.removeAllViews()
+        val c = chips
+        if (c == null || draft.isBlank()) {
+            row.visibility = View.GONE
+            return
+        }
+        row.visibility = View.VISIBLE
+        fun s(key: String): String? = if (c.isNull(key)) null else c.optString(key).takeIf { it.isNotEmpty() }
+        s("dateLabel")?.let { row.addView(infoChip(it, null)) }
+        s("time")?.let { row.addView(infoChip(it, null)) }
+        s("repeatLabel")?.let { row.addView(infoChip("↻ $it", null)) }
+        s("listName")?.let { name ->
+            val dot = s("listColor")?.let { hex -> try { Color.parseColor(hex) } catch (_: Throwable) { null } }
+            row.addView(infoChip(name, dot))
+        }
+        row.addView(chip("Details ›", selected = true) {
+            val d = EditDraft(
+                null, s("title") ?: draft.trim(), "", s("listId"), s("date"), s("time"),
+                c.optJSONObject("repeat"), s("repeatLabel"), mutableListOf()
+            )
+            draft = ""
+            chips = null
+            openEditor(d)
+        })
+    }
+
+    // ---- Editor ------------------------------------------------------------------------------
+
+    private fun openEditor(d: EditDraft) {
+        editor = d
+        switchMode(Mode.EDITOR)
+    }
+
+    private fun buildEditor(d: EditDraft, m: IslandModel): View {
+        val card = card()
+
+        // Top bar: back, title, save
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(iconButton(R.drawable.ic_island_back, "Back") { switchMode(Mode.PANEL) })
+        top.addView(text(if (d.id == null) "New task" else "Edit task", 18f, cream, bold = true, serif = true).apply {
+            setPadding(dp(12f), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(chip("Save", selected = true, big = true) { save(d) })
+        card.addView(top)
+
+        val msg = text("", 13f, late).apply {
+            visibility = View.GONE
+            setPadding(dp(4f), dp(6f), 0, 0)
+        }
+        editorMsg = msg
+        card.addView(msg)
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(6f), 0, dp(4f))
+        }
+
+        val title = field("Title", d.title, sp = 18f, serif = true).apply {
+            addTextChangedListener(watcher { d.title = it })
+            imeOptions = EditorInfo.IME_ACTION_NEXT
+        }
+        body.addView(title, fullWidth(top = 8f))
+        val notes = field("Notes", d.notes, sp = 14f).apply {
+            isSingleLine = false
+            maxLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            addTextChangedListener(watcher { d.notes = it })
+        }
+        body.addView(notes, fullWidth(top = 8f))
+
+        val today = try { LocalDate.parse(m.day) } catch (_: Throwable) { LocalDate.now() }
+
+        // Date
+        body.addView(sectionLabel("Date", creamMuted))
+        val dateRow = chipRow(body)
+        fun fillDate() {
+            dateRow.removeAllViews()
+            val weekend = if (today.dayOfWeek == DayOfWeek.SATURDAY || today.dayOfWeek == DayOfWeek.SUNDAY) today
+            else today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY))
+            val options = listOf(
+                "Today" to today.toString(),
+                "Tomorrow" to today.plusDays(1).toString(),
+                "Weekend" to weekend.toString(),
+                "Next week" to today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).toString(),
+                "No date" to null,
+            )
+            val current = d.date
+            val known = options.any { it.second == current }
+            if (!known && current != null) dateRow.addView(chip(prettyDate(current), selected = true) { })
+            options.forEach { (label, value) ->
+                dateRow.addView(chip(label, selected = known && current == value) {
+                    d.date = value
+                    fillDate()
+                })
+            }
+        }
+        fillDate()
+
+        // Time
+        body.addView(sectionLabel("Time", creamMuted))
+        val timeBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(timeBox)
+        fun fillTime() {
+            timeBox.removeAllViews()
+            val row = chipRow(timeBox)
+            val presets = listOf("09:00", "12:00", "18:00", "21:00")
+            val current = d.time
+            row.addView(chip("None", selected = current == null) {
+                d.time = null
+                fillTime()
+            })
+            if (current != null && current !in presets) row.addView(chip(current, selected = true) { })
+            presets.forEach { t ->
+                row.addView(chip(t, selected = current == t) {
+                    d.time = t
+                    fillTime()
+                })
+            }
+            if (current == null) return
+            val step = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            fun nudge(minutes: Int) {
+                d.time = shiftTime(current, minutes)
+                fillTime()
+            }
+            step.addView(chip("−1h") { nudge(-60) })
+            step.addView(chip("−15") { nudge(-15) })
+            step.addView(text(current, 18f, cream, bold = true).apply { setPadding(dp(10f), 0, dp(16f), 0) })
+            step.addView(chip("+15") { nudge(15) })
+            step.addView(chip("+1h") { nudge(60) })
+            timeBox.addView(step, fullWidth(top = 6f))
+        }
+        fillTime()
+
+        // Repeat
+        body.addView(sectionLabel("Repeat", creamMuted))
+        val repeatRow = chipRow(body)
+        fun fillRepeat() {
+            repeatRow.removeAllViews()
+            val presets = listOf(
+                "Never" to null,
+                "Daily" to repeatOf("day"),
+                "Weekdays" to repeatOf("week", 0, 1, 2, 3, 4),
+                "Weekly" to repeatOf("week"),
+                "Monthly" to repeatOf("month"),
+                "Yearly" to repeatOf("year"),
+            )
+            val match = presets.firstOrNull { sameRepeat(it.second, d.repeat) }
+            if (match == null) repeatRow.addView(chip(d.customRepeatLabel ?: "Custom", selected = true) { })
+            presets.forEach { (label, value) ->
+                repeatRow.addView(chip(label, selected = match?.first == label) {
+                    d.repeat = value?.let { JSONObject(it.toString()) }
+                    fillRepeat()
+                })
+            }
+        }
+        fillRepeat()
+
+        // List
+        if (m.lists.isNotEmpty()) {
+            body.addView(sectionLabel("List", creamMuted))
+            val listRow = chipRow(body)
+            fun fillLists() {
+                listRow.removeAllViews()
+                listRow.addView(chip("None", selected = d.listId == null) {
+                    d.listId = null
+                    fillLists()
+                })
+                m.lists.forEach { l ->
+                    listRow.addView(chip(l.name, selected = d.listId == l.id, dot = l.color) {
+                        d.listId = l.id
+                        fillLists()
+                    })
+                }
+            }
+            fillLists()
+        }
+
+        // Subtasks
+        body.addView(sectionLabel("Subtasks", creamMuted))
+        val subs = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(subs)
+        fun fillSubs() {
+            subs.removeAllViews()
+            d.subtasks.forEachIndexed { i, s ->
+                subs.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4f), dp(2f), 0, dp(2f))
+                    addView(text("◦  $s", 14f, cream), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(text("✕", 15f, creamMuted).apply {
+                        setPadding(dp(12f), dp(6f), dp(8f), dp(6f))
+                        contentDescription = "Remove $s"
+                        setOnClickListener { v ->
+                            Haptics.perform(v, "light")
+                            if (i < d.subtasks.size) d.subtasks.removeAt(i)
+                            fillSubs()
+                        }
+                    })
+                })
+            }
+        }
+        fillSubs()
+        val subInput = field("Add a subtask", "", sp = 14f).apply { imeOptions = EditorInfo.IME_ACTION_DONE }
+        subInput.setOnEditorActionListener { v, actionId, _ ->
+            if (actionId != EditorInfo.IME_ACTION_DONE) return@setOnEditorActionListener false
+            val s = v.text.toString().trim()
+            if (s.isNotEmpty()) {
+                d.subtasks.add(s.take(120))
+                v.text = ""
+                fillSubs()
+            }
+            true
+        }
+        body.addView(subInput, fullWidth(top = 4f))
+
+        // Delete (two taps)
+        val id = d.id
+        if (id != null) {
+            val del = text("Delete task", 14f, late, bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12f), 0, dp(12f))
+                background = rounded(ColorUtils.setAlphaComponent(late, 30), dp(18f).toFloat())
+            }
+            val disarm = Runnable {
+                d.deleteArmed = false
+                del.text = "Delete task"
+            }
+            del.setOnClickListener {
+                if (!d.deleteArmed) {
+                    Haptics.perform(it, "heavy")
+                    d.deleteArmed = true
+                    del.text = "Tap again to delete"
+                    main.removeCallbacks(disarm)
+                    main.postDelayed(disarm, 3000)
+                } else {
+                    main.removeCallbacks(disarm)
+                    perform(JSONObject().put("type", "delete").put("id", id), undoable = true) { switchMode(Mode.PANEL) }
+                }
+            }
+            body.addView(del, fullWidth(top = 16f))
+        }
+
+        val scroll = MaxHeightScrollView(this, (resources.displayMetrics.heightPixels * 0.52f).toInt()).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(body)
+        }
+        card.addView(scroll, fullWidth())
+        if (id == null && d.title.isEmpty()) title.post {
+            title.requestFocus()
+            showKeyboard(title)
+        }
+        return frame(card)
+    }
+
+    private fun save(d: EditDraft) {
+        if (d.title.isBlank()) {
+            root?.let { Haptics.perform(it, "error") }
+            showSnack("Give the task a name", withUndo = false)
+            return
+        }
+        root?.let { Haptics.perform(it, "success") }
+        perform(JSONObject().put("type", "update").put("task", d.payload()), undoable = true) { switchMode(Mode.PANEL) }
+    }
+
+    private fun repeatOf(unit: String, vararg weekdays: Int): JSONObject =
+        JSONObject().put("every", 1).put("unit", unit).put("weekdays", JSONArray(weekdays.toList()))
+
+    private fun sameRepeat(a: JSONObject?, b: JSONObject?): Boolean {
+        if (a == null || b == null) return a == null && b == null
+        fun days(o: JSONObject): List<Int> {
+            val arr = o.optJSONArray("weekdays") ?: return emptyList()
+            return (0 until arr.length()).map { arr.optInt(it) }.sorted()
+        }
+        return a.optString("unit") == b.optString("unit") && a.optInt("every", 1) == b.optInt("every", 1) && days(a) == days(b)
+    }
+
+    private fun shiftTime(t: String, minutes: Int): String {
+        val parts = t.split(":")
+        val total = ((parts.getOrNull(0)?.toIntOrNull() ?: 9) * 60 + (parts.getOrNull(1)?.toIntOrNull() ?: 0) + minutes).mod(24 * 60)
+        return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+    }
+
+    private fun prettyDate(day: String): String = try {
+        LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+    } catch (_: Throwable) {
+        day
+    }
+
+    // ---- Small builders ----------------------------------------------------------------------
+
+    private fun watcher(onChange: (String) -> Unit) = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun afterTextChanged(s: Editable?) {
+            onChange(s?.toString().orEmpty())
+        }
+    }
+
+    private fun fullWidth(top: Float = 0f) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+
+    private fun field(hintText: String, value: String, sp: Float, serif: Boolean = false) = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(ColorUtils.setAlphaComponent(creamMuted, 140))
+        setTextColor(cream)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        if (serif) typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+        background = rounded(navyRaised, dp(14f).toFloat())
+        setText(value)
+        setSelection(value.length)
+    }
+
+    /** A horizontally scrolling row of chips, added to [parent]; returns the row to fill. */
+    private fun chipRow(parent: LinearLayout): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        parent.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(row)
+        }, fullWidth(top = 4f))
+        return row
+    }
+
+    private fun chip(label: String, selected: Boolean = false, big: Boolean = false, dot: Int? = null, onTap: () -> Unit): View =
+        TextView(this).apply {
+            val value = SpannableStringBuilder()
+            if (dot != null) {
+                value.append("● ")
+                value.setSpan(ForegroundColorSpan(ColorUtils.blendARGB(dot, cream, if (selected) 0f else 0.3f)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            value.append(label)
+            text = value
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (big) 14f else 13f)
+            setTextColor(if (selected) navy else cream)
+            typeface = Typeface.DEFAULT_BOLD
+            isSingleLine = true
+            val h = dp(if (big) 16f else 12f)
+            val v = dp(if (big) 8f else 6f)
+            setPadding(h, v, h, v)
+            background = rounded(if (selected) accent else navyRaised, dp(16f).toFloat())
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6f) }
+            setOnClickListener {
+                Haptics.perform(it, "selection")
+                onTap()
+            }
+        }
+
+    private fun infoChip(label: String, dot: Int?): View = TextView(this).apply {
+        val value = SpannableStringBuilder()
+        if (dot != null) {
+            value.append("● ")
+            value.setSpan(ForegroundColorSpan(ColorUtils.blendARGB(dot, cream, 0.3f)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        value.append(label)
+        text = value
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextColor(cream)
+        isSingleLine = true
+        setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(14f).toFloat()
+            setStroke(dp(1f), ColorUtils.setAlphaComponent(cream, 60))
+        }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6f) }
+    }
 
     private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
         setColor(color)
@@ -529,7 +1417,10 @@ class IslandService : Service() {
             setImageResource(icon)
             imageTintList = ColorStateList.valueOf(tint)
             scaleType = ImageView.ScaleType.CENTER
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill) }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(fill)
+            }
             contentDescription = label
             layoutParams = LinearLayout.LayoutParams(dp(36f), dp(36f))
             setOnClickListener {
@@ -541,12 +1432,14 @@ class IslandService : Service() {
             }
         }
 
-    /** Root of the overlay window: closes the panel on Back and on touches outside it. */
+    /** Root of the overlay window: Back steps out of the editor, then closes; outside touches close. */
     @SuppressLint("ViewConstructor")
     private inner class IslandRoot(context: Context) : FrameLayout(context) {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            if (expanded && event.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (event.action == KeyEvent.ACTION_UP) collapse()
+            if (mode != Mode.PILL && event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_UP) {
+                    if (mode == Mode.EDITOR) switchMode(Mode.PANEL) else collapse()
+                }
                 return true
             }
             return super.dispatchKeyEvent(event)
@@ -554,7 +1447,7 @@ class IslandService : Service() {
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (expanded && (event.action == MotionEvent.ACTION_OUTSIDE || event.action == MotionEvent.ACTION_DOWN)) {
+            if (mode != Mode.PILL && (event.action == MotionEvent.ACTION_OUTSIDE || event.action == MotionEvent.ACTION_DOWN)) {
                 collapse()
                 return true
             }
@@ -568,10 +1461,31 @@ class IslandService : Service() {
         }
     }
 
-    /** Progress ring. */
-    private class RingView(context: Context, private val value: Float, private val color: Int) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    /** Progress ring; [set] animates to a new value. */
+    private class RingView(context: Context, private var value: Float, private var color: Int) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
         private val box = RectF()
+
+        fun set(target: Float, c: Int) {
+            color = c
+            if (target == value) {
+                invalidate()
+                return
+            }
+            ValueAnimator.ofFloat(value, target).apply {
+                duration = 360
+                interpolator = DecelerateInterpolator()
+                addUpdateListener {
+                    value = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+
         override fun onDraw(canvas: Canvas) {
             val s = minOf(width, height).toFloat()
             val stroke = s * 0.15f
@@ -594,7 +1508,10 @@ class IslandService : Service() {
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFF112940.toInt()
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = 0xFF112940.toInt()
         }
         private val path = Path()
         private val part = Path()
@@ -604,9 +1521,14 @@ class IslandService : Service() {
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 320
                 interpolator = DecelerateInterpolator()
-                addUpdateListener { progress = it.animatedValue as Float; invalidate() }
+                addUpdateListener {
+                    progress = it.animatedValue as Float
+                    invalidate()
+                }
                 addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) { postDelayed({ onEnd() }, 140) }
+                    override fun onAnimationEnd(animation: Animator) {
+                        postDelayed({ onEnd() }, 140)
+                    }
                 })
                 start()
             }
