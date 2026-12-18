@@ -10,6 +10,7 @@ Quests has no accounts, no analytics, no ads and no servers.
   - notifications: for the status-bar counter and reminders;
   - display over other apps: to show the floating island (nothing is read from other apps);
   - run without battery limits (optional, you are asked): so Android doesn't stop the floating island in the background;
+  - voice add uses your phone's own voice typing screen; Quests never records audio and has no microphone permission. Text shared to Quests from other apps is only saved as a task on your device;
   - exact alarms: so that reminders fire on time;
   - run at boot: to re-arm reminders after a restart;
   - vibrate: for haptic feedback.

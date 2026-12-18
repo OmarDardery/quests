@@ -30,12 +30,13 @@ internal data class IslandList(val id: String, val name: String, val color: Int,
 internal data class IslandDay(val day: String, val label: String, val tasks: List<IslandTask>)
 
 /** The island's own settings, from the app. */
-internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean) {
+internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean, val bubble: Boolean) {
     companion object {
         fun from(o: JSONObject?) = IslandPrefs(
             alerts = o?.optBoolean("alerts", true) ?: true,
             hideFullscreen = o?.optBoolean("hideFullscreen", true) ?: true,
             hideWhenDone = o?.optBoolean("hideWhenDone", false) ?: false,
+            bubble = o?.optString("style") == "bubble",
         )
     }
 }

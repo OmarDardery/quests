@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 — 2026-12-18
+
+- **Morning brief** (08:00 by default): the island drops open with "3 today · first: 09:00 Gym · 1 overdue" and **See today**. Falls back to a notification.
+- **Evening check** (21:00 by default): "2 left today" with **Move to tomorrow** (moves today's open one-off tasks and overdue ones to tomorrow, with undo) and **See today**. Skipped when nothing is left. Set both times, or turn them off, in Settings → Notifications.
+- **Voice add:** a mic button in the island's quick add opens your phone's voice typing; "Call mum tomorrow 6pm" becomes a task with its date and time. Quests itself doesn't record and needs no microphone permission.
+- **Share to Quests:** share text or a link from any app and pick **Add to Quests**. The first line becomes the task (quick-add words work); long text and links go into its notes.
+- **Quick Settings tile:** "Quests · 3 left". Tap it to open the island's panel, or the app when the island is off.
+- **Edge bubble:** a new island style (Settings → Notifications → Island style). A small ring on the screen edge you can drag anywhere; tap to open, long-press to hide for the day.
+
 ## 1.3.0 — 2026-12-18
 
 - **Tabs in the island:** Today, Upcoming (the next 7 days and tasks with no date), Lists (open any list) and Search (titles, notes and lists). Edit or tick off from any of them.

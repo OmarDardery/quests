@@ -14,7 +14,10 @@ class AlarmReceiver : BroadcastReceiver() {
                 val notice = LiveStore.notice(context, id) ?: return
                 val day = notice.optString("day")
                 var body = notice.optString("body")
-                if (notice.optString("kind") == "eod") {
+                val kind = notice.optString("kind")
+                if (kind == "brief" || kind == "check") {
+                    body = summary(context, kind, day) ?: return
+                } else if (kind == "eod") {
                     val view = LiveStore.dayView(context)?.takeIf { it.day == day } ?: return
                     val left = view.open.size
                     if (left == 0) return
@@ -36,5 +39,31 @@ class AlarmReceiver : BroadcastReceiver() {
                 LiveStore.arm(context)
             }
         }
+    }
+
+    /**
+     * Morning brief: "3 today · first: 09:00 Gym · 1 overdue". Evening check: "2 left today", or
+     * null when nothing is left (no check then). Uses the island's model when it has one, for overdue.
+     */
+    private fun summary(context: Context, kind: String, day: String): String? {
+        val m = IslandService.snapshot()?.takeIf { it.day == day }
+        val open: List<Pair<String, String?>>
+        val overdue: Int
+        if (m != null) {
+            open = m.open.map { it.title to it.time }
+            overdue = m.overdue.size
+        } else {
+            val view = LiveStore.dayView(context)?.takeIf { it.day == day } ?: return null
+            open = view.open.map { it.title to it.time }
+            overdue = 0
+        }
+        val late = if (overdue > 0) " · $overdue overdue" else ""
+        if (kind == "check") {
+            if (open.isEmpty() && overdue == 0) return null
+            return "${open.size} left today$late"
+        }
+        if (open.isEmpty()) return (if (overdue > 0) "Nothing due today" else "Nothing planned today") + late
+        val (title, time) = open.first()
+        return "${open.size} today · first: ${time?.let { "$it " }.orEmpty()}$title$late"
     }
 }

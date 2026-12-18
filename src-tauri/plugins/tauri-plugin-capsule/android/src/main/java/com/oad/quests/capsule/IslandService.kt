@@ -88,6 +88,8 @@ class IslandService : Service() {
 
         private const val HOUR = 60L * 60 * 1000
         private const val SNACK_MS = 5000L
+        /** Bubble (46 dp) plus its 6 dp margin on each side. */
+        private const val BUBBLE_BOX = 58f
 
         val running: Boolean get() = instance?.get() != null
 
@@ -120,6 +122,24 @@ class IslandService : Service() {
             return true
         }
 
+        /** The island's current model, if it's running (read-only use from other threads). */
+        internal fun snapshot(): IslandModel? = instance?.get()?.model
+
+        /** Open the island's panel (Quick Settings tile). False when the island isn't running. */
+        fun openPanel(): Boolean {
+            val svc = instance?.get() ?: return false
+            if (!canDraw(svc)) return false
+            Handler(Looper.getMainLooper()).post { svc.openFromOutside() }
+            return true
+        }
+
+        /** Add a task from speech or a share, through the island when it runs. */
+        fun addText(context: Context, text: String): Boolean {
+            val svc = instance?.get() ?: return false
+            Handler(Looper.getMainLooper()).post { svc.addFromOutside(text) }
+            return true
+        }
+
         /** The Quests app is on screen: hide the island so it doesn't cover the app's own header. */
         fun setAppVisible(visible: Boolean) {
             appVisible = visible
@@ -146,6 +166,7 @@ class IslandService : Service() {
     private var alive = false
     private var root: IslandRoot? = null
     private var mode = Mode.PILL
+    @Volatile
     private var model: IslandModel? = null
 
     private var busy = false
@@ -388,7 +409,31 @@ class IslandService : Service() {
         return if (id > 0) resources.getDimensionPixelSize(id) else dp(24f)
     }
 
+    private val bubbleMode: Boolean get() = mode == Mode.PILL && model?.prefs?.bubble == true
+
+    private fun bubbleX(right: Boolean): Int = if (right) resources.displayMetrics.widthPixels - dp(BUBBLE_BOX) else 0
+
+    private fun bubbleY(y: Int): Int {
+        val h = resources.displayMetrics.heightPixels
+        val want = if (y < 0) (h * 0.3f).toInt() else y
+        return want.coerceIn(statusBarHeight(), (h - dp(BUBBLE_BOX) - dp(48f)).coerceAtLeast(statusBarHeight()))
+    }
+
     private fun params(open: Boolean): WindowManager.LayoutParams {
+        if (!open && bubbleMode) {
+            return WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = bubbleX(LiveStore.bubbleRight(this@IslandService))
+                y = bubbleY(LiveStore.bubbleY(this@IslandService))
+                title = "Quests island"
+            }
+        }
         var flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         flags = if (open) {
             flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_DIM_BEHIND
@@ -432,6 +477,15 @@ class IslandService : Service() {
         }
         root = null
         clearPanelRefs()
+    }
+
+    /** Move the window when the mode changes where it sits (bubble on the edge, alert at the top). */
+    private fun syncParams(r: View) {
+        val cur = r.layoutParams as? WindowManager.LayoutParams ?: return
+        val want = params(isOpen(mode))
+        if (cur.gravity != want.gravity || cur.x != want.x || cur.y != want.y || cur.width != want.width || cur.flags != want.flags) {
+            try { wm.updateViewLayout(r, want) } catch (_: Throwable) { }
+        }
     }
 
     private fun setWindowOpen(open: Boolean) {
@@ -487,11 +541,12 @@ class IslandService : Service() {
             return
         }
         val r = ensureWindow() ?: return
+        syncParams(r)
         when (mode) {
             Mode.PILL -> {
                 r.removeAllViews()
                 clearPanelRefs()
-                r.addView(buildPill(m))
+                r.addView(if (m.prefs.bubble) buildBubble(m) else buildPill(m))
                 scheduleTick(m)
             }
             Mode.ALERT -> if (r.childCount == 0) {
@@ -615,6 +670,52 @@ class IslandService : Service() {
         render()
     }
 
+    // ---- From outside (tile, voice, share) ---------------------------------------------------
+
+    /** Show the panel even when the pill is hidden (swiped away, full screen, bubble). */
+    private fun openFromOutside() {
+        if (!alive || isOpen(mode)) return
+        val r = root
+        if (r != null && r.childCount > 0) {
+            expand()
+            return
+        }
+        showDone = false
+        tab = Tab.TODAY
+        selectedList = null
+        alertNotice = null
+        main.removeCallbacks(endAlert)
+        clearPanelRefs()
+        mode = Mode.PANEL
+        render()
+    }
+
+    private fun addFromOutside(text: String) {
+        if (!alive) return
+        val value = text.trim()
+        if (value.isEmpty()) return
+        perform(JSONObject().put("type", "add").put("text", value), undoable = true)
+        if (model?.full != true) showSnack("Added", withUndo = false)
+    }
+
+    /** Speech goes through the system's voice typing screen: no microphone permission for Quests. */
+    private fun voiceAvailable(): Boolean =
+        VoiceActivity.recognizer().resolveActivity(packageManager) != null
+
+    private fun startVoice() {
+        root?.let { Haptics.perform(it, "light") }
+        if (isOpen(mode)) {
+            // The panel would sit over the voice screen; fold it first.
+            draft = ""
+            collapse()
+        }
+        try {
+            startActivity(Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {
+            showSnack("Voice typing isn't available", withUndo = false)
+        }
+    }
+
     // ---- Pill --------------------------------------------------------------------------------
 
     @SuppressLint("ClickableViewAccessibility")
@@ -685,6 +786,132 @@ class IslandService : Service() {
             clipToPadding = false
             clipChildren = false
             addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    // ---- Edge bubble -------------------------------------------------------------------------
+
+    private fun buildBubble(m: IslandModel): View {
+        val allDone = m.open.isEmpty() && m.total > 0
+        val bubble = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(navy)
+            }
+            elevation = dp(6f).toFloat()
+        }
+        bubble.addView(RingView(this, progressOf(m), if (allDone) success else accent),
+            FrameLayout.LayoutParams(dp(34f), dp(34f), Gravity.CENTER))
+        val left = m.queue.size
+        val label = when {
+            snack != null && undoState != null -> "↶"
+            left > 0 -> left.toString()
+            else -> "✓"
+        }
+        bubble.addView(text(label, 12f, if (m.open.isEmpty() && m.overdue.isNotEmpty()) late else cream, bold = true).apply {
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        bubble.contentDescription = buildString {
+            append(if (left > 0) "$left left" else "All done")
+            snack?.let { append(". $it") }
+            append(". Tap to open, drag to move, long-press to hide for today.")
+        }
+        bubble.setOnTouchListener(BubbleGestures(m))
+        ViewCompat.addAccessibilityAction(bubble, "Hide for today") { _, _ -> hideForToday(m.day); true }
+        val pad = dp((BUBBLE_BOX - 46f) / 2f)
+        return FrameLayout(this).apply {
+            setPadding(pad, pad, pad, pad)
+            clipToPadding = false
+            addView(bubble, FrameLayout.LayoutParams(dp(46f), dp(46f)))
+        }
+    }
+
+    /** Tap to open, drag anywhere (snaps to the nearest side), long-press to hide for today. */
+    private inner class BubbleGestures(private val m: IslandModel) : View.OnTouchListener {
+        private val slop = ViewConfiguration.get(this@IslandService).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var startX = 0
+        private var startY = 0
+        private var moved = false
+        private var longFired = false
+        private var target: View? = null
+        private val longPress = Runnable {
+            longFired = true
+            target?.let { v ->
+                Haptics.perform(v, "heavy")
+                v.animate().scaleX(0.2f).scaleY(0.2f).alpha(0f).setDuration(180).withEndAction { hideForToday(m.day) }.start()
+            }
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            val r = root ?: return false
+            val lp = r.layoutParams as? WindowManager.LayoutParams ?: return false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    target = v
+                    downX = e.rawX
+                    downY = e.rawY
+                    startX = lp.x
+                    startY = lp.y
+                    moved = false
+                    longFired = false
+                    v.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                    v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80).start()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
+                        moved = true
+                        v.removeCallbacks(longPress)
+                    }
+                    if (moved && !longFired) {
+                        lp.x = startX + dx.toInt()
+                        lp.y = startY + dy.toInt()
+                        try { wm.updateViewLayout(r, lp) } catch (_: Throwable) { }
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.removeCallbacks(longPress)
+                    if (longFired) return true
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                    if (!moved) {
+                        if (snack != null && undoState != null) undo() else expand()
+                    } else {
+                        snap(r, lp)
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.removeCallbacks(longPress)
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                    if (moved) snap(r, lp)
+                }
+            }
+            return true
+        }
+
+        private fun snap(r: View, lp: WindowManager.LayoutParams) {
+            val right = lp.x + dp(BUBBLE_BOX) / 2 > resources.displayMetrics.widthPixels / 2
+            val y = bubbleY(lp.y)
+            LiveStore.setBubble(this@IslandService, right, y)
+            Haptics.perform(r, "light")
+            val fromX = lp.x
+            val fromY = lp.y
+            val toX = bubbleX(right)
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 220
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { a ->
+                    val f = a.animatedValue as Float
+                    if (root !== r) return@addUpdateListener
+                    lp.x = (fromX + (toX - fromX) * f).toInt()
+                    lp.y = (fromY + (y - fromY) * f).toInt()
+                    try { wm.updateViewLayout(r, lp) } catch (_: Throwable) { }
+                }
+                start()
+            }
         }
     }
 
@@ -854,16 +1081,23 @@ class IslandService : Service() {
 
     private fun buildAlert(n: JSONObject, m: IslandModel): View {
         val card = card().apply { setPadding(dp(16f), dp(14f), dp(16f), dp(14f)) }
-        val eod = n.optString("kind") == "eod"
+        val kind = n.optString("kind")
+        val eod = kind == "eod" || kind == "brief" || kind == "check" // a summary, not one task
         val taskId = n.optString("taskId")
         val task = if (eod) null else m.find(taskId)
+        val heading = when (kind) {
+            "brief" -> n.optString("title").ifEmpty { "Good morning" }
+            "check" -> n.optString("title").ifEmpty { "Evening check" }
+            "eod" -> "Before the day ends"
+            else -> "Reminder" + (task?.time?.let { " · $it" } ?: "")
+        }
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(RingView(this, progressOf(m), accent), LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(10f) })
-        top.addView(text(if (eod) "Before the day ends" else "Reminder" + (task?.time?.let { " · $it" } ?: ""), 12f, accent, bold = true),
+        top.addView(text(heading, 12f, accent, bold = true),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(text("✕", 15f, creamMuted).apply {
             setPadding(dp(10f), dp(2f), dp(4f), dp(2f))
@@ -898,6 +1132,13 @@ class IslandService : Service() {
                 LiveStore.snooze(this, n)
                 switchMode(Mode.PILL)
                 showSnack("Snoozed for an hour", withUndo = false)
+            })
+        }
+        if (kind == "check" && m.full) {
+            buttons.addView(chip("Move to tomorrow", selected = true, big = true) {
+                switchMode(Mode.PILL)
+                root?.let { Haptics.perform(it, "success") }
+                perform(JSONObject().put("type", "postpone"), undoable = true)
             })
         }
         buttons.addView(chip(if (eod) "See today" else "Open", big = true) { expand() })
@@ -1371,6 +1612,10 @@ class IslandService : Service() {
             } else false
         }
         row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (voiceAvailable()) {
+            row.addView(iconButton(R.drawable.ic_island_mic, "Add by voice") { startVoice() },
+                LinearLayout.LayoutParams(dp(34f), dp(34f)).apply { marginEnd = dp(6f) })
+        }
         row.addView(send, LinearLayout.LayoutParams(dp(34f), dp(34f)))
         return row
     }

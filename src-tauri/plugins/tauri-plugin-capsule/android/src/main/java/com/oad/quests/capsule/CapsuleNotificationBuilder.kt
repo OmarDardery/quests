@@ -167,7 +167,9 @@ internal object CapsuleNotificationBuilder {
     fun buildReminder(context: Context, notice: JSONObject, body: String): Notification {
         ensureChannels(context)
         val id = notice.optString("id")
-        val isEod = notice.optString("kind") == "eod"
+        val kind = notice.optString("kind")
+        val isEod = kind == "eod"
+        val summary = kind == "brief" || kind == "check"
         val builder = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_quest_capsule)
             .setContentTitle(notice.optString("title"))
@@ -178,6 +180,7 @@ internal object CapsuleNotificationBuilder {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(launchIntent(context))
         val code = id.hashCode()
+        if (summary) return builder.build() // tap opens the app
         if (!isEod) {
             builder.addAction(
                 NotificationCompat.Action.Builder(

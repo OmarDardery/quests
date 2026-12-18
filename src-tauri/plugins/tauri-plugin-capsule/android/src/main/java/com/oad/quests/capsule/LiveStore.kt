@@ -39,6 +39,8 @@ internal object LiveStore {
     private const val KEY_SNOOZED = "snoozed"
     private const val KEY_ISLAND_HIDDEN = "island_hidden_day"
     private const val KEY_ISLAND_HIDDEN_UNTIL = "island_hidden_until"
+    private const val KEY_BUBBLE_RIGHT = "bubble_right"
+    private const val KEY_BUBBLE_Y = "bubble_y"
     private const val KEY_STATE = "state"
     private const val KEY_DIRTY = "state_dirty"
 
@@ -233,6 +235,13 @@ internal object LiveStore {
     /** Swiped up: hidden until this instant. */
     fun islandHiddenUntil(context: Context): Long = prefs(context).getLong(KEY_ISLAND_HIDDEN_UNTIL, 0L)
     fun setIslandHiddenUntil(context: Context, at: Long) { prefs(context).edit().putLong(KEY_ISLAND_HIDDEN_UNTIL, at).apply() }
+    /** Edge bubble position: which side, and its top in pixels (-1: not moved yet). */
+    fun bubbleRight(context: Context): Boolean = prefs(context).getBoolean(KEY_BUBBLE_RIGHT, true)
+    fun bubbleY(context: Context): Int = prefs(context).getInt(KEY_BUBBLE_Y, -1)
+    fun setBubble(context: Context, right: Boolean, y: Int) {
+        prefs(context).edit().putBoolean(KEY_BUBBLE_RIGHT, right).putInt(KEY_BUBBLE_Y, y).apply()
+    }
+
     fun streakDays(context: Context): Int = load(context)?.optInt("streakDays", 0) ?: 0
 
     // ---- Notices -----------------------------------------------------------------------
@@ -333,6 +342,7 @@ internal object LiveStore {
             else -> manager.cancel(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY)
         }
         IslandService.sync(context)
+        QuestsTileService.refresh(context)
     }
 
     private fun setAlarm(context: Context, am: AlarmManager, at: Long, pi: PendingIntent) {
