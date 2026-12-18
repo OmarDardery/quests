@@ -1,6 +1,6 @@
 use tauri::{command, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs, SendTextArgs};
 use crate::{CapsuleExt, Result};
 
 #[command]
@@ -36,6 +36,11 @@ pub(crate) async fn open_exact_alarm_settings<R: Runtime>(app: AppHandle<R>) -> 
 #[command]
 pub(crate) async fn share_backup<R: Runtime>(app: AppHandle<R>, args: ShareBackupArgs) -> Result<()> {
     app.capsule().share_backup(args)
+}
+
+#[command]
+pub(crate) async fn send_text<R: Runtime>(app: AppHandle<R>, args: SendTextArgs) -> Result<()> {
+    app.capsule().send_text(args)
 }
 
 #[command]

@@ -3,6 +3,8 @@ import { cycleDay } from "./dates";
 import { isDoneOn, isRepeating, progressFor } from "./progress";
 import { applyRollover } from "./rollover";
 import { newId } from "./seed";
+import { looksLikeTasks, parseTasksReply } from "./ai";
+import { parseQuick } from "./quickParse";
 
 export type AppEvent = "done" | "day-cleared";
 
@@ -164,6 +166,38 @@ export function updateSettings(state: AppState, _now: Date, settings: AppSetting
   return result(s);
 }
 
+const URL_RE = /https?:\/\//i;
+
+/**
+ * Text shared to Quests from another app. An AI reply with a tasks block adds every task in it;
+ * anything else is one task: the subject or first line is the title (quick-add words work), and
+ * long text or links go in the notes. [idSeed] gives fixed ids, so replaying a queued share adds nothing.
+ */
+export function addShared(state: AppState, now: Date, text: string, subject?: string, idSeed?: string): ActionResult & { added: number } {
+  let s = clone(state);
+  const day = todayOf(s, now);
+  const body = text.trim();
+  let payloads: UpsertTaskPayload[];
+  if (looksLikeTasks(body)) {
+    payloads = parseTasksReply(body, day, s).tasks;
+  } else {
+    const sub = subject?.trim();
+    const head = (sub || body.split(/\r?\n/)[0]).slice(0, 120);
+    const p = parseQuick(head, day, s.lists);
+    const notes = sub || body.includes("\n") || URL_RE.test(body) ? body : "";
+    payloads = [{ id: null, title: p.title, notes, listId: p.listId, date: p.date ?? (p.repeat ? null : day), time: p.time, repeat: p.repeat, subtasks: [] }];
+  }
+  let added = 0;
+  payloads.forEach((p, i) => {
+    const id = idSeed ? `${idSeed}-${i}` : null;
+    if (id && s.tasks.some((t) => t.id === id)) return;
+    s = upsertTask(s, now, p).state;
+    if (id) s.tasks[s.tasks.length - 1].id = id;
+    added += 1;
+  });
+  return { ...result(s), added };
+}
+
 /**
  * Applies what the user did from notifications, in time order, settling days in between.
  * Unknown or already-done tasks are skipped. Ends rolled over to `now`.
@@ -174,6 +208,10 @@ export function applyQueue(state: AppState, now: Date, queue: QueuedAction[]): A
   for (const a of [...queue].sort((x, y) => x.atMillis - y.atMillis)) {
     const at = new Date(Math.min(a.atMillis, now.getTime()));
     applyRollover(s, at);
+    if (a.type === "share") {
+      s = addShared(s, at, a.title, undefined, a.taskId).state;
+      continue;
+    }
     if (a.type === "add") {
       if (s.tasks.some((t) => t.id === a.taskId) || !a.title.trim()) continue;
       s.tasks.push({

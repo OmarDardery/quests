@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs, SendTextArgs};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -22,6 +22,7 @@ impl<R: Runtime> Capsule<R> {
             exact_alarms_allowed: false,
             overlay_allowed: false,
             battery_unrestricted: false,
+            ai_apps: Vec::new(),
             platform: "desktop".to_string(),
         })
     }
@@ -43,6 +44,10 @@ impl<R: Runtime> Capsule<R> {
     }
 
     pub fn share_backup(&self, _args: ShareBackupArgs) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub fn send_text(&self, _args: SendTextArgs) -> crate::Result<()> {
         Ok(())
     }
 

@@ -17,12 +17,11 @@ Android-first app built with Tauri 2 and React. It works offline, keeps everythi
 | **Upcoming** | The next 14 days, later tasks and tasks with no date |
 | **Streak** | Grows on days you finish everything. Shields (2 to start, 3 at most, +1 every 7 days) cover a missed day |
 | **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, Newsreader + Geist type, spring animations, native Android haptics |
-| **AI hand-off** | Brain dump and task breakdown via your own Claude or ChatGPT app. No API keys; Quests sends nothing |
+| **Brain dump** | Write everything down and send it to Claude, ChatGPT or Gemini with the prompt typed in. Share the reply back (Share → Add to Quests) and every task is added. A Claude skill and GPT/Gem instructions let you brain dump right in the AI app. No API keys; Quests sends nothing itself |
 
 ## Install
 
-Download the latest APK from [Releases](../../releases) and open it on your phone (allow "install unknown apps" for your browser or file manager).
-On first launch, allow notifications. For on-time reminders on Android 12+, allow **Alarms & reminders** when the walkthrough asks, or later in Settings → Notifications.
+Google Play (once published), or the APK from [Releases](../../releases).
 
 ## Develop
 
@@ -41,13 +40,15 @@ src/engine/        all app rules as pure TypeScript functions (+ tests)
 src/hooks/         useApp (state, rollover, theme, notification sync, notification queue)
 src/components/    UI building blocks; src/views/ Today, Upcoming, Lists, list page, Settings
 src-tauri/         Rust shell: atomic JSON save/load only
-src-tauri/plugins/tauri-plugin-capsule/   Kotlin: capsule + buttons, action queue, reminders, haptics, alarms, boot receiver
+src/island/         the engine bundled into the Android island (JavaScriptSandbox)
+src-tauri/plugins/tauri-plugin-capsule/   Kotlin: island, capsule, reminders, share target, tile, alarms
+store/             Google Play listing, graphics and form answers
 ```
 
 ## Releasing
 
-CI (`.github/workflows/android-release.yml`) runs the tests and builds a debug APK on every push to `main` or `claude/**`.
-Pushing a tag `vX.Y.Z` builds a **signed** release APK + AAB with that version and publishes them to a GitHub Release.
+CI (`.github/workflows/android-release.yml`) runs the tests and builds a debug APK on every push to `main` or `claude/**`, and checks that native code is 16 KB-page aligned (required by Google Play).
+Actions → **Android build & release** → Run workflow on `main` with **release** ticked builds the **signed** APK + AAB for the version in `tauri.conf.json` and publishes a GitHub Release. Upload the `.aab` to Google Play; see [store/PLAY_STORE.md](store/PLAY_STORE.md).
 
 Release builds need these repository secrets (Settings → Secrets and variables → Actions):
 

@@ -13,8 +13,7 @@ dist-ssr
 *.local
 
 # Editor directories and files
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 .idea
 .DS_Store
 *.suo
@@ -24,3 +23,6 @@ dist-ssr
 *.sw?
 .superpowers/
 src-tauri/plugins/tauri-plugin-capsule/android/src/main/assets/island-engine.js
+
+# Python cache
+__pycache__/

@@ -25,6 +25,11 @@ export const capsuleApi = {
   requestBatteryExemption: () => native<void>("request_battery_exemption"),
   /** Android share sheet with the backup as a file ("Save to Drive", Files, email…). */
   shareBackup: (json: string, fileName: string) => native<void>("share_backup", { args: { json, fileName } }),
+  /** Shares a binary file (base64) through the share sheet. */
+  shareFile: (base64: string, fileName: string, mime: string, title: string) =>
+    native<void>("share_backup", { args: { json: "", fileName, base64, mime, title } }),
+  /** Opens [pkg] (or the share sheet) with [text] typed in. */
+  sendText: (text: string, pkg: string | null) => native<void>("send_text", { args: { text, pkg } }),
   /** Android file picker; resolves to the file's text, or null if cancelled. */
   pickBackup: async (): Promise<string | null> => (await native<{ text: string | null }>("pick_backup", undefined, { text: null })).text ?? null,
   /** Schedule for the capsule and alarms, plus the state the island works on. */
@@ -46,12 +51,3 @@ export const capsuleApi = {
     }
   },
 };
-
-export async function openExternal(url: string): Promise<void> {
-  if (isTauriRuntime()) {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  } else {
-    window.open(url, "_blank", "noopener");
-  }
-}

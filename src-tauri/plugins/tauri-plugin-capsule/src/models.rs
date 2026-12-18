@@ -13,6 +13,9 @@ pub struct CapsuleStatus {
     pub overlay_allowed: bool,
     #[serde(default)]
     pub battery_unrestricted: bool,
+    /// Installed AI apps the brain dump can go to (package names).
+    #[serde(default)]
+    pub ai_apps: Vec<String>,
     pub platform: String,
 }
 
@@ -25,6 +28,22 @@ pub type NotificationSchedule = serde_json::Value;
 pub struct ShareBackupArgs {
     pub json: String,
     pub file_name: String,
+    /// Binary file content instead of `json` (the Claude skill zip).
+    #[serde(default)]
+    pub base64: Option<String>,
+    #[serde(default)]
+    pub mime: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+/// Text to hand to another app (an AI app's package, or any app when none).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendTextArgs {
+    pub text: String,
+    #[serde(default)]
+    pub pkg: Option<String>,
 }
 
 /// Text of the backup file the user picked, or none if they cancelled.

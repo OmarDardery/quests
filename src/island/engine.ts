@@ -5,7 +5,7 @@
  */
 import { AppState, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
 import {
-  applyQueue, completeTask, deleteTask, toggleSubtask, uncompleteTask, upsertTask, type ActionResult,
+  addShared, applyQueue, completeTask, deleteTask, toggleSubtask, uncompleteTask, upsertTask, type ActionResult,
 } from "../engine/actions";
 import { addDays, daysBetween, parseDay } from "../engine/dates";
 import { byTime, isDoneOn, isRepeating, overdue, poolFor, progressFor, today, undated } from "../engine/progress";
@@ -183,8 +183,6 @@ const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   queue: undefined, refresh: undefined, postpone: undefined, share: "Added",
 };
 
-const URL_RE = /https?:\/\//i;
-
 export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
   const now = new Date(nowMs);
   const base = structuredClone(state);
@@ -215,17 +213,13 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
         };
       }
       case "share": {
-        const day = today(base, now);
-        const text = a.text.trim();
-        const subject = a.subject?.trim();
-        const head = (subject || text.split(/\r?\n/)[0]).slice(0, 120);
-        const p = parseQuick(head, day, base.lists);
-        const notes = subject || text.includes("\n") || URL_RE.test(text) ? text : "";
-        r = upsertTask(base, now, {
-          id: null, title: p.title, notes, listId: p.listId, date: p.date ?? (p.repeat ? null : day),
-          time: p.time, repeat: p.repeat, subtasks: [],
-        });
-        break;
+        const shared = addShared(base, now, a.text, a.subject);
+        if (!shared.added) throw new Error("Nothing to add");
+        return {
+          state: shared.state,
+          schedule: buildSchedule(shared.state, now),
+          message: shared.added === 1 ? "Added" : `Added ${shared.added} tasks`,
+        };
       }
       case "add": {
         const day = today(base, now);

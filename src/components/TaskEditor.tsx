@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Clock, Plus, Repeat as RepeatIcon, Sparkles, X } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, Plus, Repeat as RepeatIcon, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useEffect, useState } from "react";
 import { describeRepeat } from "../engine/schedule";
@@ -18,7 +18,6 @@ interface Props {
   onClose: () => void;
   onSave: (p: UpsertTaskPayload) => boolean;
   onDelete: (id: string) => void;
-  onBreakdown: (title: string, notes: string, apply: (steps: string[]) => void) => void;
 }
 
 type Open = "date" | "time" | "repeat" | "list" | null;
@@ -41,7 +40,7 @@ function Expand({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, onBreakdown }: Props) {
+export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete }: Props) {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [date, setDate] = useState<string | null>(null);
@@ -224,11 +223,6 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
         <li>
           <button type="button" className="cell tint" onClick={() => (haptic("light"), setSubtasks((l) => [...l, ""]))}>
             <Plus size={18} /> <span className="cell__label tint">Add subtask</span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="cell tint" disabled={!title.trim()} onClick={() => onBreakdown(title, notes, (steps) => setSubtasks(steps))}>
-            <Sparkles size={18} /> <span className="cell__label tint">Break down with AI</span>
           </button>
         </li>
       </ul>

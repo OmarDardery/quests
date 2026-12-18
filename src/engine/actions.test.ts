@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyQueue, completeTask, deleteList, toggleSubtask, uncompleteTask, upsertList, upsertTask } from "./actions";
+import { addShared, applyQueue, completeTask, deleteList, toggleSubtask, uncompleteTask, upsertList, upsertTask } from "./actions";
 import { makeState, makeTask, oneOff } from "./testUtils";
 
 const NOW = new Date(2026, 11, 18, 12, 0);
@@ -67,5 +67,30 @@ describe("applyQueue", () => {
     const s = completeTask(makeState(NOW, [makeTask({ id: "a" })]), NOW, "a").state;
     const r = applyQueue(s, NOW, [{ type: "done", taskId: "a", day: "2026-12-18", title: "", atMillis: NOW.getTime() }]);
     expect(r.state.profile.totalDone).toBe(1);
+  });
+});
+
+describe("addShared", () => {
+  const reply = '```json\n{"tasks": [{"title": "Gym", "date": "2026-12-19", "time": "07:00"}, {"title": "Pay rent", "subtasks": ["Transfer"]}]}\n```';
+  it("adds every task from an AI reply", () => {
+    const r = addShared(makeState(NOW, []), NOW, reply);
+    expect(r.added).toBe(2);
+    expect(r.state.tasks.map((t) => [t.title, t.date, t.time])).toEqual([["Gym", "2026-12-19", "07:00"], ["Pay rent", null, null]]);
+    expect(r.state.tasks[1].subtasks.map((c) => c.title)).toEqual(["Transfer"]);
+  });
+  it("turns plain text into one task for today, links into notes", () => {
+    const r = addShared(makeState(NOW, []), NOW, "Read this https://example.com");
+    expect(r.added).toBe(1);
+    expect(r.state.tasks[0]).toMatchObject({ title: "Read this https://example.com", date: "2026-12-18", notes: "Read this https://example.com" });
+  });
+  it("uses fixed ids when given a seed, so a replay adds nothing", () => {
+    const once = addShared(makeState(NOW, []), NOW, reply, undefined, "q1");
+    expect(once.state.tasks.map((t) => t.id)).toEqual(["q1-0", "q1-1"]);
+    const twice = applyQueue(once.state, NOW, [{ type: "share", taskId: "q1", day: "2026-12-18", title: reply, atMillis: NOW.getTime() }]);
+    expect(twice.state.tasks).toHaveLength(2);
+  });
+  it("applies queued shares from when the island couldn't run", () => {
+    const r = applyQueue(makeState(NOW, []), NOW, [{ type: "share", taskId: "q2", day: "2026-12-18", title: reply, atMillis: NOW.getTime() }]);
+    expect(r.state.tasks.map((t) => t.title)).toEqual(["Gym", "Pay rent"]);
   });
 });

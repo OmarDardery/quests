@@ -85,7 +85,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK 36, Build-Tools 36.0.0 & NDK r27c
+      - name: Install Android SDK 36, Build-Tools 36.0.0 & NDK r28c
         run: |
           ANDROID_SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(command -v sdkmanager || ls "$ANDROID_SDK_DIR"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
@@ -98,10 +98,10 @@ jobs:
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0" \
-            "ndk;27.2.12479018"
+            "ndk;28.2.13676358"
           echo "ANDROID_HOME=${ANDROID_SDK_DIR}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_DIR}" >> "$GITHUB_ENV"
-          echo "NDK_HOME=${ANDROID_SDK_DIR}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "NDK_HOME=${ANDROID_SDK_DIR}/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "${ANDROID_SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
 
       - name: Setup Rust toolchain (stable + aarch64-linux-android)
@@ -161,6 +161,20 @@ jobs:
             cp "$APK" dist-android/quests-debug-arm64.apk
           fi
           ls -la dist-android
+
+      - name: Check 16 KB page alignment (Google Play)
+        run: |
+          READELF="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          rm -rf so-check && mkdir so-check
+          unzip -q -o "$(ls dist-android/*.apk | head -n 1)" 'lib/*' -d so-check
+          bad=0
+          for so in so-check/lib/*/*.so; do
+            for a in $("$READELF" -lW "$so" | awk '$1 == "LOAD" {print $NF}'); do
+              if [ $((a)) -lt 16384 ]; then echo "::error::$so LOAD alignment $a (< 16 KB)"; bad=1; fi
+            done
+          done
+          [ "$bad" = 0 ] && echo "All native libraries are 16 KB aligned"
+          exit $bad
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4

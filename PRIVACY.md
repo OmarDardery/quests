@@ -1,18 +1,47 @@
-# Privacy
+# Privacy policy
 
-Quests has no accounts, no analytics, no ads and no servers.
+_Quests · last updated 18 December 2026_
 
-- **Your data stays on your device.** Tasks, lists, progress and settings are saved to a file in the app's private storage. The floating island keeps a working copy in the same private storage and hands it back to the app. In the browser preview, they are saved in the browser's local storage.
-- **No network calls.** The app does not contact any server. The only exception is when *you* tap "Claude" or "ChatGPT" in an AI sheet: the app opens that service's website or app with the prompt you see on screen. What happens then is governed by that service's own privacy policy. Quests never reads your AI conversations; you paste replies back yourself.
-- **Backups are yours.** On Android, "Export backup" saves your data as a JSON file wherever you choose in the share sheet (for example Google Drive). Quests itself uploads nothing.
-- **Android backup.** If backup is turned on in your phone's settings, Android includes your Quests data in its own backup to your Google account, so it comes back after a reinstall or on a new phone. This is handled by Android and Google, not by Quests, and you can turn it off in your phone's backup settings.
-- **Permissions:**
-  - notifications: for the status-bar counter and reminders;
-  - display over other apps: to show the floating island (nothing is read from other apps);
-  - run without battery limits (optional, you are asked): so Android doesn't stop the floating island in the background;
-  - voice add uses your phone's own voice typing screen; Quests never records audio and has no microphone permission. Text shared to Quests from other apps is only saved as a task on your device;
-  - exact alarms: so that reminders fire on time;
-  - run at boot: to re-arm reminders after a restart;
-  - vibrate: for haptic feedback.
+Quests is a to-do app. It has no accounts, no analytics, no ads and no servers, and it collects no personal data.
 
-Uninstalling the app deletes its data from the phone. A copy may remain in your phone's Google backup until Android replaces or deletes it.
+## Your data stays on your phone
+
+- Tasks, lists, progress and settings are saved in the app's private storage. The floating island keeps a working copy there too and hands it back to the app.
+- Quests makes no network calls and sends nothing to us or anyone else.
+- **Export backup** saves a file wherever you choose (for example Google Drive). Quests itself uploads nothing.
+- If backup is on in your phone's settings, Android includes your Quests data in its own backup to your Google account. Android and Google handle this, not Quests; you can turn it off in your phone's settings.
+
+## Brain dump with AI
+
+When you tap **Claude**, **ChatGPT**, **Gemini** or **Other app** in Brain dump, Quests opens that app with the prompt shown on screen, the same as sharing text yourself. What happens next is covered by that app's own privacy policy. Quests never reads your AI conversations: replies come back only when you share or paste them.
+
+Quests checks only whether those three apps are installed, to show their buttons. It doesn't look at any other apps.
+
+## Text you share to Quests
+
+Text or links you share to **Add to Quests** become tasks on your phone. Nothing is sent anywhere.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| Notifications | The status-bar counter, reminders, morning brief and evening check |
+| Display over other apps | The floating island. Nothing is read from other apps |
+| Foreground service | Keeps the floating island on screen while you use other apps |
+| Alarms & reminders (exact alarms) | So reminders fire on time |
+| Run at startup | Re-arms reminders after a restart, an update or a time change |
+| Vibrate | Haptic feedback |
+
+Voice add uses your phone's own voice typing screen. Quests never records audio and has no microphone permission.
+
+## Deleting your data
+
+Uninstalling Quests deletes its data from your phone. A copy may stay in your phone's Google backup until Android replaces or deletes it.
+
+## Children
+
+Quests isn't directed at children and collects no data from anyone.
+
+## Contact
+
+Questions about this policy: CONTACT_EMAIL

@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "open_overlay_settings",
     "request_battery_exemption",
     "share_backup",
+    "send_text",
     "pick_backup",
     "drain_queue",
     "haptic",

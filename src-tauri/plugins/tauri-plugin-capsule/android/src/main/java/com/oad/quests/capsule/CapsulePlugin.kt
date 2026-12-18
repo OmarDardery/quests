@@ -26,6 +26,7 @@ import app.tauri.annotation.Permission
 import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.lang.ref.WeakReference
@@ -39,6 +40,16 @@ class HapticArgs {
 class ShareBackupArgs {
     var json: String = ""
     var fileName: String = "quests-backup.json"
+    /** Binary content (the Claude skill zip) instead of [json]. */
+    var base64: String? = null
+    var mime: String? = null
+    var title: String? = null
+}
+
+@InvokeArg
+class SendTextArgs {
+    var text: String = ""
+    var pkg: String? = null
 }
 
 @TauriPlugin(
@@ -52,6 +63,9 @@ class ShareBackupArgs {
 class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
 
     companion object {
+        /** Claude, ChatGPT and Gemini (also listed under <queries> in the manifest). */
+        private val AI_PACKAGES = listOf("com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard")
+
         @Volatile
         private var activeInstance: WeakReference<CapsulePlugin>? = null
 
@@ -102,20 +116,49 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             dir.listFiles()?.forEach { it.delete() }
             val name = args.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "quests-backup.json" }
             val file = File(dir, name)
-            file.writeText(args.json)
+            val bytes = args.base64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }
+            if (bytes != null) file.writeBytes(bytes) else file.writeText(args.json)
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".quests.backups", file)
             val send = Intent(Intent.ACTION_SEND).apply {
-                type = "application/json"
+                type = args.mime ?: "application/json"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TITLE, name)
                 clipData = ClipData.newRawUri(name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            activity.startActivity(Intent.createChooser(send, "Save Quests backup"))
+            activity.startActivity(Intent.createChooser(send, args.title ?: "Save Quests backup"))
             invoke.resolve()
         } catch (e: Throwable) {
-            invoke.reject("Couldn't share the backup: ${e.message}")
+            invoke.reject("Couldn't share the file: ${e.message}")
         }
+    }
+
+    /** Opens an AI app (or the share sheet) with the brain dump prompt typed in. */
+    @Command
+    fun sendText(invoke: Invoke) {
+        val args = invoke.parseArgs(SendTextArgs::class.java)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, args.text)
+        }
+        try {
+            val pkg = args.pkg
+            if (pkg != null) activity.startActivity(send.setPackage(pkg))
+            else activity.startActivity(Intent.createChooser(send, "Send to"))
+            invoke.resolve()
+        } catch (e: Throwable) {
+            invoke.reject("Couldn't open that app")
+        }
+    }
+
+    private fun aiApps(): JSArray {
+        val out = JSArray()
+        for (pkg in AI_PACKAGES) {
+            val probe = Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(pkg)
+            val found = try { activity.packageManager.queryIntentActivities(probe, 0).isNotEmpty() } catch (_: Throwable) { false }
+            if (found) out.put(pkg)
+        }
+        return out
     }
 
     /** Lets the user pick a backup file (from Drive, Downloads, anywhere) and returns its text. */
@@ -240,9 +283,11 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun requestBatteryExemption(invoke: Invoke) {
         if (!batteryUnrestricted()) {
-            val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + activity.packageName))
+            // App info, where the user sets Battery to Unrestricted. (Asking directly needs a
+            // permission Play only allows for a few kinds of app.)
+            val info = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName))
             try {
-                activity.startActivity(direct)
+                activity.startActivity(info)
             } catch (_: Throwable) {
                 try { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Throwable) { }
             }
@@ -305,6 +350,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("exactAlarmsAllowed", LiveStore.canScheduleExact(activity))
             put("overlayAllowed", IslandService.canDraw(activity))
             put("batteryUnrestricted", batteryUnrestricted())
+            put("aiApps", aiApps())
             put("platform", "android")
         }
     }

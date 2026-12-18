@@ -1,8 +1,11 @@
 import { AppState, Repeat, RepeatUnit, UpsertTaskPayload } from "../types/quests";
 
-export type Provider = "claude" | "chatgpt";
-
-const MAX_URL_PROMPT = 1800;
+/** AI apps Quests can hand a brain dump to (Android package names). */
+export const AI_APPS = [
+  { id: "claude", name: "Claude", pkg: "com.anthropic.claude" },
+  { id: "chatgpt", name: "ChatGPT", pkg: "com.openai.chatgpt" },
+  { id: "gemini", name: "Gemini", pkg: "com.google.android.apps.bard" },
+] as const;
 
 const SCHEMA = `{
   "tasks": [
@@ -17,16 +20,53 @@ const SCHEMA = `{
   ]
 }`;
 
+const RULES = `- Set a date (YYYY-MM-DD) when a day is mentioned; work it out from today's date.
+- Use repeat for anything recurring (e.g. laundry every Wed and Sat = every 1 week, weekdays [2, 5]; bills = every 1 month).
+- Add 2-5 subtasks only for tasks with clear steps.
+- Keep titles short and action-first.`;
+
+/** Instructions for a ChatGPT custom GPT or a Gemini Gem: brain dump in the AI app, share the reply to Quests. */
+export const AI_INSTRUCTIONS = `You turn my brain dumps into tasks for my to-do app, Quests.
+
+When I send a list of things on my mind, reply with ONLY a JSON code block in exactly this shape:
+${SCHEMA}
+
+Rules:
+${RULES}
+- If I mention a list (like Home or Work), put it in "list"; otherwise null.
+
+After the code block, add one line: "Share this reply → Add to Quests".`;
+
+/** A Claude skill (SKILL.md) with the same instructions. */
+export const SKILL_MD = `---
+name: quests-brain-dump
+description: Turns a brain dump (chores, errands, goals, plans) into tasks for the Quests to-do app as a JSON block the user shares back to Quests. Use when the user brain dumps things to do, or mentions Quests.
+---
+
+# Quests brain dump
+
+${AI_INSTRUCTIONS}
+`;
+
+/** True when shared text is an AI reply with tasks in it (not just text that mentions "tasks"). */
+export function looksLikeTasks(text: string): boolean {
+  try {
+    const data = extractJson(text);
+    const list = Array.isArray(data) ? data : (data as { tasks?: unknown } | null)?.tasks;
+    return Array.isArray(list) && list.some((t) => !!t && typeof t === "object" && typeof (t as { title?: unknown }).title === "string");
+  } catch {
+    return false;
+  }
+}
+
 export function buildBrainDumpPrompt(text: string, today: string, state?: Pick<AppState, "lists">): string {
   const lists = state?.lists.map((l) => l.name) ?? [];
   return `Turn my brain dump into tasks for my to-do app.
 
 Rules:
-- Today is ${today}. Set a date when I mention a day.
-- Use repeat for anything recurring (e.g. laundry every Wed and Sat = every 1 week, weekdays [2, 5]; bills = every 1 month).
+- Today is ${today}.
+${RULES}
 - ${lists.length ? `Put each task in one of my lists: ${lists.join(", ")}.` : "Leave list null."}
-- Add 2-5 subtasks only for tasks with clear steps.
-- Keep titles short and action-first.
 
 Reply with ONLY a JSON code block in exactly this shape:
 ${SCHEMA}
@@ -36,25 +76,6 @@ My brain dump:
 ${text.trim()}
 """`;
 }
-
-export function buildBreakdownPrompt(title: string, notes: string): string {
-  return `Break this task into 3-7 short, concrete steps I can check off. Each step under 60 characters, action-first.
-
-Task: ${title.trim()}${notes.trim() ? `\nContext: ${notes.trim()}` : ""}
-
-Reply with ONLY a JSON code block: {"subtasks": ["step 1", "step 2"]}`;
-}
-
-export function providerUrl(provider: Provider, prompt: string): string | null {
-  const q = encodeURIComponent(prompt);
-  if (q.length > MAX_URL_PROMPT) return null;
-  return provider === "claude" ? `https://claude.ai/new?q=${q}` : `https://chatgpt.com/?q=${q}`;
-}
-
-export const PROVIDER_HOME: Record<Provider, string> = {
-  claude: "https://claude.ai/new",
-  chatgpt: "https://chatgpt.com/",
-};
 
 /** Pull the first JSON object/array out of a chat reply, tolerating fences, prose and trailing commas. */
 function extractJson(reply: string): unknown {
@@ -134,24 +155,4 @@ export function parseTasksReply(
     });
   }
   return { tasks, skipped };
-}
-
-export function parseObjectivesReply(reply: string): string[] {
-  try {
-    const data = extractJson(reply);
-    const o = data as { subtasks?: unknown; checklist?: unknown } | null;
-    const list = Array.isArray(data) ? data : o?.subtasks ?? o?.checklist;
-    if (Array.isArray(list)) {
-      const out = list.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim().slice(0, 80));
-      if (out.length) return out.slice(0, 12);
-    }
-  } catch {
-    // fall through to line parsing
-  }
-  return reply
-    .split("\n")
-    .map((l) => /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(l)?.[1]?.trim())
-    .filter((x): x is string => !!x)
-    .map((x) => x.slice(0, 80))
-    .slice(0, 12);
 }

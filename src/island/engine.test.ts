@@ -124,6 +124,11 @@ describe("act", () => {
     const done = act(demo(), NOON, { type: "complete", id: "b" }).state;
     expect(act(done, NOON, { type: "postpone" }).state.tasks.find((t) => t.id === "b")!.date).toBe("2026-12-16");
   });
+  it("adds every task from a shared AI reply", () => {
+    const r = act(demo(), NOON, { type: "share", text: '{"tasks": [{"title": "Gym"}, {"title": "Pay rent", "list": "chores"}]}' });
+    expect(r.message).toBe("Added 2 tasks");
+    expect(r.state.tasks.find((t) => t.title === "Pay rent")?.listId).toBe("l");
+  });
   it("turns shared text into a task, keeping long text as notes", () => {
     const r = act(demo(), NOON, { type: "share", text: "Read this tomorrow https://example.com/a-long-article" });
     const t = r.state.tasks.find((x) => x.notes.includes("https://example.com/a-long-article"))!;

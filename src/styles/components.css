@@ -1397,7 +1397,7 @@ input[type="time"].input-plain {
   border-radius: 22px;
 }
 
-/* ───────── AI sheet (legacy class names, restyled) ───────── */
+/* ───────── Brain dump sheet ───────── */
 .ai {
   display: flex;
   flex-direction: column;
@@ -1455,30 +1455,12 @@ input[type="time"].input-plain {
   justify-content: space-between;
   align-items: center;
 }
-.ai .note,
-.ai .tile {
+.ai .note {
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--card);
   font-size: 14px;
   color: var(--label-2);
-}
-.ai .tile {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  box-shadow: none;
-  flex-direction: row;
-}
-.ai .tile__icon {
-  color: var(--purple);
-}
-.ai .tile__title {
-  font-weight: 600;
-  color: var(--label);
-}
-.ai .tile__sub {
-  font-size: 13px;
 }
 .ai .tone-error {
   color: var(--red);
@@ -1510,13 +1492,6 @@ input[type="time"].input-plain {
   background: var(--tint);
   border-color: var(--tint);
   color: var(--on-accent);
-}
-.ai .kbd-list {
-  list-style: decimal;
-  padding-left: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 /* ───────── Boot recovery ───────── */

@@ -116,7 +116,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           </Row>
         )}
         {cap?.supported && s.islandEnabled && cap.overlayAllowed !== false && cap.batteryUnrestricted === false && (
-          <Row icon={<BatteryCharging size={16} />} color="var(--green)" label="Keep the island running" sub="Stop Android pausing it in the background" onClick={() => void capsuleApi.requestBatteryExemption()}>
+          <Row icon={<BatteryCharging size={16} />} color="var(--green)" label="Keep the island running" sub="In App info, set Battery to Unrestricted" onClick={() => void capsuleApi.requestBatteryExemption()}>
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}
@@ -209,7 +209,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         <Row icon={<HelpCircle size={16} />} color="var(--blue)" label="How Quests works" onClick={ctx.onHelp}>
           <ChevronRight size={18} className="cell__chev" />
         </Row>
-        <Row icon={<Sparkles size={16} />} color="var(--purple)" label="Brain dump with AI" sub="Turn a messy list into tasks" onClick={ctx.onBrainDump}>
+        <Row icon={<Sparkles size={16} />} color="var(--purple)" label="Brain dump with AI" sub="Claude, ChatGPT or Gemini turns it into tasks" onClick={ctx.onBrainDump}>
           <ChevronRight size={18} className="cell__chev" />
         </Row>
       </ul>

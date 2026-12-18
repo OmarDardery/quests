@@ -128,12 +128,15 @@ export interface CapsuleStatus {
   overlayAllowed?: boolean;
   /** Android isn't limiting Quests in the background, so it won't stop the island. */
   batteryUnrestricted?: boolean;
+  /** Installed AI apps (package names) the brain dump can go to. */
+  aiApps?: string[];
   platform: string;
 }
 
 /** Something the user did from a notification while the app was closed. */
 export interface QueuedAction {
-  type: "done" | "add";
+  /** share: title holds the whole shared text (an AI reply with tasks, or a link). */
+  type: "done" | "add" | "share";
   taskId: string;
   day: string;
   title: string;

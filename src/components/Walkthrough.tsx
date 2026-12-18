@@ -257,7 +257,7 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
               <ul className="group">
                 <PermRow title="Floating island" sub="Allow “Display over other apps”" ok={!!capsule?.overlayAllowed} busy={busy} onClick={() => onOpenOverlay?.() ?? Promise.resolve()} />
                 {capsule?.batteryUnrestricted !== undefined && (
-                  <PermRow title="Keep it running" sub="So Android doesn't pause the island" ok={capsule.batteryUnrestricted} busy={busy} onClick={() => onKeepRunning?.() ?? Promise.resolve()} />
+                  <PermRow title="Keep it running" sub="App info → Battery → Unrestricted" ok={capsule.batteryUnrestricted} busy={busy} onClick={() => onKeepRunning?.() ?? Promise.resolve()} />
                 )}
                 <PermRow
                   title="Notifications"

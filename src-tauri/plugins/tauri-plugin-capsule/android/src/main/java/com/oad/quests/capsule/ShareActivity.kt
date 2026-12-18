@@ -7,8 +7,9 @@ import android.widget.Toast
 import org.json.JSONObject
 
 /**
- * "Quests" in the share sheet: shared text or a link becomes a task without opening the app.
- * The first line is the title (quick-add grammar works); long text and links go to the notes.
+ * "Add to Quests" in the share sheet, without opening the app. An AI reply with a tasks block
+ * (the brain dump) adds every task; other text is one task: the first line is the title
+ * (quick-add words work), long text and links go to the notes.
  */
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,9 +24,7 @@ class ShareActivity : Activity() {
         }
         val action = JSONObject().put("type", "share").put("text", text.ifEmpty { subject })
         if (subject.isNotEmpty() && text.isNotEmpty()) action.put("subject", subject)
-        val title = subject.ifEmpty { text.lineSequence().first() }
-        Inbox.add(this, action, title)
-        Toast.makeText(applicationContext, "Added to Quests", Toast.LENGTH_SHORT).show()
+        Inbox.add(this, action, "share", if (subject.isNotEmpty() && text.isNotEmpty()) "$subject\n$text" else text.ifEmpty { subject })
         finish()
     }
 }

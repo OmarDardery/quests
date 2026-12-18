@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBrainDumpPrompt, buildBreakdownPrompt, parseTasksReply, parseObjectivesReply, providerUrl } from "./ai";
+import { AI_APPS, AI_INSTRUCTIONS, buildBrainDumpPrompt, looksLikeTasks, parseTasksReply, SKILL_MD } from "./ai";
 import { TaskList } from "../types/quests";
 
 const lists: TaskList[] = [{ id: "l1", name: "Chores", color: "orange", icon: "home", createdAt: "" }];
@@ -34,13 +34,6 @@ Good luck!`;
   });
 });
 
-describe("parseObjectivesReply", () => {
-  it("reads a JSON list or falls back to bullet lines", () => {
-    expect(parseObjectivesReply('```json\n{"subtasks": ["a", "b"]}\n```')).toEqual(["a", "b"]);
-    expect(parseObjectivesReply("Steps:\n- Gather supplies\n2. Start\n* Finish")).toEqual(["Gather supplies", "Start", "Finish"]);
-  });
-});
-
 describe("prompts", () => {
   it("embeds the user's text, today's date and the schema", () => {
     const p = buildBrainDumpPrompt("laundry, call mom", "2026-12-16", { lists });
@@ -49,17 +42,28 @@ describe("prompts", () => {
     expect(p).toContain('"tasks"');
     expect(p).toContain("Chores");
   });
-  it("asks for subtask steps for a task", () => {
-    expect(buildBreakdownPrompt("Move house", "next month")).toContain("Move house");
+});
+
+describe("looksLikeTasks", () => {
+  it("spots an AI reply with a tasks list", () => {
+    expect(looksLikeTasks('Here you go\n```json\n{"tasks": [{"title": "A"}]}\n```')).toBe(true);
+    expect(looksLikeTasks('[{"title": "A"}]')).toBe(true);
+  });
+  it("leaves ordinary shared text alone", () => {
+    expect(looksLikeTasks("Read this https://example.com")).toBe(false);
+    expect(looksLikeTasks('He said "tasks" are hard')).toBe(false);
   });
 });
 
-describe("providerUrl", () => {
-  it("prefills short prompts", () => {
-    expect(providerUrl("claude", "hi there")).toBe("https://claude.ai/new?q=hi%20there");
-    expect(providerUrl("chatgpt", "hi")).toBe("https://chatgpt.com/?q=hi");
+describe("AI apps and the skill", () => {
+  it("knows the three apps by package", () => {
+    expect(AI_APPS.map((a) => a.pkg)).toEqual(["com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard"]);
   });
-  it("returns null for prompts too long for a URL", () => {
-    expect(providerUrl("claude", "x".repeat(3000))).toBeNull();
+  it("ships a Claude skill with frontmatter and the reply format", () => {
+    expect(SKILL_MD).toMatch(/^---\nname: quests-brain-dump\ndescription: .+\n---\n/);
+    expect(SKILL_MD).toContain('"tasks"');
+    expect(SKILL_MD).toContain("Add to Quests");
+    expect(AI_INSTRUCTIONS).toContain('"tasks"');
+    expect(AI_INSTRUCTIONS).toContain("Add to Quests");
   });
 });

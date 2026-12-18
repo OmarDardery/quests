@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AiAssistSheet, AiRequest } from "./components/AiAssistSheet";
+import { BrainDumpSheet } from "./components/BrainDumpSheet";
 import { BootRecovery } from "./components/BootRecovery";
 import { ListEditor } from "./components/ListEditor";
 import { AddDefaults, QuickAdd } from "./components/QuickAdd";
@@ -27,7 +27,7 @@ export default function App() {
   const [adding, setAdding] = useState<AddDefaults | null>(null);
   const [editing, setEditing] = useState<{ task: Task | null; draft: UpsertTaskPayload | null } | null>(null);
   const [listEdit, setListEdit] = useState<{ list: TaskList | null } | null>(null);
-  const [ai, setAi] = useState<AiRequest | null>(null);
+  const [dumping, setDumping] = useState(false);
   const [help, setHelp] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -123,7 +123,7 @@ export default function App() {
           <ListPage key="list" {...ctx} target={route.target} onBack={() => setRoute(null)} onEditList={(l) => setListEdit({ list: l })} />
         )}
         {route?.kind === "settings" && (
-          <SettingsPage key="settings" {...ctx} onBack={() => setRoute(null)} onHelp={() => setHelp(true)} onBrainDump={() => setAi({ mode: "dump" })} />
+          <SettingsPage key="settings" {...ctx} onBack={() => setRoute(null)} onHelp={() => setHelp(true)} onBrainDump={() => setDumping(true)} />
         )}
       </AnimatePresence>
 
@@ -172,7 +172,7 @@ export default function App() {
         }}
         onBrainDump={() => {
           setAdding(null);
-          setAi({ mode: "dump" });
+          setDumping(true);
         }}
       />
 
@@ -188,7 +188,6 @@ export default function App() {
           const t = state.tasks.find((x) => x.id === id);
           if (t) remove(t);
         }}
-        onBreakdown={(title, notes, apply) => setAi({ mode: "breakdown", title, notes, apply })}
       />
 
       <ListEditor
@@ -203,11 +202,12 @@ export default function App() {
         }}
       />
 
-      <AiAssistSheet
-        request={ai}
+      <BrainDumpSheet
+        open={dumping}
         state={state}
         today={today}
-        onClose={() => setAi(null)}
+        capsule={app.capsuleStatus}
+        onClose={() => setDumping(false)}
         onImport={(tasks) =>
           app.act((s, now) => tasks.reduce((acc, t) => actions.upsertTask(acc.state, now, t), { state: s, events: [] } as ReturnType<typeof actions.upsertTask>), {
             toast: `${tasks.length} task${tasks.length === 1 ? "" : "s"} added`,

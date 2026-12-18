@@ -11,6 +11,7 @@ permissions = [
   "allow-open-overlay-settings",
   "allow-request-battery-exemption",
   "allow-share-backup",
+  "allow-send-text",
   "allow-pick-backup",
   "allow-drain-queue",
   "allow-haptic"

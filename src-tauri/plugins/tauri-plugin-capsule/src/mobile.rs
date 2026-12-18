@@ -4,7 +4,7 @@ use tauri::{
     AppHandle, Runtime,
 };
 
-use crate::models::{CapsuleStatus, EmptyArgs, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs};
+use crate::models::{CapsuleStatus, EmptyArgs, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs, SendTextArgs};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     _app: &AppHandle<R>,
@@ -39,6 +39,10 @@ impl<R: Runtime> Capsule<R> {
 
     pub fn share_backup(&self, args: ShareBackupArgs) -> crate::Result<()> {
         self.0.run_mobile_plugin("shareBackup", args).map_err(Into::into)
+    }
+
+    pub fn send_text(&self, args: SendTextArgs) -> crate::Result<()> {
+        self.0.run_mobile_plugin("sendText", args).map_err(Into::into)
     }
 
     pub fn pick_backup(&self) -> crate::Result<PickedBackup> {

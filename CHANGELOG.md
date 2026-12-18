@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 — 2026-12-18
+
+- **New Brain dump.** Write everything down, then tap **Claude**, **ChatGPT** or **Gemini** (whichever you have installed) and the app opens with the prompt already typed in. When it replies, select the reply → Share → **Add to Quests** and every task is added, with dates, times, repeats, lists and subtasks. Pasting the reply into Brain dump still works, with a list to pick from.
+- **Set up once (optional):** save the **Claude skill**, or copy the instructions for a ChatGPT GPT or a Gemini Gem. Then you can brain dump right in the AI app and share the reply to Quests.
+- Removed: the old claude.ai / chatgpt.com links and "Break down with AI" in the task editor.
+- **Keep the island running** now opens App info, where you set Battery to Unrestricted.
+- Ready for Google Play: 16 KB memory-page support, one less special permission, and a new privacy policy.
+
 ## 1.4.0 — 2026-12-18
 
 - **Morning brief** (08:00 by default): the island drops open with "3 today · first: 09:00 Gym · 1 overdue" and **See today**. Falls back to a notification.

@@ -12,6 +12,7 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-open-overlay-settings`
 - `allow-request-battery-exemption`
 - `allow-share-backup`
+- `allow-send-text`
 - `allow-pick-backup`
 - `allow-drain-queue`
 - `allow-haptic`
@@ -255,6 +256,32 @@ Enables the request_capsule_permissions command without any pre-configured scope
 <td>
 
 Denies the request_capsule_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-send-text`
+
+</td>
+<td>
+
+Enables the send_text command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-send-text`
+
+</td>
+<td>
+
+Denies the send_text command without any pre-configured scope.
 
 </td>
 </tr>

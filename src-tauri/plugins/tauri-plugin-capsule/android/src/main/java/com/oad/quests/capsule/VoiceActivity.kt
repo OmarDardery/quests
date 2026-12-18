@@ -41,8 +41,7 @@ class VoiceActivity : Activity() {
         if (requestCode == REQUEST && resultCode == RESULT_OK) {
             val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
             if (text.isNotEmpty() && !IslandService.addText(this, text)) {
-                Inbox.add(this, JSONObject().put("type", "add").put("text", text), text)
-                Toast.makeText(applicationContext, "Added to Quests", Toast.LENGTH_SHORT).show()
+                Inbox.add(this, JSONObject().put("type", "add").put("text", text), "add", text)
             }
         }
         finish()
