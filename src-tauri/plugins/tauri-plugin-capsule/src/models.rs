@@ -16,6 +16,9 @@ pub struct CapsuleStatus {
     /// Installed AI apps the brain dump can go to (package names).
     #[serde(default)]
     pub ai_apps: Vec<String>,
+    /// Wallpaper colours (Android 12+): tonal palettes keyed by tone.
+    #[serde(default)]
+    pub system_colors: Option<serde_json::Value>,
     pub platform: String,
 }
 

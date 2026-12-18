@@ -152,14 +152,15 @@ class IslandService : Service() {
 
     private fun isOpen(m: Mode) = m == Mode.PANEL || m == Mode.EDITOR
 
-    // ---- Brand colours (navy island in both themes) ----------------------------------------
-    private val navy = 0xFF112940.toInt()
-    private val navyRaised = 0xFF1B3350.toInt()
-    private val cream = 0xFFF4EEE1.toInt()
-    private val creamMuted = 0xFFD3C8B2.toInt()
-    private val accent = 0xFF8EB8FF.toInt()
-    private val success = 0xFF8FD18F.toInt()
-    private val late = 0xFFFFA494.toInt()
+    // ---- Colours: the app's palette, dark-surfaced in both themes -----------------------------
+    private val palette: IslandPalette get() = model?.prefs?.colors ?: LiveStore.islandPrefs(this).colors
+    private val navy: Int get() = palette.panel
+    private val navyRaised: Int get() = palette.raised
+    private val cream: Int get() = palette.text
+    private val creamMuted: Int get() = palette.muted
+    private val accent: Int get() = palette.accent
+    private val success: Int get() = palette.success
+    private val late: Int get() = palette.late
 
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
@@ -1482,7 +1483,7 @@ class IslandService : Service() {
             setPadding(0, dp(9f), 0, dp(9f))
             alpha = if (task.done) 0.55f else 1f
         }
-        val check = CheckView(this, ColorUtils.blendARGB(task.color, cream, 0.45f), accent, task.done)
+        val check = CheckView(this, ColorUtils.blendARGB(task.color, cream, 0.45f), accent, navy, task.done)
         row.addView(check, LinearLayout.LayoutParams(dp(26f), dp(26f)).apply { marginEnd = dp(12f) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(text(task.title, 15f, cream).apply {
@@ -1567,7 +1568,7 @@ class IslandService : Service() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(38f), 0, 0, dp(6f))
-        val box = CheckView(this@IslandService, ColorUtils.setAlphaComponent(cream, 120), accent, s.done)
+        val box = CheckView(this@IslandService, ColorUtils.setAlphaComponent(cream, 120), accent, navy, s.done)
         addView(box, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(10f) })
         addView(text(s.title, 13f, if (s.done) creamMuted else cream).apply {
             if (s.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
@@ -2147,7 +2148,7 @@ class IslandService : Service() {
     }
 
     /** Round check box that fills and draws its tick when completed. */
-    private class CheckView(context: Context, private val ring: Int, private val fill: Int, done: Boolean) : View(context) {
+    private class CheckView(context: Context, private val ring: Int, private val fill: Int, tickColor: Int, done: Boolean) : View(context) {
         var checked = done
             private set
         private var progress = if (done) 1f else 0f
@@ -2157,7 +2158,7 @@ class IslandService : Service() {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            color = 0xFF112940.toInt()
+            color = tickColor
         }
         private val path = Path()
         private val part = Path()

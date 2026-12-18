@@ -22,7 +22,7 @@ describe("palettes", () => {
   it("quests reproduces the current tokens", () => {
     expect(paletteTokens("quests", "light")).toMatchObject({ page: "#f7f2e8", surface: "#fffcf6", ink: "#112940", accent: "#285dcb", "card-2": "#f2ebdd", fill: "rgba(17, 41, 64, 0.07)", sheet: "#f7f2e8" });
     expect(paletteTokens("quests", "dark")).toMatchObject({ page: "#0b1724", accent: "#8eb8ff", pill: "#2e4a6b", scrim: "rgba(4, 10, 18, 0.62)", "label-2": "rgba(244, 238, 225, 0.64)" });
-    expect(islandColors("quests")).toEqual({ panel: "#112940", raised: "#1b3350", text: "#f4eee1", muted: "#d3c8b2", accent: "#8eb8ff", success: "#8fd18f", late: "#ffa494" });
+    expect(islandColors("quests")).toEqual({ panel: "#112940", raised: "#1b3350", text: "#f4eee1", muted: "#d3c8b2", accent: "#8eb8ff", success: "#8fd18f", late: "#ffa494", tint: "#285dcb" });
   });
 
   it("every palette is readable", () => {
@@ -55,6 +55,13 @@ describe("palettes", () => {
   it("system without colours is quests", () => {
     expect(paletteTokens("system", "dark", null)).toEqual(paletteTokens("quests", "dark"));
     expect(islandColors("system", null)).toEqual(islandColors("quests"));
+  });
+
+  it("reads native tone maps with string keys", () => {
+    const native = JSON.parse(JSON.stringify(BLUE)) as SystemColors;
+    expect(Object.keys(native.accent1)[0]).toBe("0");
+    expect(paletteTokens("system", "light", native)).toEqual(paletteTokens("system", "light", BLUE));
+    expect(paletteTokens("system", "light", native).accent).toBe("#1f5ea9");
   });
 
   it("lists the palettes in order", () => {

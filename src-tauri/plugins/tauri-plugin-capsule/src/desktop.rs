@@ -23,6 +23,7 @@ impl<R: Runtime> Capsule<R> {
             overlay_allowed: false,
             battery_unrestricted: false,
             ai_apps: Vec::new(),
+            system_colors: None,
             platform: "desktop".to_string(),
         })
     }

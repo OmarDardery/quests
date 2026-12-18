@@ -29,14 +29,38 @@ internal data class IslandList(val id: String, val name: String, val color: Int,
 
 internal data class IslandDay(val day: String, val label: String, val tasks: List<IslandTask>)
 
+/** The island's colours, from the app's palette. Defaults are the Quests palette. */
+internal data class IslandPalette(
+    val panel: Int, val raised: Int, val text: Int, val muted: Int,
+    val accent: Int, val success: Int, val late: Int, val tint: Int,
+) {
+    companion object {
+        val DEFAULT = IslandPalette(
+            0xFF112940.toInt(), 0xFF1B3350.toInt(), 0xFFF4EEE1.toInt(), 0xFFD3C8B2.toInt(),
+            0xFF8EB8FF.toInt(), 0xFF8FD18F.toInt(), 0xFFFFA494.toInt(), 0xFF285DCB.toInt(),
+        )
+
+        fun from(o: JSONObject?): IslandPalette {
+            if (o == null) return DEFAULT
+            fun c(key: String, fallback: Int): Int = try { Color.parseColor(o.optString(key)) } catch (_: Throwable) { fallback }
+            val d = DEFAULT
+            return IslandPalette(
+                c("panel", d.panel), c("raised", d.raised), c("text", d.text), c("muted", d.muted),
+                c("accent", d.accent), c("success", d.success), c("late", d.late), c("tint", d.tint),
+            )
+        }
+    }
+}
+
 /** The island's own settings, from the app. */
-internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean, val bubble: Boolean) {
+internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean, val bubble: Boolean, val colors: IslandPalette = IslandPalette.DEFAULT) {
     companion object {
         fun from(o: JSONObject?) = IslandPrefs(
             alerts = o?.optBoolean("alerts", true) ?: true,
             hideFullscreen = o?.optBoolean("hideFullscreen", true) ?: true,
             hideWhenDone = o?.optBoolean("hideWhenDone", false) ?: false,
             bubble = o?.optString("style") == "bubble",
+            colors = IslandPalette.from(o?.optJSONObject("colors")),
         )
     }
 }

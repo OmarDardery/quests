@@ -19,6 +19,8 @@ export interface IslandColors {
   accent: string;
   success: string;
   late: string;
+  /** Notification tint: the palette's light-mode accent. */
+  tint: string;
 }
 
 export const PALETTES: { id: PaletteId; name: string }[] = [
@@ -76,7 +78,7 @@ const SEEDS: Record<Curated, Record<Mode, Seed>> = {
 const SUCCESS = "#8fd18f";
 const LATE = "#ffa494";
 
-const ISLANDS: Record<Curated, IslandColors> = {
+const ISLANDS: Record<Curated, Omit<IslandColors, "tint">> = {
   quests: { panel: "#112940", raised: "#1b3350", text: "#f4eee1", muted: "#d3c8b2", accent: "#8eb8ff", success: SUCCESS, late: LATE },
   sage: { panel: "#1f3a2e", raised: "#2a4a3b", text: "#eef2e8", muted: "#c3cfc4", accent: "#8fd1a8", success: "#b6e39a", late: LATE },
   plum: { panel: "#3a1f3a", raised: "#4a2c4b", text: "#f6ecf2", muted: "#d8c5d4", accent: "#e3a6e6", success: SUCCESS, late: LATE },
@@ -145,7 +147,7 @@ function systemSeed(c: SystemColors, mode: Mode): Seed {
 }
 
 function systemIsland(c: SystemColors): IslandColors {
-  return { panel: c.neutral1[900], raised: c.neutral1[800], text: c.neutral1[50], muted: c.neutral2[200], accent: c.accent1[200], success: SUCCESS, late: LATE };
+  return { panel: c.neutral1[900], raised: c.neutral1[800], text: c.neutral1[50], muted: c.neutral2[200], accent: c.accent1[200], success: SUCCESS, late: LATE, tint: c.accent1[600] };
 }
 
 const valid = (o: object) => Object.values(o).every((v) => typeof v === "string" && HEX.test(v));
@@ -171,7 +173,11 @@ export function paletteTokens(id: PaletteId, mode: Mode, system?: SystemColors |
 export function islandColors(id: PaletteId, system?: SystemColors | null): IslandColors {
   if (id === "system") {
     const i = system ? systemIsland(system) : null;
-    return i && islandReadable(i) ? i : { ...ISLANDS.quests };
+    return i && islandReadable(i) ? i : curatedIsland("quests");
   }
-  return { ...(ISLANDS[id] ?? ISLANDS.quests) };
+  return curatedIsland(SEEDS[id] ? id : "quests");
+}
+
+function curatedIsland(id: Curated): IslandColors {
+  return { ...ISLANDS[id], tint: SEEDS[id].light.accent };
 }

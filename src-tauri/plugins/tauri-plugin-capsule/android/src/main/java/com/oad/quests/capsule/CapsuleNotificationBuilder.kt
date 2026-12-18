@@ -17,7 +17,9 @@ internal object CapsuleNotificationBuilder {
     const val CHANNEL_ISLAND = "quests_island"
     const val NOTIFICATION_ID_DAILY = 2002
 
-    private const val COLOR_ACCENT = 0xFF285DCB.toInt()
+    /** The palette's accent, synced from the app. */
+    private fun accent(context: Context): Int = LiveStore.islandPrefs(context).colors.tint
+
     private const val COLOR_DONE = 0xFF2F6B3A.toInt()
     private const val COLOR_WARNING = 0xFFC8651B.toInt()
     private const val MAX_SEGMENTS = 24
@@ -74,7 +76,7 @@ internal object CapsuleNotificationBuilder {
             total == 0 -> {
                 builder.setContentTitle("Nothing due today")
                     .setContentText("Tap Add to jot something down")
-                    .setColor(COLOR_ACCENT)
+                    .setColor(accent(context))
                     .setOngoing(false)
             }
             open.isEmpty() -> {
@@ -83,7 +85,7 @@ internal object CapsuleNotificationBuilder {
                     .setColor(COLOR_DONE)
                     .setOngoing(false)
                     .setShortCriticalText("Done")
-                applyProgress(builder, view)
+                applyProgress(builder, view, accent(context))
             }
             else -> {
                 val cur = open[cursor.coerceIn(0, open.size - 1)]
@@ -99,7 +101,7 @@ internal object CapsuleNotificationBuilder {
                     .setOngoing(true)
                     .setRequestPromotedOngoing(true)
                     .setShortCriticalText("${open.size} left")
-                applyProgress(builder, view)
+                applyProgress(builder, view, accent(context))
                 if (Build.VERSION.SDK_INT < 36 && open.size > 1) {
                     val next = open.filter { it.id != cur.id }.take(4).joinToString(", ") { it.title }
                     builder.setStyle(NotificationCompat.BigTextStyle().bigText("$detail\nNext: $next"))
@@ -124,7 +126,7 @@ internal object CapsuleNotificationBuilder {
     }
 
     /** One segment per task in its list colour, done ones first, so the bar reads as the day's mix. */
-    private fun applyProgress(builder: NotificationCompat.Builder, view: DayView) {
+    private fun applyProgress(builder: NotificationCompat.Builder, view: DayView, tint: Int) {
         val total = view.items.size
         val done = view.doneCount
         if (total == 0) return
@@ -133,7 +135,7 @@ internal object CapsuleNotificationBuilder {
             val segments = if (total <= MAX_SEGMENTS) {
                 ordered.map { NotificationCompat.ProgressStyle.Segment(1).setColor(it.color) }
             } else {
-                listOf(NotificationCompat.ProgressStyle.Segment(total).setColor(COLOR_ACCENT))
+                listOf(NotificationCompat.ProgressStyle.Segment(total).setColor(tint))
             }
             builder.setStyle(
                 NotificationCompat.ProgressStyle()
@@ -174,7 +176,7 @@ internal object CapsuleNotificationBuilder {
             .setSmallIcon(R.drawable.ic_quest_capsule)
             .setContentTitle(notice.optString("title"))
             .setContentText(body)
-            .setColor(if (isEod) COLOR_WARNING else COLOR_ACCENT)
+            .setColor(if (isEod) COLOR_WARNING else accent(context))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -211,7 +213,7 @@ internal object CapsuleNotificationBuilder {
             .setSilent(true)
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setColor(COLOR_ACCENT)
+            .setColor(accent(context))
             .setContentIntent(launchIntent(context))
             .build()
     }
