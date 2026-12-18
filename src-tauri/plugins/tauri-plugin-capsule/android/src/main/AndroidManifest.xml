@@ -13,7 +13,7 @@
     <application>
 
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".BackupFileProvider"
             android:authorities="${applicationId}.quests.backups"
             android:exported="false"
             android:grantUriPermissions="true">
