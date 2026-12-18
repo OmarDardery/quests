@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, NotificationSchedule, StartFocusCapsuleArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, QueueResult};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -32,27 +32,19 @@ impl<R: Runtime> Capsule<R> {
         Ok(())
     }
 
-    pub fn start_focus_capsule(&self, _args: StartFocusCapsuleArgs) -> crate::Result<()> {
-        Ok(())
-    }
-
-    pub fn pause_focus_capsule(&self) -> crate::Result<()> {
-        Ok(())
-    }
-
-    pub fn resume_focus_capsule(&self) -> crate::Result<()> {
-        Ok(())
-    }
-
-    pub fn stop_focus_capsule(&self) -> crate::Result<()> {
-        Ok(())
-    }
-
     pub fn sync_schedule(&self, _args: NotificationSchedule) -> crate::Result<()> {
         Ok(())
     }
 
     pub fn open_exact_alarm_settings(&self) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub fn drain_queue(&self) -> crate::Result<QueueResult> {
+        Ok(QueueResult::default())
+    }
+
+    pub fn haptic(&self, _args: HapticArgs) -> crate::Result<()> {
         Ok(())
     }
 }

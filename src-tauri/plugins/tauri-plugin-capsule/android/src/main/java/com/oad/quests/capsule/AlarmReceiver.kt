@@ -5,26 +5,32 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Fires mission reminders, the end-of-day warning, and the daily-reset capsule refresh. */
+/** Fires task reminders, the end-of-day warning, and the capsule refresh when a new day starts. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            ScheduleStore.ACTION_NOTICE -> {
+            LiveStore.ACTION_NOTICE -> {
                 if (!Permissions.canPost(context)) return
-                val id = intent.getStringExtra(ScheduleStore.EXTRA_ID) ?: return
-                val title = intent.getStringExtra(ScheduleStore.EXTRA_TITLE) ?: return
-                val body = intent.getStringExtra(ScheduleStore.EXTRA_BODY) ?: ""
+                val id = intent.getStringExtra(LiveStore.EXTRA_ID) ?: return
+                val notice = LiveStore.notice(context, id) ?: return
+                val day = notice.optString("day")
+                var body = notice.optString("body")
+                if (notice.optString("kind") == "eod") {
+                    val view = LiveStore.dayView(context)?.takeIf { it.day == day } ?: return
+                    val left = view.open.size
+                    if (left == 0) return
+                    val streak = LiveStore.streakDays(context)
+                    body = "$left task${if (left == 1) "" else "s"} left" + if (streak > 0) " · $streak-day streak" else ""
+                } else if (LiveStore.isDone(context, notice.optString("taskId"), day)) {
+                    return
+                }
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(
-                    id.hashCode(),
-                    CapsuleNotificationBuilder.buildReminderNotification(context, title, body, id.startsWith("eod@"))
-                )
+                manager.notify(id.hashCode(), CapsuleNotificationBuilder.buildReminder(context, notice, body))
             }
-
-            ScheduleStore.ACTION_RESET -> {
-                ScheduleStore.promoteNextDay(context)
-                ScheduleStore.postCapsule(context)
-                ScheduleStore.arm(context)
+            LiveStore.ACTION_RESET -> {
+                LiveStore.setCursor(context, 0)
+                LiveStore.postCapsule(context)
+                LiveStore.arm(context)
             }
         }
     }

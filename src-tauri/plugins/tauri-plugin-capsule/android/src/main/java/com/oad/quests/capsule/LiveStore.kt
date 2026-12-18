@@ -1,0 +1,255 @@
+package com.oad.quests.capsule
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One task in a day of the agenda, with anything done from notifications applied. */
+internal data class AgendaTask(
+    val id: String,
+    val title: String,
+    val color: Int,
+    val listName: String,
+    val time: String?,
+    val done: Boolean
+)
+
+internal data class DayView(val day: String, val endMillis: Long, val items: List<AgendaTask>) {
+    val open: List<AgendaTask> get() = items.filter { !it.done }
+    val doneCount: Int get() = items.count { it.done }
+}
+
+/**
+ * Holds the 7-day agenda sent by the app and a queue of what the user did from notifications.
+ * The app drains the queue and applies it through its engine on next open; until then the
+ * capsule shows the agenda with the queue applied, so it stays right for a week without the app.
+ */
+internal object LiveStore {
+    private const val PREFS = "quests_live"
+    private const val KEY_SCHEDULE = "schedule"
+    private const val KEY_QUEUE = "queue"
+    private const val KEY_CURSOR = "cursor"
+    private const val KEY_ARMED = "armed_ids"
+    private const val KEY_SNOOZED = "snoozed"
+
+    const val ACTION_NOTICE = "com.oad.quests.capsule.ALARM_NOTICE"
+    const val ACTION_RESET = "com.oad.quests.capsule.ALARM_RESET"
+    const val EXTRA_ID = "notice_id"
+
+    private const val RESET_REQUEST_CODE = 0x5E5E7
+    private const val SNOOZE_MS = 60L * 60 * 1000
+    private val lock = Any()
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun save(context: Context, schedule: JSONObject) {
+        prefs(context).edit().putString(KEY_SCHEDULE, schedule.toString()).apply()
+    }
+
+    fun load(context: Context): JSONObject? {
+        val raw = prefs(context).getString(KEY_SCHEDULE, null) ?: return null
+        return try { JSONObject(raw) } catch (_: Throwable) { null }
+    }
+
+    private fun readArray(context: Context, key: String): JSONArray {
+        val raw = prefs(context).getString(key, null) ?: return JSONArray()
+        return try { JSONArray(raw) } catch (_: Throwable) { JSONArray() }
+    }
+
+    // ---- Queue -------------------------------------------------------------------------
+
+    fun enqueue(context: Context, type: String, taskId: String, day: String, title: String) {
+        synchronized(lock) {
+            val q = readArray(context, KEY_QUEUE)
+            q.put(JSONObject().apply {
+                put("type", type)
+                put("taskId", taskId)
+                put("day", day)
+                put("title", title)
+                put("atMillis", System.currentTimeMillis())
+            })
+            prefs(context).edit().putString(KEY_QUEUE, q.toString()).commit()
+        }
+    }
+
+    /** Returns and clears everything queued. */
+    fun drain(context: Context): JSONArray {
+        synchronized(lock) {
+            val q = readArray(context, KEY_QUEUE)
+            prefs(context).edit().remove(KEY_QUEUE).commit()
+            return q
+        }
+    }
+
+    // ---- Agenda ------------------------------------------------------------------------
+
+    private fun parseColor(hex: String): Int = try { Color.parseColor(hex) } catch (_: Throwable) { Color.GRAY }
+
+    fun dayView(context: Context, now: Long = System.currentTimeMillis()): DayView? {
+        val schedule = load(context) ?: return null
+        val agenda = schedule.optJSONArray("agenda") ?: return null
+        var dayObj: JSONObject? = null
+        for (i in 0 until agenda.length()) {
+            val d = agenda.optJSONObject(i) ?: continue
+            if (now >= d.optLong("startMillis") && now < d.optLong("endMillis")) { dayObj = d; break }
+        }
+        val d = dayObj ?: return null
+        val day = d.optString("day")
+        val queue = readArray(context, KEY_QUEUE)
+        val doneIds = mutableSetOf<String>()
+        val added = mutableListOf<AgendaTask>()
+        for (i in 0 until queue.length()) {
+            val a = queue.optJSONObject(i) ?: continue
+            if (a.optString("day") != day) continue
+            when (a.optString("type")) {
+                "done" -> doneIds.add(a.optString("taskId"))
+                "add" -> added.add(AgendaTask(a.optString("taskId"), a.optString("title"), Color.GRAY, "", null, false))
+            }
+        }
+        val items = mutableListOf<AgendaTask>()
+        val arr = d.optJSONArray("items") ?: JSONArray()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optString("id")
+            items.add(
+                AgendaTask(
+                    id = id,
+                    title = o.optString("title"),
+                    color = parseColor(o.optString("color", "#8E8E93")),
+                    listName = o.optString("listName", ""),
+                    time = if (o.isNull("time")) null else o.optString("time"),
+                    done = o.optBoolean("done") || doneIds.contains(id)
+                )
+            )
+        }
+        added.forEach { a -> items.add(a.copy(done = doneIds.contains(a.id))) }
+        return DayView(day, d.optLong("endMillis"), items)
+    }
+
+    fun isDone(context: Context, taskId: String, day: String): Boolean {
+        val view = dayView(context) ?: return false
+        if (view.day != day) {
+            // A different day: only the queue can tell.
+            val q = readArray(context, KEY_QUEUE)
+            for (i in 0 until q.length()) {
+                val a = q.optJSONObject(i) ?: continue
+                if (a.optString("type") == "done" && a.optString("taskId") == taskId && a.optString("day") == day) return true
+            }
+            return false
+        }
+        return view.items.any { it.id == taskId && it.done }
+    }
+
+    fun cursor(context: Context): Int = prefs(context).getInt(KEY_CURSOR, 0)
+    fun setCursor(context: Context, value: Int) { prefs(context).edit().putInt(KEY_CURSOR, value.coerceAtLeast(0)).apply() }
+
+    fun capsuleEnabled(context: Context): Boolean = load(context)?.optBoolean("capsuleEnabled", true) ?: false
+    fun streakDays(context: Context): Int = load(context)?.optInt("streakDays", 0) ?: 0
+
+    // ---- Notices -----------------------------------------------------------------------
+
+    private fun allNotices(context: Context): List<JSONObject> {
+        val out = mutableListOf<JSONObject>()
+        load(context)?.optJSONArray("notices")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { out.add(it) }
+        }
+        val snoozed = readArray(context, KEY_SNOOZED)
+        for (i in 0 until snoozed.length()) snoozed.optJSONObject(i)?.let { out.add(it) }
+        return out
+    }
+
+    fun notice(context: Context, id: String): JSONObject? = allNotices(context).lastOrNull { it.optString("id") == id }
+
+    fun snooze(context: Context, notice: JSONObject) {
+        val now = System.currentTimeMillis()
+        val keep = JSONArray()
+        val snoozed = readArray(context, KEY_SNOOZED)
+        for (i in 0 until snoozed.length()) {
+            val o = snoozed.optJSONObject(i) ?: continue
+            if (o.optLong("atMillis") > now && o.optString("id") != "snooze:" + notice.optString("id").removePrefix("snooze:")) keep.put(o)
+        }
+        val copy = JSONObject(notice.toString())
+        copy.put("id", "snooze:" + notice.optString("id").removePrefix("snooze:"))
+        copy.put("atMillis", now + SNOOZE_MS)
+        keep.put(copy)
+        prefs(context).edit().putString(KEY_SNOOZED, keep.toString()).apply()
+        arm(context)
+    }
+
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return try { am.canScheduleExactAlarms() } catch (_: Throwable) { false }
+    }
+
+    /** Cancel what was armed and arm every future notice, plus the end-of-day capsule refresh. */
+    fun arm(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val p = prefs(context)
+        p.getStringSet(KEY_ARMED, emptySet())?.forEach { id -> am.cancel(noticeIntent(context, id)) }
+        am.cancel(resetIntent(context))
+
+        val now = System.currentTimeMillis()
+        val armed = mutableSetOf<String>()
+        for (n in allNotices(context)) {
+            val at = n.optLong("atMillis")
+            if (at <= now) continue
+            val id = n.optString("id")
+            setAlarm(context, am, at, noticeIntent(context, id))
+            armed.add(id)
+        }
+        val view = dayView(context, now)
+        if (view != null) setAlarm(context, am, view.endMillis + 2_000L, resetIntent(context))
+        p.edit().putStringSet(KEY_ARMED, armed).apply()
+    }
+
+    /** Post, refresh or clear the capsule. */
+    fun postCapsule(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val view = dayView(context)
+        if (!capsuleEnabled(context) || view == null || !Permissions.canPost(context)) {
+            manager.cancel(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY)
+            return
+        }
+        val open = view.open
+        val cursor = if (open.isEmpty()) 0 else cursor(context) % open.size
+        manager.notify(
+            CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY,
+            CapsuleNotificationBuilder.buildDay(context, view, cursor, streakDays(context))
+        )
+    }
+
+    private fun setAlarm(context: Context, am: AlarmManager, at: Long, pi: PendingIntent) {
+        try {
+            if (canScheduleExact(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    private fun noticeIntent(context: Context, id: String): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = ACTION_NOTICE
+            putExtra(EXTRA_ID, id)
+        }
+        return PendingIntent.getBroadcast(
+            context, id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun resetIntent(context: Context): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply { action = ACTION_RESET }
+        return PendingIntent.getBroadcast(
+            context, RESET_REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+}

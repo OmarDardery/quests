@@ -6,10 +6,8 @@ permissions = [
   "allow-get-capsule-status",
   "allow-request-capsule-permissions",
   "allow-open-live-update-settings",
-  "allow-start-focus-capsule",
-  "allow-pause-focus-capsule",
-  "allow-resume-focus-capsule",
-  "allow-stop-focus-capsule",
   "allow-sync-schedule",
-  "allow-open-exact-alarm-settings"
+  "allow-open-exact-alarm-settings",
+  "allow-drain-queue",
+  "allow-haptic"
 ]

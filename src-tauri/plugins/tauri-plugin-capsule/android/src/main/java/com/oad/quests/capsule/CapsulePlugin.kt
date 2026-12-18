@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.webkit.WebView
+import org.json.JSONObject
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.tauri.PermissionState
@@ -24,14 +25,8 @@ import app.tauri.plugin.Plugin
 import java.lang.ref.WeakReference
 
 @InvokeArg
-class StartFocusCapsuleArgs {
-    var questId: String = ""
-    var title: String = "Quest Focus"
-    var subtitle: String = ""
-    var totalSeconds: Int = 1500
-    var remainingSeconds: Int = 1500
-    var completedSteps: Int = 0
-    var totalSteps: Int = 0
+class HapticArgs {
+    var kind: String = "light"
 }
 
 @TauriPlugin(
@@ -48,14 +43,14 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         @Volatile
         private var activeInstance: WeakReference<CapsulePlugin>? = null
 
-        fun emitAction(action: String, questId: String, remainingSeconds: Int) {
+        /** Tell a running app that the notification queue changed, so it can drain it now. */
+        fun notifyQueueChanged() {
             val instance = activeInstance?.get() ?: return
-            val payload = JSObject().apply {
-                put("action", action)
-                put("questId", questId)
-                put("remainingSeconds", remainingSeconds)
+            try {
+                instance.trigger("queue-changed", JSObject())
+            } catch (_: Throwable) {
+                // The WebView may be gone; the app drains on next open anyway.
             }
-            instance.trigger("capsule-action", payload)
         }
     }
 
@@ -84,7 +79,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         // Resolve with the current status either way so the UI reflects what was granted,
         // and post the capsule now if the user just allowed notifications.
         if (getPermissionState("postNotifications") == PermissionState.GRANTED) {
-            ScheduleStore.postCapsule(activity)
+            LiveStore.postCapsule(activity)
         }
         invoke.resolve(buildStatusObject())
     }
@@ -108,60 +103,35 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    @Command
-    fun startFocusCapsule(invoke: Invoke) {
-        val args = invoke.parseArgs(StartFocusCapsuleArgs::class.java)
-        val intent = Intent(activity, FocusTimerService::class.java).apply {
-            action = FocusTimerService.ACTION_START
-            putExtra(FocusTimerService.EXTRA_QUEST_ID, args.questId)
-            putExtra(FocusTimerService.EXTRA_TITLE, args.title)
-            putExtra(FocusTimerService.EXTRA_SUBTITLE, args.subtitle)
-            putExtra(FocusTimerService.EXTRA_TOTAL_SECONDS, args.totalSeconds)
-            putExtra(FocusTimerService.EXTRA_REMAINING_SECONDS, args.remainingSeconds)
-            putExtra(FocusTimerService.EXTRA_COMPLETED_STEPS, args.completedSteps)
-            putExtra(FocusTimerService.EXTRA_TOTAL_STEPS, args.totalSteps)
-        }
-        ContextCompat.startForegroundService(activity, intent)
-        invoke.resolve()
-    }
-
-    @Command
-    fun pauseFocusCapsule(invoke: Invoke) {
-        activity.startService(
-            Intent(activity, FocusTimerService::class.java).apply {
-                action = FocusTimerService.ACTION_PAUSE
-            }
-        )
-        invoke.resolve()
-    }
-
-    @Command
-    fun resumeFocusCapsule(invoke: Invoke) {
-        activity.startService(
-            Intent(activity, FocusTimerService::class.java).apply {
-                action = FocusTimerService.ACTION_RESUME
-            }
-        )
-        invoke.resolve()
-    }
-
-    @Command
-    fun stopFocusCapsule(invoke: Invoke) {
-        activity.startService(
-            Intent(activity, FocusTimerService::class.java).apply {
-                action = FocusTimerService.ACTION_STOP
-            }
-        )
-        invoke.resolve()
-    }
-
-    /** Receives the engine's notification schedule: posts the day capsule and arms all alarms. */
+    /** Receives the engine's 7-day agenda and notices: posts the capsule and arms all alarms. */
     @Command
     fun syncSchedule(invoke: Invoke) {
         val schedule = invoke.getArgs()
-        ScheduleStore.save(activity, schedule)
-        ScheduleStore.postCapsule(activity)
-        ScheduleStore.arm(activity)
+        LiveStore.save(activity, JSONObject(schedule.toString()))
+        LiveStore.postCapsule(activity)
+        LiveStore.arm(activity)
+        invoke.resolve()
+    }
+
+    /** Returns everything done from notifications since the last call, and clears it. */
+    @Command
+    fun drainQueue(invoke: Invoke) {
+        val actions = LiveStore.drain(activity)
+        val result = JSObject()
+        result.put("actions", org.json.JSONArray(actions.toString()))
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun haptic(invoke: Invoke) {
+        val args = invoke.parseArgs(HapticArgs::class.java)
+        activity.runOnUiThread {
+            try {
+                Haptics.perform(activity.window.decorView, args.kind)
+            } catch (_: Throwable) {
+                // ignore
+            }
+        }
         invoke.resolve()
     }
 
@@ -199,7 +169,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("sdkInt", Build.VERSION.SDK_INT)
             put("notificationsEnabled", hasPostNotificationPermission())
             put("promotedNotificationsEnabled", canPostPromoted())
-            put("exactAlarmsAllowed", ScheduleStore.canScheduleExact(activity))
+            put("exactAlarmsAllowed", LiveStore.canScheduleExact(activity))
             put("platform", "android")
         }
     }

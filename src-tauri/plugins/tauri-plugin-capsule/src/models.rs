@@ -12,48 +12,22 @@ pub struct CapsuleStatus {
     pub platform: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// The 7-day agenda, reminders and end-of-day notices built by the app's engine.
+/// Passed through to Android as-is.
+pub type NotificationSchedule = serde_json::Value;
+
+/// Actions taken from notifications since the last drain.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct StartFocusCapsuleArgs {
-    pub quest_id: String,
-    pub title: String,
-    pub subtitle: String,
-    pub total_seconds: u32,
-    pub remaining_seconds: u32,
-    pub completed_steps: u32,
-    pub total_steps: u32,
+pub struct QueueResult {
+    #[serde(default)]
+    pub actions: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DailyCapsule {
-    pub percent: u32,
-    pub remaining: u32,
-    pub total: u32,
-    pub chip_text: String,
-    pub title: String,
-    pub body: String,
-    pub streak_days: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScheduledNotice {
-    pub id: String,
-    pub at_millis: i64,
-    pub title: String,
-    pub body: String,
-}
-
-/// Everything the native side needs to run reminders and the daily capsule while the app is closed.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NotificationSchedule {
-    pub capsule: Option<DailyCapsule>,
-    pub reminders: Vec<ScheduledNotice>,
-    pub eod_warning: Option<ScheduledNotice>,
-    pub reset_at_millis: i64,
-    pub next_day_capsule: Option<DailyCapsule>,
+pub struct HapticArgs {
+    pub kind: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

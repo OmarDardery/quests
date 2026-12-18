@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the drain_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drain-queue",
+          "markdownDescription": "Enables the drain_queue command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drain_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drain-queue",
+          "markdownDescription": "Denies the drain_queue command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_capsule_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-capsule-status",
@@ -305,6 +317,18 @@
           "type": "string",
           "const": "deny-get-capsule-status",
           "markdownDescription": "Denies the get_capsule_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the haptic command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-haptic",
+          "markdownDescription": "Enables the haptic command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the haptic command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-haptic",
+          "markdownDescription": "Denies the haptic command without any pre-configured scope."
         },
         {
           "description": "Enables the open_exact_alarm_settings command without any pre-configured scope.",
@@ -331,18 +355,6 @@
           "markdownDescription": "Denies the open_live_update_settings command without any pre-configured scope."
         },
         {
-          "description": "Enables the pause_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-pause-focus-capsule",
-          "markdownDescription": "Enables the pause_focus_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the pause_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-pause-focus-capsule",
-          "markdownDescription": "Denies the pause_focus_capsule command without any pre-configured scope."
-        },
-        {
           "description": "Enables the request_capsule_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-request-capsule-permissions",
@@ -353,42 +365,6 @@
           "type": "string",
           "const": "deny-request-capsule-permissions",
           "markdownDescription": "Denies the request_capsule_permissions command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the resume_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-resume-focus-capsule",
-          "markdownDescription": "Enables the resume_focus_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the resume_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-resume-focus-capsule",
-          "markdownDescription": "Denies the resume_focus_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the start_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-start-focus-capsule",
-          "markdownDescription": "Enables the start_focus_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the start_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-start-focus-capsule",
-          "markdownDescription": "Denies the start_focus_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the stop_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-stop-focus-capsule",
-          "markdownDescription": "Enables the stop_focus_capsule command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the stop_focus_capsule command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-stop-focus-capsule",
-          "markdownDescription": "Denies the stop_focus_capsule command without any pre-configured scope."
         },
         {
           "description": "Enables the sync_schedule command without any pre-configured scope.",
@@ -403,10 +379,10 @@
           "markdownDescription": "Denies the sync_schedule command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-start-focus-capsule`\n- `allow-pause-focus-capsule`\n- `allow-resume-focus-capsule`\n- `allow-stop-focus-capsule`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`",
+          "description": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`\n- `allow-drain-queue`\n- `allow-haptic`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-start-focus-capsule`\n- `allow-pause-focus-capsule`\n- `allow-resume-focus-capsule`\n- `allow-stop-focus-capsule`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`"
+          "markdownDescription": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`\n- `allow-drain-queue`\n- `allow-haptic`"
         }
       ]
     }

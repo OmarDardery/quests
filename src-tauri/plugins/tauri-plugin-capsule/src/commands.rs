@@ -1,6 +1,6 @@
 use tauri::{command, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, NotificationSchedule, StartFocusCapsuleArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, QueueResult};
 use crate::{CapsuleExt, Result};
 
 #[command]
@@ -21,29 +21,6 @@ pub(crate) async fn open_live_update_settings<R: Runtime>(app: AppHandle<R>) -> 
 }
 
 #[command]
-pub(crate) async fn start_focus_capsule<R: Runtime>(
-    app: AppHandle<R>,
-    args: StartFocusCapsuleArgs,
-) -> Result<()> {
-    app.capsule().start_focus_capsule(args)
-}
-
-#[command]
-pub(crate) async fn pause_focus_capsule<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    app.capsule().pause_focus_capsule()
-}
-
-#[command]
-pub(crate) async fn resume_focus_capsule<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    app.capsule().resume_focus_capsule()
-}
-
-#[command]
-pub(crate) async fn stop_focus_capsule<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    app.capsule().stop_focus_capsule()
-}
-
-#[command]
 pub(crate) async fn sync_schedule<R: Runtime>(
     app: AppHandle<R>,
     args: NotificationSchedule,
@@ -54,4 +31,14 @@ pub(crate) async fn sync_schedule<R: Runtime>(
 #[command]
 pub(crate) async fn open_exact_alarm_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     app.capsule().open_exact_alarm_settings()
+}
+
+#[command]
+pub(crate) async fn drain_queue<R: Runtime>(app: AppHandle<R>) -> Result<QueueResult> {
+    app.capsule().drain_queue()
+}
+
+#[command]
+pub(crate) async fn haptic<R: Runtime>(app: AppHandle<R>, args: HapticArgs) -> Result<()> {
+    app.capsule().haptic(args)
 }

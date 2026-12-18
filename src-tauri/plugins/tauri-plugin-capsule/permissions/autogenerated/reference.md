@@ -7,12 +7,10 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-get-capsule-status`
 - `allow-request-capsule-permissions`
 - `allow-open-live-update-settings`
-- `allow-start-focus-capsule`
-- `allow-pause-focus-capsule`
-- `allow-resume-focus-capsule`
-- `allow-stop-focus-capsule`
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
+- `allow-drain-queue`
+- `allow-haptic`
 
 ## Permission Table
 
@@ -22,6 +20,32 @@ Default permissions for the Android Capsule & Live Updates plugin
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`capsule:allow-drain-queue`
+
+</td>
+<td>
+
+Enables the drain_queue command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-drain-queue`
+
+</td>
+<td>
+
+Denies the drain_queue command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -45,6 +69,32 @@ Enables the get_capsule_status command without any pre-configured scope.
 <td>
 
 Denies the get_capsule_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-haptic`
+
+</td>
+<td>
+
+Enables the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-haptic`
+
+</td>
+<td>
+
+Denies the haptic command without any pre-configured scope.
 
 </td>
 </tr>
@@ -104,32 +154,6 @@ Denies the open_live_update_settings command without any pre-configured scope.
 <tr>
 <td>
 
-`capsule:allow-pause-focus-capsule`
-
-</td>
-<td>
-
-Enables the pause_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:deny-pause-focus-capsule`
-
-</td>
-<td>
-
-Denies the pause_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
 `capsule:allow-request-capsule-permissions`
 
 </td>
@@ -149,84 +173,6 @@ Enables the request_capsule_permissions command without any pre-configured scope
 <td>
 
 Denies the request_capsule_permissions command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:allow-resume-focus-capsule`
-
-</td>
-<td>
-
-Enables the resume_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:deny-resume-focus-capsule`
-
-</td>
-<td>
-
-Denies the resume_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:allow-start-focus-capsule`
-
-</td>
-<td>
-
-Enables the start_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:deny-start-focus-capsule`
-
-</td>
-<td>
-
-Denies the start_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:allow-stop-focus-capsule`
-
-</td>
-<td>
-
-Enables the stop_focus_capsule command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`capsule:deny-stop-focus-capsule`
-
-</td>
-<td>
-
-Denies the stop_focus_capsule command without any pre-configured scope.
 
 </td>
 </tr>

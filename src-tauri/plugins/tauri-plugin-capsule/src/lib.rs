@@ -37,12 +37,10 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::get_capsule_status,
             commands::request_capsule_permissions,
             commands::open_live_update_settings,
-            commands::start_focus_capsule,
-            commands::pause_focus_capsule,
-            commands::resume_focus_capsule,
-            commands::stop_focus_capsule,
             commands::sync_schedule,
             commands::open_exact_alarm_settings,
+            commands::drain_queue,
+            commands::haptic,
         ])
         .setup(|app, api| {
             #[cfg(mobile)]
