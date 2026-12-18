@@ -38,7 +38,7 @@ class AlarmActivity : Activity() {
             // Back does nothing here: the alarm is dismissed by sliding, or snoozed.
             onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { }
         }
-        if (!AlarmRingService.ringing) { finish(); return }
+        if (!AlarmRingService.active(this)) { finish(); return }
         AlarmRingService.onStop = { runOnUiThread { finish() } }
         setContentView(build())
         tick()

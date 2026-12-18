@@ -33,6 +33,8 @@ import java.lang.ref.WeakReference
 class AlarmRingService : Service() {
     companion object {
         const val CHANNEL = "quests_alarm"
+        /** Rings by itself, for when the service can't run (no exact-alarm permission on Android 14+). */
+        const val RING_CHANNEL = "quests_alarm_ring"
         const val NOTIFICATION_ID = 2077
         const val ACTION_SNOOZE = "com.oad.quests.capsule.WAKE_SNOOZE"
         const val ACTION_DISMISS = "com.oad.quests.capsule.WAKE_DISMISS"
@@ -46,14 +48,62 @@ class AlarmRingService : Service() {
 
         val ringing: Boolean get() = instance?.get() != null
 
+        /** Ringing, by the service or by the fallback notification. */
+        fun active(context: Context): Boolean = ringing || try {
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any { it.id == NOTIFICATION_ID }
+        } catch (_: Throwable) { false }
+
         fun start(context: Context) {
+            // The systemExempted service needs the exact-alarm permission, and only exact alarms may start
+            // a foreground service from the background. Without it, ring with an insistent notification.
+            if (Build.VERSION.SDK_INT >= 31 && !LiveStore.canScheduleExact(context)) {
+                ringByNotification(context)
+                return
+            }
             try {
                 ContextCompat.startForegroundService(context, Intent(context, AlarmRingService::class.java))
             } catch (_: Throwable) {
-                // Alarms set with setAlarmClock may start this service from the background; an inexact
-                // fallback alarm may not. Then ring again in a minute, when the phone may allow it.
-                LiveStore.snoozeWake(context, 1)
+                ringByNotification(context)
             }
+        }
+
+        internal fun build(context: Context, channel: String): Notification {
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val screen = PendingIntent.getActivity(context, 0x4A1, Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION), flags)
+            fun action(a: String, code: Int) = PendingIntent.getBroadcast(context, code, Intent(context, AlarmReceiver::class.java).setAction(a), flags)
+            val label = label(context)
+            return NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_quest_capsule)
+                .setContentTitle("Good morning")
+                .setContentText(if (label.isNotEmpty()) "Wake alarm · $label" else "Wake alarm")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setColor(LiveStore.islandPrefs(context).colors.tint)
+                .setContentIntent(screen)
+                .setFullScreenIntent(screen, true)
+                .setTimeoutAfter(MAX_RING_MS)
+                .addAction(0, "Snooze ${snoozeMinutes(context)} min", action(ACTION_SNOOZE, 0x4A2))
+                .addAction(0, "Dismiss", action(ACTION_DISMISS, 0x4A3))
+                .build()
+        }
+
+        /** Full-screen alarm notification that loops the alarm sound until snoozed or dismissed (10 min at most). */
+        internal fun ringByNotification(context: Context) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(RING_CHANNEL) == null) {
+                val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                nm.createNotificationChannel(NotificationChannel(RING_CHANNEL, "Wake alarm (sound)", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Rings the wake alarm when exact alarms are off"
+                    setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    enableVibration(true)
+                    setBypassDnd(true)
+                })
+            }
+            val n = build(context, RING_CHANNEL).apply { flags = flags or Notification.FLAG_INSISTENT }
+            if (Permissions.canPost(context)) nm.notify(NOTIFICATION_ID, n)
         }
 
         fun snooze(context: Context) {
@@ -96,9 +146,14 @@ class AlarmRingService : Service() {
         instance = WeakReference(this)
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
         try {
+            ensureChannel()
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), type)
         } catch (_: Throwable) {
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification())
+            // Not allowed to run in the foreground: stop now (before Android's deadline) and ring by notification.
+            instance = null
+            stopSelf()
+            ringByNotification(this)
+            return START_NOT_STICKY
         }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "quests:wake").apply { acquire(MAX_RING_MS + 5_000L) }
@@ -150,7 +205,9 @@ class AlarmRingService : Service() {
         if (f < 1f) main.postDelayed({ ramp() }, 1_000L)
     }
 
-    private fun notification(): Notification {
+    private fun notification(): Notification = build(this, CHANNEL)
+
+    private fun ensureChannel() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Wake alarm", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -160,26 +217,8 @@ class AlarmRingService : Service() {
                 setBypassDnd(true)
             })
         }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val screen = PendingIntent.getActivity(this, 0x4A1, Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION), flags)
-        fun action(a: String, code: Int) = PendingIntent.getBroadcast(this, code, Intent(this, AlarmReceiver::class.java).setAction(a), flags)
-        val label = label(this)
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_quest_capsule)
-            .setContentTitle("Good morning")
-            .setContentText(if (label.isNotEmpty()) "Wake alarm · $label" else "Wake alarm")
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setColor(LiveStore.islandPrefs(this).colors.tint)
-            .setContentIntent(screen)
-            .setFullScreenIntent(screen, true)
-            .addAction(0, "Snooze ${snoozeMinutes(this)} min", action(ACTION_SNOOZE, 0x4A2))
-            .addAction(0, "Dismiss", action(ACTION_DISMISS, 0x4A3))
-            .build()
     }
+
 
     /** Stops sound, vibration and the service. */
     internal fun halt() {
