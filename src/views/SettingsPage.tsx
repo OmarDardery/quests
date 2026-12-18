@@ -1,4 +1,4 @@
-import { BatteryCharging, Bell, BellRing, CheckCheck, Maximize, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { BatteryCharging, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -8,6 +8,9 @@ import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
 import { AppSettings, ThemeChoice } from "../types/quests";
 import { ViewCtx } from "./shared";
+
+/** Preset times, plus the saved one if it isn't a preset. */
+const withCurrent = (presets: string[], current: string) => (presets.includes(current) ? presets : [...presets, current].sort());
 
 function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; color: string; label: string; sub?: string; children?: ReactNode; onClick?: () => void }) {
   const inner = (
@@ -90,6 +93,12 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         </Row>
         {s.islandEnabled && (
           <>
+            <Row icon={<PanelTop size={16} />} color="var(--teal)" label="Island style" sub="A pill under the status bar, or a bubble on the edge you can drag">
+              <select className="select-plain" value={s.islandStyle} onChange={(e) => update({ islandStyle: e.target.value as AppSettings["islandStyle"] })} aria-label="Island style">
+                <option value="pill">Top pill</option>
+                <option value="bubble">Edge bubble</option>
+              </select>
+            </Row>
             <Row icon={<BellRing size={16} />} color="var(--purple)" label="Reminders in the island" sub="The island opens for a reminder instead of a notification">
               <Switch checked={s.islandAlerts} onChange={(v) => update({ islandAlerts: v })} label="Reminders in the island" />
             </Row>
@@ -131,6 +140,28 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             {[1, 2, 3, 4, 6].map((h) => (
               <option key={h} value={h}>{h} h before</option>
             ))}
+          </select>
+        </Row>
+        <Row icon={<Sunrise size={16} />} color="var(--yellow)" label="Morning brief" sub="What today holds">
+          <select
+            className="select-plain"
+            value={s.briefEnabled ? s.briefTime : "off"}
+            onChange={(e) => update(e.target.value === "off" ? { briefEnabled: false } : { briefEnabled: true, briefTime: e.target.value })}
+            aria-label="Morning brief"
+          >
+            <option value="off">Off</option>
+            {withCurrent(["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "10:00"], s.briefTime).map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Row>
+        <Row icon={<Moon size={16} />} color="var(--indigo)" label="Evening check" sub="What's left, with Move to tomorrow">
+          <select
+            className="select-plain"
+            value={s.checkEnabled ? s.checkTime : "off"}
+            onChange={(e) => update(e.target.value === "off" ? { checkEnabled: false } : { checkEnabled: true, checkTime: e.target.value })}
+            aria-label="Evening check"
+          >
+            <option value="off">Off</option>
+            {withCurrent(["19:00", "20:00", "21:00", "22:00", "23:00"], s.checkTime).map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </Row>
         {cap?.supported && (cap.sdkInt ?? 0) >= 31 && !cap.exactAlarmsAllowed && (
