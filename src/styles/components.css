@@ -1740,3 +1740,114 @@ input[type="time"].input-plain {
   color: var(--label);
   font-weight: 600;
 }
+
+/* Day planner */
+.time-pair {
+  display: inline-flex;
+  gap: 6px;
+}
+.sleep-warn {
+  overflow: hidden;
+}
+.sleep-warn__inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--indigo) 12%, var(--card));
+  color: var(--label);
+  font-size: 14px;
+}
+.sleep-warn__inner > svg {
+  color: var(--indigo);
+  flex: none;
+}
+.sleep-warn__text {
+  flex: 1 1 160px;
+}
+.sleep-warn__btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: var(--fill);
+  color: var(--label);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sleep-warn__btn--main {
+  background: var(--tint);
+  color: var(--on-accent);
+}
+.disrupt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  margin: -8px 0 18px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+  color: var(--label-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+.disrupt-btn:active {
+  background: var(--fill-2);
+}
+.disrupt-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -8px 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  color: var(--label);
+  font-size: 14px;
+}
+.disrupt-card > svg {
+  color: var(--tint);
+  flex: none;
+}
+.disrupt-card__text {
+  flex: 1;
+}
+.disrupt-card__undo {
+  color: var(--tint);
+  font-weight: 600;
+  font-size: 15px;
+}
+.disrupt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+.disrupt__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+}
+.disrupt .group {
+  margin-bottom: 0;
+}
+.disrupt__gap {
+  margin-top: 6px;
+}
+.btn-wide {
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--tint);
+  color: var(--on-accent);
+  font-size: 17px;
+  font-weight: 600;
+}

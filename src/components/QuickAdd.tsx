@@ -10,6 +10,7 @@ import { Repeat, TaskList, UpsertTaskPayload } from "../types/quests";
 import { ListBadge } from "./icons";
 import { RepeatPicker } from "./RepeatPicker";
 import { Sheet } from "./Sheet";
+import { SleepConflict, SleepWarning } from "./SleepWarning";
 
 export interface AddDefaults {
   date: string | null;
@@ -25,6 +26,7 @@ interface Props {
   onAdd: (p: UpsertTaskPayload) => boolean;
   onMore: (p: UpsertTaskPayload) => void;
   onBrainDump: () => void;
+  sleepCheck?: (date: string, time: string) => SleepConflict | null;
 }
 
 type Panel = "date" | "time" | "repeat" | "list" | null;
@@ -37,7 +39,7 @@ interface Overrides {
 
 const QUICK_TIMES = ["08:00", "12:00", "18:00", "21:00"];
 
-export function QuickAdd({ open, defaults, lists, today, onClose, onAdd, onMore, onBrainDump }: Props) {
+export function QuickAdd({ open, defaults, lists, today, onClose, onAdd, onMore, onBrainDump, sleepCheck }: Props) {
   const [text, setText] = useState("");
   const [over, setOver] = useState<Overrides>({});
   const [panel, setPanel] = useState<Panel>(null);
@@ -133,6 +135,7 @@ export function QuickAdd({ open, defaults, lists, today, onClose, onAdd, onMore,
             <ArrowUp size={20} strokeWidth={2.6} />
           </motion.button>
         </div>
+        <SleepWarning conflict={time && sleepCheck ? sleepCheck(date ?? today, time) : null} onMove={(s) => set({ date: s.date, time: s.time })} />
         <p className="qa__hint">
           {added && !text ? (
             <motion.span key={added} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="tone-green">

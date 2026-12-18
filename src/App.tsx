@@ -17,6 +17,7 @@ import { SettingsPage } from "./views/SettingsPage";
 import { ViewCtx } from "./views/shared";
 import { TodayView } from "./views/TodayView";
 import { UpcomingView } from "./views/UpcomingView";
+import { sleepConflict } from "./engine/planner";
 
 type Route = { kind: "list"; target: ListTarget } | { kind: "settings" };
 
@@ -46,6 +47,7 @@ export default function App() {
     },
     [app, today],
   );
+  const sleepCheck = useCallback((date: string, time: string) => (app.state ? sleepConflict(app.state, date, time) : null), [app.state]);
   const remove = useCallback((t: Task) => app.act((s, now) => actions.deleteTask(s, now, t.id), { undoLabel: `Deleted “${t.title}”` }), [app]);
 
   const permissionHandlers = {
@@ -164,6 +166,7 @@ export default function App() {
         defaults={adding ?? { date: today, listId: null }}
         lists={state.lists}
         today={today}
+        sleepCheck={sleepCheck}
         onClose={() => setAdding(null)}
         onAdd={(p) => !!app.act((s, now) => actions.upsertTask(s, now, p))}
         onMore={(p) => {
@@ -182,6 +185,7 @@ export default function App() {
         draft={editing?.draft ?? null}
         lists={state.lists}
         today={today}
+        sleepCheck={sleepCheck}
         onClose={() => setEditing(null)}
         onSave={(p) => !!app.act((s, now) => actions.upsertTask(s, now, p), { toast: p.id ? undefined : "Task added" })}
         onDelete={(id) => {

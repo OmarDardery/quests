@@ -8,6 +8,7 @@ import { Repeat, Task, TaskList, UpsertTaskPayload } from "../types/quests";
 import { ListBadge } from "./icons";
 import { RepeatPicker } from "./RepeatPicker";
 import { Sheet, Switch } from "./Sheet";
+import { SleepConflict, SleepWarning } from "./SleepWarning";
 
 interface Props {
   open: boolean;
@@ -18,6 +19,7 @@ interface Props {
   onClose: () => void;
   onSave: (p: UpsertTaskPayload) => boolean;
   onDelete: (id: string) => void;
+  sleepCheck?: (date: string, time: string) => SleepConflict | null;
 }
 
 type Open = "date" | "time" | "repeat" | "list" | null;
@@ -40,7 +42,7 @@ function Expand({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete }: Props) {
+export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck }: Props) {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [date, setDate] = useState<string | null>(null);
@@ -152,6 +154,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
               <input type="time" className="input-plain" value={time ?? ""} onChange={(e) => setTime(e.target.value || null)} aria-label="Time" />
             </div>
           </Expand>
+          <SleepWarning conflict={time && sleepCheck ? sleepCheck(date ?? today, time) : null} onMove={(x) => (setDate(x.date), setTime(x.time))} />
         </li>
         <li>
           <button type="button" className="cell" onClick={() => toggleExpand("repeat")}>

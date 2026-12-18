@@ -21,6 +21,12 @@ export const capsuleApi = {
   openLiveUpdateSettings: () => native<void>("open_live_update_settings"),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
   openOverlaySettings: () => native<void>("open_overlay_settings"),
+  openFullScreenSettings: () => native<void>("open_full_screen_settings"),
+  /** The system alarm-sound picker. Null when cancelled; uri null = default sound. */
+  pickAlarmSound: async (current: string | null): Promise<{ uri: string | null; title: string } | null> => {
+    const r = await native<{ picked: boolean; uri: string | null; title: string }>("pick_alarm_sound", { args: { current } }, { picked: false, uri: null, title: "" });
+    return r.picked ? { uri: r.uri, title: r.title } : null;
+  },
   /** Asks Android to stop limiting Quests in the background, so the island isn't stopped. */
   requestBatteryExemption: () => native<void>("request_battery_exemption"),
   /** Android share sheet with the backup as a file ("Save to Drive", Files, email…). */

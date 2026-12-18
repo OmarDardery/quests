@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockOf, phaseAt, planFor, sleepConflict, sleepWindowAt } from "./planner";
+import { clockOf, disruptionLabel, phaseAt, planFor, sleepConflict, sleepWindowAt } from "./planner";
 import { updateSettings } from "./actions";
 import { makeState } from "./testUtils";
 import { Disruption } from "../types/quests";
@@ -106,5 +106,14 @@ describe("phase", () => {
   it("day", () => {
     expect(phaseAt(planner(), at(2026, 11, 16, 12))).toMatchObject({ kind: "day", untilMs: at(2026, 11, 16, 22, 30) });
     expect(phaseAt(makeState(NOON), at(2026, 11, 17, 2)).kind).toBe("day");
+  });
+});
+
+describe("disruption labels", () => {
+  it("disruption labels", () => {
+    expect(disruptionLabel(dis({ kind: "off" }))).toBe("Off day · repeats paused, streak safe");
+    expect(disruptionLabel(dis({ kind: "slept-in", at: "10:15" }))).toBe("Slept in · up at 10:15, morning routine skipped");
+    expect(disruptionLabel(dis({ kind: "late-night", lateBy: 2, moveAlarm: true }))).toBe("Late night · bed 2 h later, alarm moved too");
+    expect(disruptionLabel(dis({ kind: "out", at: "18:00" }))).toBe("Out all day · repeats paused, quiet until 18:00");
   });
 });

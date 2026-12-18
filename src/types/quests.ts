@@ -183,6 +183,8 @@ export interface CapsuleStatus {
   aiApps?: string[];
   /** Wallpaper colours (Android 12+). */
   systemColors?: SystemColors;
+  /** Android 14+: the full-screen alarm screen is allowed. */
+  fullScreenAllowed?: boolean;
   platform: string;
 }
 

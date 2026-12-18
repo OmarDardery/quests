@@ -1,9 +1,10 @@
-import { ChevronDown, Flame, Plus, Settings, Shield } from "lucide-react";
+import { CalendarOff, ChevronDown, Flame, Plus, Settings, Shield } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { ProgressRing } from "../components/ProgressRing";
 import { TaskRow } from "../components/TaskRow";
-import { byTime, extraDoneToday, isDoneOn, overdue, poolFor } from "../engine";
+import { actions, byTime, disruptionLabel, disruptionOn, extraDoneToday, isDoneOn, overdue, poolFor } from "../engine";
+import { DisruptSheet } from "../components/DisruptSheet";
 import { MAX_SHIELDS } from "../engine/seed";
 import { longDate } from "../lib/format";
 import { haptic } from "../lib/haptics";
@@ -13,6 +14,9 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
   const { app, today, lists, toggle, open, remove, add } = ctx;
   const state = app.state!;
   const [showDone, setShowDone] = useState(false);
+  const [disrupting, setDisrupting] = useState(false);
+  const planner = state.settings.planner.enabled;
+  const disruption = disruptionOn(state, today);
   const pool = poolFor(state, today).sort(byTime);
   const openTasks = pool.filter((t) => !isDoneOn(t, today));
   const doneTasks = [...pool.filter((t) => isDoneOn(t, today)), ...extraDoneToday(state, app.now)];
@@ -66,6 +70,32 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
           </span>
         </div>
       </motion.section>
+
+      {planner && (
+        <AnimatePresence initial={false} mode="popLayout">
+          {disruption ? (
+            <motion.div key="card" className="disrupt-card" layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+              <CalendarOff size={18} />
+              <span className="disrupt-card__text">{disruptionLabel(disruption)}</span>
+              <button type="button" className="disrupt-card__undo" onClick={() => (haptic("selection"), app.act((s, now) => actions.undoDisruption(s, now), { toast: "Back to normal" }))}>
+                Undo
+              </button>
+            </motion.div>
+          ) : (
+            <motion.button key="btn" type="button" className="disrupt-btn" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => (haptic("light"), setDisrupting(true))}>
+              <CalendarOff size={16} /> Disrupt today
+            </motion.button>
+          )}
+        </AnimatePresence>
+      )}
+      <DisruptSheet
+        open={disrupting}
+        onClose={() => setDisrupting(false)}
+        onPick={(d) => {
+          setDisrupting(false);
+          app.act((s, now) => actions.disrupt(s, now, d));
+        }}
+      />
 
       {late.length > 0 && (
         <>

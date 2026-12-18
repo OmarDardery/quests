@@ -9,6 +9,7 @@ import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
 import { AppSettings, ThemeChoice } from "../types/quests";
 import { ViewCtx } from "./shared";
+import { DayPlannerSettings } from "../components/DayPlannerSettings";
 
 /** Preset times, plus the saved one if it isn't a preset. */
 const withCurrent = (presets: string[], current: string) => (presets.includes(current) ? presets : [...presets, current].sort());
@@ -177,6 +178,18 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         )}
       </ul>
       {!cap?.supported && <p className="footnote footnote--pad">The counter and reminders run in the Android app.</p>}
+
+      <DayPlannerSettings
+        s={s}
+        cap={cap}
+        update={update}
+        onToast={app.setToast}
+        steps={(kind) => state.tasks.find((x) => x.routine === kind)?.subtasks.map((c) => c.title).join(", ") || "No steps yet"}
+        onEditRoutine={(kind) => {
+          const t = state.tasks.find((x) => x.routine === kind);
+          if (t) ctx.open(t);
+        }}
+      />
 
       <p className="group-title">General</p>
       <ul className="group">
