@@ -69,7 +69,9 @@ export interface ParsedChips {
   date: string | null;
   dateLabel: string;
   time: string | null;
+  repeat: Repeat | null;
   repeatLabel: string | null;
+  listId: string | null;
   listName: string | null;
   listColor: string | null;
 }
@@ -144,7 +146,9 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
     date,
     dateLabel: p.repeat && !p.date ? "From today" : relativeDay(date, day),
     time: p.time,
+    repeat: p.repeat,
     repeatLabel: p.repeat ? describeRepeat(p.repeat, p.date ?? day) : null,
+    listId: l?.id ?? null,
     listName: l?.name ?? null,
     listColor: l ? LIST_COLORS[l.color] : null,
   };

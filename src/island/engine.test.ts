@@ -94,6 +94,7 @@ describe("parse", () => {
   it("returns chips for the live preview", () => {
     expect(parse("Gym every monday 7am #chores", demo(), NOON)).toMatchObject({
       title: "Gym", time: "07:00", listName: "Chores", listColor: "#C8651B", repeatLabel: "Weekly on Mon",
+      listId: "l", repeat: { every: 1, unit: "week", weekdays: [0] },
     });
   });
   it("labels relative dates", () => {
