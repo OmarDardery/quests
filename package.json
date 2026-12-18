@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && bun run build:island",
+    "build:island": "vite build --config vite.island.config.ts",
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "TZ=America/Los_Angeles vitest run"

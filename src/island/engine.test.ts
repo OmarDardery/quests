@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { act, call, parse, view } from "./engine";
+import { makeState, makeTask, oneOff } from "../engine/testUtils";
+
+const NOON = new Date(2026, 11, 16, 12, 0).getTime();
+
+function demo() {
+  const s = makeState(new Date(NOON), [
+    makeTask({ id: "a", title: "Dishes", listId: "l", time: "18:00", subtasks: [{ id: "c1", title: "Rinse", done: false }] }),
+    oneOff({ id: "b", title: "Call mum", date: "2026-12-16", time: "09:00" }),
+    oneOff({ id: "o", title: "Old bill", date: "2026-12-10" }),
+    oneOff({ id: "later", title: "Tomorrow thing", date: "2026-12-17" }),
+  ]);
+  s.lists = [{ id: "l", name: "Chores", color: "orange", icon: "home", createdAt: "" }];
+  return s;
+}
+
+describe("view", () => {
+  it("splits today into overdue, open and done with list details", () => {
+    const v = view(demo(), NOON);
+    expect(v.day).toBe("2026-12-16");
+    expect(v.overdue.map((t) => t.id)).toEqual(["o"]);
+    expect(v.open.map((t) => t.id)).toEqual(["b", "a"]);
+    expect(v.done).toEqual([]);
+    expect(v.progress).toEqual({ done: 0, total: 2, percent: 0 });
+    expect(v.current).toBe("b");
+    const a = v.open[1];
+    expect(a).toMatchObject({ listName: "Chores", color: "#C8651B", time: "18:00", repeatLabel: "Daily", subtasks: [{ id: "c1", title: "Rinse", done: false }] });
+    expect(v.lists).toEqual([{ id: "l", name: "Chores", color: "#C8651B" }]);
+  });
+  it("labels the date in plain words", () => {
+    expect(view(demo(), NOON).dateLabel).toBe("Wednesday, Dec 16");
+  });
+});
+
+describe("act", () => {
+  it("completes a task and returns the new schedule", () => {
+    const r = act(demo(), NOON, { type: "complete", id: "b" });
+    expect(r.error).toBeUndefined();
+    expect(r.state.tasks.find((t) => t.id === "b")!.completedAt).not.toBeNull();
+    expect(r.schedule.agenda[0].items.find((i) => i.id === "b")!.done).toBe(true);
+    expect(r.message).toBe("Done");
+  });
+  it("undoes a completion", () => {
+    const done = act(demo(), NOON, { type: "complete", id: "a" }).state;
+    const r = act(done, NOON, { type: "uncomplete", id: "a" });
+    expect(r.state.tasks.find((t) => t.id === "a")!.completedDay).toBeNull();
+  });
+  it("toggles a subtask", () => {
+    const r = act(demo(), NOON, { type: "subtask", id: "a", itemId: "c1" });
+    expect(r.state.tasks.find((t) => t.id === "a")!.subtasks[0].done).toBe(true);
+  });
+  it("adds a task using the quick-add grammar", () => {
+    const r = act(demo(), NOON, { type: "add", text: "Buy milk tomorrow 5pm #chores" });
+    const t = r.state.tasks.find((x) => x.title === "Buy milk")!;
+    expect(t).toMatchObject({ date: "2026-12-17", time: "17:00", listId: "l" });
+    expect(r.message).toBe("Added");
+  });
+  it("defaults a quick add with no date to today", () => {
+    const r = act(demo(), NOON, { type: "add", text: "Water plants" });
+    expect(r.state.tasks.find((x) => x.title === "Water plants")!.date).toBe("2026-12-16");
+  });
+  it("updates a task from the editor", () => {
+    const r = act(demo(), NOON, {
+      type: "update",
+      task: { id: "b", title: "Call dad", notes: "about Sunday", listId: "l", date: "2026-12-18", time: null, repeat: null, subtasks: ["Find number"] },
+    });
+    expect(r.state.tasks.find((t) => t.id === "b")).toMatchObject({ title: "Call dad", notes: "about Sunday", date: "2026-12-18", listId: "l" });
+    expect(r.message).toBe("Saved");
+  });
+  it("deletes a task", () => {
+    expect(act(demo(), NOON, { type: "delete", id: "o" }).state.tasks.some((t) => t.id === "o")).toBe(false);
+  });
+  it("applies queued notification actions", () => {
+    const r = act(demo(), NOON, { type: "queue", queue: [{ type: "done", taskId: "b", day: "2026-12-16", title: "", atMillis: NOON - 1000 }] });
+    expect(r.state.tasks.find((t) => t.id === "b")!.completedAt).not.toBeNull();
+  });
+  it("rolls the day over before acting", () => {
+    const s = demo();
+    s.lastDailyCycle = "2026-12-15";
+    expect(act(s, NOON, { type: "refresh" }).state.lastDailyCycle).toBe("2026-12-16");
+  });
+  it("reports errors without throwing", () => {
+    const r = act(demo(), NOON, { type: "complete", id: "missing" });
+    expect(r.error).toBe("Task not found");
+    expect(r.state.tasks).toHaveLength(4);
+  });
+  it("rejects an empty title", () => {
+    expect(act(demo(), NOON, { type: "add", text: "   " }).error).toBe("Give the task a name");
+  });
+});
+
+describe("parse", () => {
+  it("returns chips for the live preview", () => {
+    expect(parse("Gym every monday 7am #chores", demo(), NOON)).toMatchObject({
+      title: "Gym", time: "07:00", listName: "Chores", listColor: "#C8651B", repeatLabel: "Weekly on Mon",
+    });
+  });
+  it("labels relative dates", () => {
+    expect(parse("Pay rent tomorrow", demo(), NOON).dateLabel).toBe("Tomorrow");
+    expect(parse("Pay rent", demo(), NOON).dateLabel).toBe("Today");
+  });
+});
+
+describe("call (string bridge)", () => {
+  it("round-trips JSON for the native side", () => {
+    const out = JSON.parse(call(JSON.stringify({ fn: "view", state: demo(), now: NOON })));
+    expect(out.day).toBe("2026-12-16");
+  });
+  it("reports the zone offsets the isolate uses", () => {
+    const out = JSON.parse(call(JSON.stringify({ fn: "tz", probes: [NOON] })));
+    expect(out).toEqual([new Date(NOON).getTimezoneOffset()]);
+  });
+  it("turns bad input into an error object", () => {
+    expect(JSON.parse(call("{oops")).error).toBeTruthy();
+  });
+});

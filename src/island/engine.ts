@@ -1,0 +1,206 @@
+/**
+ * The app's engine as the floating island uses it. Bundled on its own (vite.island.config.ts) and run by the
+ * Android plugin in a JavaScript sandbox, so the island and the app share one set of rules.
+ * Everything here is plain data in, plain data out.
+ */
+import { AppState, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
+import {
+  applyQueue, completeTask, deleteTask, toggleSubtask, uncompleteTask, upsertTask, type ActionResult,
+} from "../engine/actions";
+import { addDays, daysBetween, parseDay } from "../engine/dates";
+import { byTime, isDoneOn, overdue, poolFor, progressFor, today } from "../engine/progress";
+import { applyRollover } from "../engine/rollover";
+import { describeRepeat } from "../engine/schedule";
+import { parseQuick } from "../engine/quickParse";
+import { buildSchedule } from "../engine/notifications";
+import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
+import type { Task } from "../types/quests";
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export interface IslandTask {
+  id: string;
+  title: string;
+  notes: string;
+  listId: string | null;
+  listName: string;
+  color: string;
+  date: string | null;
+  dateLabel: string;
+  time: string | null;
+  repeat: Repeat | null;
+  repeatLabel: string;
+  subtasks: { id: string; title: string; done: boolean }[];
+  done: boolean;
+}
+
+export interface IslandView {
+  day: string;
+  dateLabel: string;
+  progress: { done: number; total: number; percent: number };
+  streak: number;
+  shields: number;
+  /** First open task: what the pill shows and swipes act on. */
+  current: string | null;
+  overdue: IslandTask[];
+  open: IslandTask[];
+  done: IslandTask[];
+  lists: { id: string; name: string; color: string }[];
+}
+
+export type IslandAction =
+  | { type: "complete" | "uncomplete" | "delete"; id: string }
+  | { type: "subtask"; id: string; itemId: string }
+  | { type: "add"; text: string }
+  | { type: "update"; task: UpsertTaskPayload }
+  | { type: "queue"; queue: QueuedAction[] }
+  | { type: "refresh" };
+
+export interface IslandResult {
+  state: AppState;
+  schedule: NotificationSchedule;
+  message?: string;
+  error?: string;
+}
+
+export interface ParsedChips {
+  title: string;
+  date: string | null;
+  dateLabel: string;
+  time: string | null;
+  repeatLabel: string | null;
+  listName: string | null;
+  listColor: string | null;
+}
+
+/** "Wednesday, Dec 16" */
+function longDate(day: string): string {
+  const d = parseDay(day);
+  return `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** Today / Tomorrow / Yesterday / weekday this week / "Dec 20" / "No date". */
+export function relativeDay(day: string | null, from: string): string {
+  if (!day) return "No date";
+  const n = daysBetween(from, day);
+  if (n === 0) return "Today";
+  if (n === 1) return "Tomorrow";
+  if (n === -1) return "Yesterday";
+  const d = parseDay(day);
+  if (n > 1 && n < 7) return WEEKDAYS[d.getDay()];
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+export function view(state: AppState, nowMs: number): IslandView {
+  const s = structuredClone(state);
+  const now = new Date(nowMs);
+  applyRollover(s, now);
+  const day = today(s, now);
+  const lists = new Map(s.lists.map((l) => [l.id, l]));
+  const shape = (t: Task, doneOn: string): IslandTask => {
+    const l = t.listId ? lists.get(t.listId) : undefined;
+    return {
+      id: t.id,
+      title: t.title,
+      notes: t.notes,
+      listId: t.listId,
+      listName: l?.name ?? "",
+      color: l ? LIST_COLORS[l.color] : NO_LIST_COLOR,
+      date: t.date,
+      dateLabel: relativeDay(t.date, day),
+      time: t.time,
+      repeat: t.repeat,
+      repeatLabel: t.repeat ? describeRepeat(t.repeat, t.date) : "",
+      subtasks: t.subtasks.map((c) => ({ id: c.id, title: c.title, done: c.done })),
+      done: isDoneOn(t, doneOn),
+    };
+  };
+  const pool = poolFor(s, day).sort(byTime).map((t) => shape(t, day));
+  const late = overdue(s, now).map((t) => shape(t, day));
+  const open = pool.filter((t) => !t.done);
+  const p = progressFor(s, day);
+  return {
+    day,
+    dateLabel: longDate(day),
+    progress: { done: p.done, total: p.total, percent: p.percent },
+    streak: s.profile.streakDays,
+    shields: s.profile.streakShields,
+    current: open[0]?.id ?? late[0]?.id ?? null,
+    overdue: late,
+    open,
+    done: pool.filter((t) => t.done),
+    lists: s.lists.map((l) => ({ id: l.id, name: l.name, color: LIST_COLORS[l.color] })),
+  };
+}
+
+export function parse(text: string, state: AppState, nowMs: number): ParsedChips {
+  const day = today(state, new Date(nowMs));
+  const p = parseQuick(text, day, state.lists);
+  const l = p.listId ? state.lists.find((x) => x.id === p.listId) : undefined;
+  const date = p.date ?? (p.repeat ? null : day);
+  return {
+    title: p.title,
+    date,
+    dateLabel: p.repeat && !p.date ? "From today" : relativeDay(date, day),
+    time: p.time,
+    repeatLabel: p.repeat ? describeRepeat(p.repeat, p.date ?? day) : null,
+    listName: l?.name ?? null,
+    listColor: l ? LIST_COLORS[l.color] : null,
+  };
+}
+
+const MESSAGES: Record<IslandAction["type"], string | undefined> = {
+  complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
+  queue: undefined, refresh: undefined,
+};
+
+export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
+  const now = new Date(nowMs);
+  const base = structuredClone(state);
+  applyRollover(base, now);
+  try {
+    let r: ActionResult;
+    switch (a.type) {
+      case "complete": r = completeTask(base, now, a.id); break;
+      case "uncomplete": r = uncompleteTask(base, now, a.id); break;
+      case "subtask": r = toggleSubtask(base, now, a.id, a.itemId); break;
+      case "delete": r = deleteTask(base, now, a.id); break;
+      case "queue": r = applyQueue(base, now, a.queue); break;
+      case "refresh": r = { state: base, events: [] }; break;
+      case "update": r = upsertTask(base, now, a.task); break;
+      case "add": {
+        const day = today(base, now);
+        const p = parseQuick(a.text, day, base.lists);
+        r = upsertTask(base, now, {
+          id: null, title: p.title, notes: "", listId: p.listId, date: p.date ?? (p.repeat ? null : day),
+          time: p.time, repeat: p.repeat, subtasks: [],
+        });
+        break;
+      }
+    }
+    const message = a.type === "complete" && r.events.includes("day-cleared") ? "Day cleared" : MESSAGES[a.type];
+    return { state: r.state, schedule: buildSchedule(r.state, now), message };
+  } catch (e) {
+    return { state: base, schedule: buildSchedule(base, now), error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Single string entry point for the native side: JSON request in, JSON reply out. Never throws. */
+export function call(json: string): string {
+  try {
+    const req = JSON.parse(json);
+    switch (req.fn) {
+      case "view": return JSON.stringify(view(req.state, req.now));
+      case "parse": return JSON.stringify(parse(req.text, req.state, req.now));
+      case "act": return JSON.stringify(act(req.state, req.now, req.action));
+      case "tz": return JSON.stringify((req.probes as number[]).map((ms) => new Date(ms).getTimezoneOffset()));
+      default: return JSON.stringify({ error: `Unknown call ${req.fn}` });
+    }
+  } catch (e) {
+    return JSON.stringify({ error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** Days ahead, for the editor's date chips. */
+export const plusDays = addDays;
