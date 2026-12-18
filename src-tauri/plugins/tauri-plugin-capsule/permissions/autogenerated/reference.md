@@ -10,6 +10,8 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
 - `allow-open-overlay-settings`
+- `allow-share-backup`
+- `allow-pick-backup`
 - `allow-drain-queue`
 - `allow-haptic`
 
@@ -181,6 +183,32 @@ Denies the open_overlay_settings command without any pre-configured scope.
 <tr>
 <td>
 
+`capsule:allow-pick-backup`
+
+</td>
+<td>
+
+Enables the pick_backup command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-pick-backup`
+
+</td>
+<td>
+
+Denies the pick_backup command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `capsule:allow-request-capsule-permissions`
 
 </td>
@@ -200,6 +228,32 @@ Enables the request_capsule_permissions command without any pre-configured scope
 <td>
 
 Denies the request_capsule_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-share-backup`
+
+</td>
+<td>
+
+Enables the share_backup command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-share-backup`
+
+</td>
+<td>
+
+Denies the share_backup command without any pre-configured scope.
 
 </td>
 </tr>

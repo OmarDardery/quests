@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: back up the saved tasks to the user's Google account and carry them to a new phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="root" path="state.json" />
+        <include domain="root" path="state.bak.json" />
+        <include domain="root" path="com.oad.quests/state.json" />
+        <include domain="root" path="com.oad.quests/state.bak.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="state.json" />
+        <include domain="root" path="state.bak.json" />
+        <include domain="root" path="com.oad.quests/state.json" />
+        <include domain="root" path="com.oad.quests/state.bak.json" />
+    </device-transfer>
+</data-extraction-rules>

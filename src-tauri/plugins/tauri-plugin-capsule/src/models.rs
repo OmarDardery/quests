@@ -18,6 +18,21 @@ pub struct CapsuleStatus {
 /// Passed through to Android as-is.
 pub type NotificationSchedule = serde_json::Value;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareBackupArgs {
+    pub json: String,
+    pub file_name: String,
+}
+
+/// Text of the backup file the user picked, or none if they cancelled.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedBackup {
+    #[serde(default)]
+    pub text: Option<String>,
+}
+
 /// Actions taken from notifications since the last drain.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]

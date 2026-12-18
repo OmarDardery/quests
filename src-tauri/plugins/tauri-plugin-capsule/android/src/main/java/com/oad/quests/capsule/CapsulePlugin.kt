@@ -3,6 +3,11 @@ package com.oad.quests.capsule
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.content.ClipData
+import androidx.activity.result.ActivityResult
+import androidx.core.content.FileProvider
+import app.tauri.annotation.ActivityCallback
+import java.io.File
 import android.os.Bundle
 import android.app.NotificationManager
 import android.content.Context
@@ -28,6 +33,12 @@ import java.lang.ref.WeakReference
 @InvokeArg
 class HapticArgs {
     var kind: String = "light"
+}
+
+@InvokeArg
+class ShareBackupArgs {
+    var json: String = ""
+    var fileName: String = "quests-backup.json"
 }
 
 @TauriPlugin(
@@ -79,6 +90,64 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             override fun onActivityDestroyed(a: Activity) {}
         })
         IslandService.setAppVisible(true)
+    }
+
+    /** Writes the backup to a file and opens the share sheet, where "Save to Drive" lives. */
+    @Command
+    fun shareBackup(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareBackupArgs::class.java)
+        try {
+            val dir = File(activity.cacheDir, "backups")
+            dir.mkdirs()
+            dir.listFiles()?.forEach { it.delete() }
+            val name = args.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "quests-backup.json" }
+            val file = File(dir, name)
+            file.writeText(args.json)
+            val uri = FileProvider.getUriForFile(activity, activity.packageName + ".quests.backups", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TITLE, name)
+                clipData = ClipData.newRawUri(name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            activity.startActivity(Intent.createChooser(send, "Save Quests backup"))
+            invoke.resolve()
+        } catch (e: Throwable) {
+            invoke.reject("Couldn't share the backup: ${e.message}")
+        }
+    }
+
+    /** Lets the user pick a backup file (from Drive, Downloads, anywhere) and returns its text. */
+    @Command
+    fun pickBackup(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(invoke, intent, "backupPicked")
+    }
+
+    @ActivityCallback
+    private fun backupPicked(invoke: Invoke, result: ActivityResult) {
+        val out = JSObject()
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            out.put("text", JSONObject.NULL)
+            invoke.resolve(out)
+            return
+        }
+        try {
+            val bytes = activity.contentResolver.openInputStream(uri)?.use { input ->
+                val buf = input.readBytes()
+                if (buf.size > 20 * 1024 * 1024) throw IllegalStateException("That file is too large to be a Quests backup")
+                buf
+            } ?: throw IllegalStateException("Couldn't open that file")
+            out.put("text", String(bytes, Charsets.UTF_8))
+            invoke.resolve(out)
+        } catch (e: Throwable) {
+            invoke.reject(e.message ?: "Couldn't read that file")
+        }
     }
 
     /** Opens "Display over other apps" for Quests, which the floating island needs. */

@@ -9,6 +9,8 @@ permissions = [
   "allow-sync-schedule",
   "allow-open-exact-alarm-settings",
   "allow-open-overlay-settings",
+  "allow-share-backup",
+  "allow-pick-backup",
   "allow-drain-queue",
   "allow-haptic"
 ]

@@ -16,6 +16,35 @@ GRADLE = ANDROID / "app" / "build.gradle.kts"
 ICONS = ROOT / "src-tauri" / "icons" / "android"
 RES = ANDROID / "app" / "src" / "main" / "res"
 KEYSTORE_PROPS = ANDROID / "keystore.properties"
+MANIFEST = ANDROID / "app" / "src" / "main" / "AndroidManifest.xml"
+
+# Android Auto Backup of the saved tasks (rules live in the capsule plugin's res/xml).
+BACKUP_ATTRS = {
+    "android:allowBackup": "true",
+    "android:fullBackupContent": "@xml/quests_backup_rules",
+    "android:dataExtractionRules": "@xml/quests_data_extraction_rules",
+}
+
+
+def configure_backup() -> bool:
+    if not MANIFEST.exists():
+        print(f"error: {MANIFEST} not found", file=sys.stderr)
+        return False
+    text = MANIFEST.read_text(encoding="utf-8")
+    m = re.search(r"<application\b[^>]*>", text, re.S)
+    if not m:
+        print("error: <application> not found in AndroidManifest.xml", file=sys.stderr)
+        return False
+    tag = m.group(0)
+    new = tag
+    for name, value in BACKUP_ATTRS.items():
+        if re.search(rf"{re.escape(name)}\s*=", new):
+            new = re.sub(rf'{re.escape(name)}\s*=\s*"[^"]*"', f'{name}="{value}"', new)
+        else:
+            new = new.replace("<application", f'<application\n        {name}="{value}"', 1)
+    MANIFEST.write_text(text.replace(tag, new, 1), encoding="utf-8")
+    print("auto backup configured")
+    return True
 
 SIGNING_BLOCK = """    signingConfigs {
         create("release") {
@@ -69,6 +98,8 @@ def main() -> int:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
         print("launcher icons copied")
+    if not configure_backup():
+        return 1
     return 0
 
 

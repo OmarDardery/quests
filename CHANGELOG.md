@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-18
 
 - **Floating island.** A pill under the status bar, drawn over every app, shows what's left today. Tap it and it springs open into today's list: tick tasks off, add a task, or open the app. Long-press to hide it for the day. Works with the app closed and syncs when you open it. Turn it off in Settings → Notifications.
+- **Backups to Google.** Your tasks are included in Android's own backup to your Google account, so they come back when you reinstall or move to a new phone.
+- **Save to Drive.** Settings → Export backup opens the share sheet, so you can save the file to Drive, Files or anywhere. Restore can open that file directly.
 - **New app icon:** a checklist.
 
 ## 1.0.0 — 2026-12-18

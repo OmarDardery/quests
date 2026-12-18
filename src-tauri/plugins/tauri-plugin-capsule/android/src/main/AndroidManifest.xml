@@ -12,6 +12,16 @@
 
     <application>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.quests.backups"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/quests_backup_paths" />
+        </provider>
+
         <service
             android:name=".IslandService"
             android:exported="false"

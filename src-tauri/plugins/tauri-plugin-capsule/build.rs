@@ -5,6 +5,8 @@ const COMMANDS: &[&str] = &[
     "sync_schedule",
     "open_exact_alarm_settings",
     "open_overlay_settings",
+    "share_backup",
+    "pick_backup",
     "drain_queue",
     "haptic",
 ];

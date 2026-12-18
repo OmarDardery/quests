@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11 Auto Backup: only the saved tasks, not the notification queue or WebView cache. -->
+<full-backup-content>
+    <include domain="root" path="state.json" />
+    <include domain="root" path="state.bak.json" />
+    <include domain="root" path="com.oad.quests/state.json" />
+    <include domain="root" path="com.oad.quests/state.bak.json" />
+</full-backup-content>

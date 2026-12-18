@@ -1,4 +1,4 @@
-import { Bell, BellRing, ChevronRight, Clock, Download, Flame, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { Bell, BellRing, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -38,8 +38,17 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
   const [restoreText, setRestoreText] = useState("");
   const update = (patch: Partial<AppSettings>) => app.act((st, now) => actions.updateSettings(st, now, { ...st.settings, ...patch }, null));
 
+  const android = !!cap?.supported && cap.platform === "android";
   const exportBackup = async () => {
     const json = JSON.stringify(state, null, 2);
+    if (android) {
+      try {
+        await capsuleApi.shareBackup(json, `quests-backup-${ctx.today}.json`);
+      } catch (e) {
+        app.setToast(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     try {
       await navigator.clipboard.writeText(json);
       app.setToast("Backup copied to the clipboard");
@@ -158,7 +167,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
 
       <p className="group-title">Data</p>
       <ul className="group">
-        <Row icon={<Upload size={16} />} color="var(--green)" label="Export backup" onClick={() => void exportBackup()}>
+        <Row icon={<Upload size={16} />} color="var(--green)" label="Export backup" sub={android ? "Save to Drive, Files or anywhere" : undefined} onClick={() => void exportBackup()}>
           <ChevronRight size={18} className="cell__chev" />
         </Row>
         <Row icon={<Download size={16} />} color="var(--green)" label="Restore backup" onClick={() => (setRestoreText(""), setRestore(true))}>
@@ -166,7 +175,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         </Row>
       </ul>
       <p className="footnote footnote--pad">
-        Everything stays on this device. No account, no analytics, no servers. Quests {__APP_VERSION__}
+        Saved on this device, and in your phone’s Google backup if that’s on. No account, no analytics, no servers. Quests {__APP_VERSION__}
       </p>
 
       <Sheet
@@ -183,7 +192,28 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           ),
         }}
       >
-        <p className="footnote">Paste a backup. It replaces everything in the app.</p>
+        {android && (
+          <ul className="group">
+            <li>
+              <button
+                type="button"
+                className="cell tint"
+                onClick={async () => {
+                  try {
+                    const text = await capsuleApi.pickBackup();
+                    if (text != null) setRestoreText(text);
+                  } catch (e) {
+                    app.setToast(e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              >
+                <span className="tile-icon" style={{ background: "var(--blue)" }}><FolderOpen size={16} /></span>
+                <span className="cell__label">Open a backup file</span>
+              </button>
+            </li>
+          </ul>
+        )}
+        <p className="footnote">{android ? "Pick a file from Drive or Files, or paste a backup below. " : "Paste a backup. "}It replaces everything in the app.</p>
         <ul className="group">
           <li className="cell cell--input">
             <textarea className="input-plain mono" rows={8} value={restoreText} onChange={(e) => setRestoreText(e.target.value)} placeholder='{"schemaVersion": 5, ...}' aria-label="Backup" />

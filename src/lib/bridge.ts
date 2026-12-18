@@ -20,6 +20,10 @@ export const capsuleApi = {
   openLiveUpdateSettings: () => native<void>("open_live_update_settings"),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
   openOverlaySettings: () => native<void>("open_overlay_settings"),
+  /** Android share sheet with the backup as a file ("Save to Drive", Files, email…). */
+  shareBackup: (json: string, fileName: string) => native<void>("share_backup", { args: { json, fileName } }),
+  /** Android file picker; resolves to the file's text, or null if cancelled. */
+  pickBackup: async (): Promise<string | null> => (await native<{ text: string | null }>("pick_backup", undefined, { text: null })).text ?? null,
   syncSchedule: (args: NotificationSchedule) => native<void>("sync_schedule", { args }),
   /** What the user did from notifications since last time; cleared by this call. */
   drainQueue: async (): Promise<QueuedAction[]> => (await native<{ actions: QueuedAction[] }>("drain_queue", undefined, { actions: [] })).actions ?? [],
