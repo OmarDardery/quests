@@ -82,6 +82,20 @@ describe("migrate to v5", () => {
     expect(v5.settings.systemColors).toBeNull();
     expect(migrate(v1Fixture(), NOW).settings.palette).toBe("quests");
   });
+  it("older saves get planner defaults", () => {
+    const once = JSON.parse(JSON.stringify(migrate(v1Fixture(), NOW)));
+    delete once.settings.planner;
+    delete once.disruptions;
+    const v5 = migrate(once, NOW);
+    expect(v5.settings.planner.enabled).toBe(false);
+    expect(v5.settings.planner.wake).toBe("07:00");
+    expect(v5.disruptions).toEqual([]);
+    once.settings.planner = { enabled: true, alarm: { enabled: false } };
+    const partial = migrate(once, NOW).settings.planner;
+    expect(partial.enabled).toBe(true);
+    expect(partial.bed).toBe("23:00");
+    expect(partial.alarm).toMatchObject({ enabled: false, snoozeMinutes: 9 });
+  });
   it("rejects data that isn't a save", () => {
     expect(() => migrate({ hello: 1 }, NOW)).toThrow();
     expect(() => migrate([], NOW)).toThrow();

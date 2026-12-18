@@ -1,6 +1,6 @@
 import { AppState, ListColor, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay, parseDay, toDayString } from "./dates";
-import { MAX_SHIELDS, defaultSettings, newId } from "./seed";
+import { MAX_SHIELDS, defaultPlanner, defaultSettings, newId } from "./seed";
 
 type TaskKind = "routine" | "todo" | "weekly";
 type Weight = 1 | 2 | 3;
@@ -182,6 +182,7 @@ function fromV4(s: Loose, now: Date): AppState {
       soundsEnabled: settingsIn.soundsEnabled ?? d.soundsEnabled,
       hapticsEnabled: settingsIn.hapticsEnabled ?? d.hapticsEnabled,
       onboarded: settingsIn.onboarded ?? true,
+      planner: defaultPlanner(),
     },
     lastDailyCycle: s.lastDailyCycle ?? today,
     tasks,
@@ -189,11 +190,27 @@ function fromV4(s: Loose, now: Date): AppState {
     history: (Array.isArray(s.history) ? s.history : []).map((h: Loose) => ({
       cycleDate: h.cycleDate, percent: h.percent ?? 0, tasksDone: h.tasksDone ?? 0,
     })),
+    disruptions: [],
   };
 }
 
 /** Bring any saved shape (Rust v1, browser v2/v3, v4, v5) to schema 5. */
 export function migrate(raw: unknown, now: Date): AppState {
+  return withPlanner(migrateShape(raw, now));
+}
+
+/** Planner settings and disruptions arrived in 1.7.0: fill them in, keeping any partial values. */
+function withPlanner(state: AppState): AppState {
+  const p = (state.settings as Loose).planner ?? {};
+  const d = defaultPlanner();
+  return {
+    ...state,
+    settings: { ...state.settings, planner: { ...d, ...p, alarm: { ...d.alarm, ...(p.alarm ?? {}) } } },
+    disruptions: Array.isArray((state as Loose).disruptions) ? state.disruptions : [],
+  };
+}
+
+function migrateShape(raw: unknown, now: Date): AppState {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Save data is not valid");
   const s = raw as Loose;
   if (s.schemaVersion === 5) {

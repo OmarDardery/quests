@@ -1,4 +1,4 @@
-import { AppSettings, AppState, ListColor, ListIcon, Repeat, Task, TaskList } from "../types/quests";
+import { AppSettings, AppState, ListColor, ListIcon, PlannerSettings, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay } from "./dates";
 
 export const MAX_SHIELDS = 3;
@@ -99,6 +99,22 @@ export const STARTERS: Record<StarterList, Starter> = {
   },
 };
 
+export function defaultPlanner(): PlannerSettings {
+  return {
+    enabled: false,
+    wake: "07:00",
+    bed: "23:00",
+    weekendWake: "09:00",
+    weekendBed: "00:00",
+    windDownMinutes: 30,
+    alarm: { enabled: true, sound: null, soundTitle: null, vibrate: true, snoozeMinutes: 9, gradual: true },
+    quietAtNight: true,
+    sleepIsland: "moon",
+    morningRoutine: true,
+    eveningRoutine: true,
+  };
+}
+
 export function defaultSettings(onboarded: boolean): AppSettings {
   return {
     dailyResetHour: 4,
@@ -122,6 +138,7 @@ export function defaultSettings(onboarded: boolean): AppSettings {
     soundsEnabled: false,
     hapticsEnabled: true,
     onboarded,
+    planner: defaultPlanner(),
   };
 }
 
@@ -149,5 +166,6 @@ export function createInitialState(now: Date, starters: StarterList[], examples:
     tasks,
     lists,
     history: [],
+    disruptions: [],
   };
 }

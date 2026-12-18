@@ -38,6 +38,8 @@ export interface Task {
   completedDay: string | null;
   completedAt: string | null;
   createdAt: string;
+  /** Set on the day planner's routine tasks. */
+  routine?: "morning" | "evening";
 }
 
 export interface TaskList {
@@ -60,6 +62,48 @@ export interface Profile {
   bestStreak: number;
   streakShields: number;
   totalDone: number;
+}
+
+export interface PlannerAlarm {
+  enabled: boolean;
+  /** Alarm sound URI; null = the phone's default alarm sound. */
+  sound: string | null;
+  soundTitle: string | null;
+  vibrate: boolean;
+  snoozeMinutes: number;
+  gradual: boolean;
+}
+
+/** Day planner: wake and bed times, alarm, quiet nights, routines. */
+export interface PlannerSettings {
+  enabled: boolean;
+  wake: string;
+  bed: string;
+  weekendWake: string;
+  weekendBed: string;
+  windDownMinutes: number;
+  alarm: PlannerAlarm;
+  /** Reminders during sleep wait for morning. The alarm always rings. */
+  quietAtNight: boolean;
+  sleepIsland: "moon" | "hidden";
+  morningRoutine: boolean;
+  eveningRoutine: boolean;
+}
+
+export type DisruptionKind = "slept-in" | "late-night" | "out" | "off";
+
+/** Disrupt today: one per day, gone after the next day. */
+export interface Disruption {
+  day: string;
+  kind: DisruptionKind;
+  /** slept-in: the new wake time; out: reminders quiet until. */
+  at: string | null;
+  /** late-night: hours later to bed. */
+  lateBy: number;
+  /** late-night: move tomorrow's alarm by lateBy too. */
+  moveAlarm: boolean;
+  /** slept-in: times cleared from today's tasks, restored on undo. */
+  untimed: { id: string; time: string }[];
 }
 
 export interface AppSettings {
@@ -93,6 +137,7 @@ export interface AppSettings {
   soundsEnabled: boolean;
   hapticsEnabled: boolean;
   onboarded: boolean;
+  planner: PlannerSettings;
 }
 
 export interface AppState {
@@ -103,6 +148,7 @@ export interface AppState {
   tasks: Task[];
   lists: TaskList[];
   history: DailyHistoryEntry[];
+  disruptions: Disruption[];
 }
 
 export interface UpsertTaskPayload {
