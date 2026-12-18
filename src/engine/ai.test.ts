@@ -1,49 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { buildBrainDumpPrompt, buildBreakdownPrompt, parseTasksReply, parseObjectivesReply, providerUrl } from "./ai";
+import { TaskList } from "../types/quests";
+
+const lists: TaskList[] = [{ id: "l1", name: "Chores", color: "orange", icon: "home", createdAt: "" }];
 
 describe("parseTasksReply", () => {
-  it("extracts missions from a fenced JSON block surrounded by prose, tolerating trailing commas", () => {
-    const reply = `Sure! Here's your board:
+  it("extracts tasks from a fenced JSON block, tolerating prose and trailing commas", () => {
+    const reply = `Sure!
 
 \`\`\`json
 {"tasks": [
-  {"title": "Do laundry", "kind": "routine", "repeat": {"type": "weekdays", "days": [2, 5]}, "slot": "evening", "weight": "heavy", "checklist": ["Wash", "Fold",]},
-  {"title": "Call dentist", "kind": "todo", "dueDate": "2026-12-18"},
+  {"title": "Do laundry", "list": "chores", "repeat": {"every": 1, "unit": "week", "weekdays": [5, 2]}, "subtasks": ["Wash", "Fold",]},
+  {"title": "Call dentist", "date": "2026-12-18", "time": "9:30"},
 ]}
 \`\`\`
 Good luck!`;
-    const { tasks, skipped } = parseTasksReply(reply);
+    const { tasks, skipped } = parseTasksReply(reply, "2026-12-16", { lists });
     expect(skipped).toBe(0);
-    expect(tasks).toHaveLength(2);
-    expect(tasks[0]).toMatchObject({
-      title: "Do laundry", kind: "routine", slot: "evening", weight: 3,
-      repeat: { type: "weekdays", days: [2, 5] }, checklist: ["Wash", "Fold"],
-    });
-    expect(tasks[1]).toMatchObject({ title: "Call dentist", kind: "todo", dueDate: "2026-12-18", repeat: null });
+    expect(tasks[0]).toMatchObject({ title: "Do laundry", listId: "l1", date: "2026-12-16", repeat: { every: 1, unit: "week", weekdays: [2, 5] }, subtasks: ["Wash", "Fold"] });
+    expect(tasks[1]).toMatchObject({ title: "Call dentist", date: "2026-12-18", time: "09:30", repeat: null, listId: null });
   });
-
   it("skips items without a title and counts them", () => {
-    const { tasks, skipped } = parseTasksReply(`[{"title": "Ok"}, {"kind": "routine"}, "junk"]`);
+    const { tasks, skipped } = parseTasksReply(`[{"title": "Ok"}, {"list": "x"}, "junk"]`);
     expect(tasks.map((m) => m.title)).toEqual(["Ok"]);
     expect(skipped).toBe(2);
   });
-
-  it("defaults unknown repeat types to every day and unknown weights to normal", () => {
-    const { tasks } = parseTasksReply(`{"tasks":[{"title":"X","kind":"routine","repeat":{"type":"hourly"},"weight":"huge"}]}`);
-    expect(tasks[0].repeat).toEqual({ type: "daily" });
-    expect(tasks[0].weight).toBe(2);
+  it("drops unknown repeat units and invalid dates", () => {
+    const { tasks } = parseTasksReply(`[{"title":"X","repeat":{"unit":"hour"},"date":"tomorrow"}]`);
+    expect(tasks[0]).toMatchObject({ repeat: null, date: null });
   });
-  it("still reads older replies that use missions/daily/side", () => {
-    const { tasks } = parseTasksReply(`{"missions":[{"title":"A","kind":"daily"},{"title":"B","kind":"side"}]}`);
-    expect(tasks.map((t) => t.kind)).toEqual(["routine", "todo"]);
-  });
-
-  it("drops invalid dates and weekdays", () => {
-    const { tasks } = parseTasksReply(`[{"title":"A","kind":"todo","dueDate":"tomorrow"},{"title":"B","kind":"routine","repeat":{"type":"weekdays","days":[9,1,"x"]}}]`);
-    expect(tasks[0].dueDate).toBeNull();
-    expect(tasks[1].repeat).toEqual({ type: "weekdays", days: [1] });
-  });
-
   it("throws a helpful error when no JSON is present", () => {
     expect(() => parseTasksReply("I can't help with that")).toThrow(/couldn't find/i);
   });
@@ -51,19 +36,20 @@ Good luck!`;
 
 describe("parseObjectivesReply", () => {
   it("reads a JSON list or falls back to bullet lines", () => {
-    expect(parseObjectivesReply('```json\n{"objectives": ["a", "b"]}\n```')).toEqual(["a", "b"]);
+    expect(parseObjectivesReply('```json\n{"subtasks": ["a", "b"]}\n```')).toEqual(["a", "b"]);
     expect(parseObjectivesReply("Steps:\n- Gather supplies\n2. Start\n* Finish")).toEqual(["Gather supplies", "Start", "Finish"]);
   });
 });
 
 describe("prompts", () => {
   it("embeds the user's text, today's date and the schema", () => {
-    const p = buildBrainDumpPrompt("laundry, call mom", "2026-12-16");
+    const p = buildBrainDumpPrompt("laundry, call mom", "2026-12-16", { lists });
     expect(p).toContain("laundry, call mom");
     expect(p).toContain("2026-12-16");
     expect(p).toContain('"tasks"');
+    expect(p).toContain("Chores");
   });
-  it("asks for checklist steps for a task", () => {
+  it("asks for subtask steps for a task", () => {
     expect(buildBreakdownPrompt("Move house", "next month")).toContain("Move house");
   });
 });

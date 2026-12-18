@@ -1,6 +1,4 @@
-import { AppState, RepeatRule, Slot, TaskKind, UpsertTaskPayload, Weight } from "../types/quests";
-import { cycleDay } from "./dates";
-import { dailyProgress, todayPool } from "./progress";
+import { AppState, Repeat, RepeatUnit, UpsertTaskPayload } from "../types/quests";
 
 export type Provider = "claude" | "chatgpt";
 
@@ -9,27 +7,25 @@ const MAX_URL_PROMPT = 1800;
 const SCHEMA = `{
   "tasks": [
     {
-      "title": "short imperative, max 60 chars",
-      "kind": "routine | todo | weekly",
-      "repeat": { "type": "daily" } | { "type": "weekdays", "days": [0-6, 0 = Monday] } | { "type": "interval", "every": N } | { "type": "monthly", "day": 1-31 },
-      "slot": "morning | afternoon | evening | anytime",
-      "dueDate": "YYYY-MM-DD (todo only, optional)",
-      "reminderTime": "HH:MM (optional)",
-      "weight": "light | normal | heavy",
-      "checklist": ["optional short steps"]
+      "title": "short, action-first, max 60 chars",
+      "list": "one of my lists, or null",
+      "date": "YYYY-MM-DD or null (for repeats: the first day)",
+      "time": "HH:MM or null",
+      "repeat": null | { "every": 1, "unit": "day | week | month | year", "weekdays": [0-6, 0 = Monday, only for week] },
+      "subtasks": ["optional short steps"]
     }
   ]
 }`;
 
-export function buildBrainDumpPrompt(text: string, today: string): string {
+export function buildBrainDumpPrompt(text: string, today: string, state?: Pick<AppState, "lists">): string {
+  const lists = state?.lists.map((l) => l.name) ?? [];
   return `Turn my brain dump into tasks for my to-do app.
 
 Rules:
-- "routine" = a recurring habit or chore. Pick the repeat rule that fits (e.g. laundry twice a week, bills monthly).
-- "todo" = a one-off task. Set dueDate when I mention a day; today is ${today}.
-- "weekly" = something to get done once this week.
-- weight: how much of the day it should count for (light, normal or heavy).
-- Add 2-5 checklist steps only for tasks with clear sub-steps.
+- Today is ${today}. Set a date when I mention a day.
+- Use repeat for anything recurring (e.g. laundry every Wed and Sat = every 1 week, weekdays [2, 5]; bills = every 1 month).
+- ${lists.length ? `Put each task in one of my lists: ${lists.join(", ")}.` : "Leave list null."}
+- Add 2-5 subtasks only for tasks with clear steps.
 - Keep titles short and action-first.
 
 Reply with ONLY a JSON code block in exactly this shape:
@@ -46,19 +42,7 @@ export function buildBreakdownPrompt(title: string, notes: string): string {
 
 Task: ${title.trim()}${notes.trim() ? `\nContext: ${notes.trim()}` : ""}
 
-Reply with ONLY a JSON code block: {"checklist": ["step 1", "step 2"]}`;
-}
-
-export function buildDebriefPrompt(state: AppState, now: Date): string {
-  const p = dailyProgress(state, now);
-  const day = cycleDay(now, state.settings.dailyResetHour);
-  const done = state.tasks.filter((t) => t.completedAt && t.completedDay === day).map((t) => t.title);
-  const open = todayPool(state, now).filter((t) => !t.completedAt).map((t) => t.title);
-  return `Give me a short end-of-day review of my day in 4-6 plain sentences. Note what I got done, name what's left without guilt-tripping, and give one specific tip for tomorrow.
-
-Stats: ${p.restDay ? "rest day" : `${p.percent}% of today's tasks done`}, streak ${state.profile.streakDays} days.
-Done today: ${done.length ? done.join("; ") : "nothing yet"}.
-Still open: ${open.length ? open.join("; ") : "nothing"}.`;
+Reply with ONLY a JSON code block: {"subtasks": ["step 1", "step 2"]}`;
 }
 
 export function providerUrl(provider: Provider, prompt: string): string | null {
@@ -95,33 +79,18 @@ function extractJson(reply: string): unknown {
   throw new Error("Couldn't find task data in that reply. Copy the whole answer, including the code block.");
 }
 
-const KIND_ALIASES: Record<string, TaskKind> = {
-  routine: "routine", daily: "routine", todo: "todo", side: "todo", weekly: "weekly",
-};
-const SLOTS: Slot[] = ["morning", "afternoon", "evening", "anytime"];
-const WEIGHTS: Record<string, Weight> = { light: 1, normal: 2, heavy: 3 };
+const UNITS: RepeatUnit[] = ["day", "week", "month", "year"];
 
-function asRepeat(r: unknown, today: string): RepeatRule {
-  if (!r || typeof r !== "object") return { type: "daily" };
+function asRepeat(r: unknown): Repeat | null {
+  if (!r || typeof r !== "object") return null;
   const o = r as Record<string, unknown>;
-  switch (o.type) {
-    case "weekdays": {
-      const days = Array.isArray(o.days)
-        ? [...new Set(o.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
-        : [];
-      return days.length ? { type: "weekdays", days } : { type: "daily" };
-    }
-    case "interval": {
-      const every = Number(o.every);
-      return Number.isFinite(every) && every >= 2 ? { type: "interval", every: Math.min(60, Math.round(every)), anchor: today } : { type: "daily" };
-    }
-    case "monthly": {
-      const day = Number(o.day);
-      return Number.isInteger(day) && day >= 1 && day <= 31 ? { type: "monthly", day } : { type: "daily" };
-    }
-    default:
-      return { type: "daily" };
-  }
+  const unit = UNITS.includes(o.unit as RepeatUnit) ? (o.unit as RepeatUnit) : null;
+  if (!unit) return null;
+  const every = Number(o.every);
+  const weekdays = Array.isArray(o.weekdays)
+    ? [...new Set(o.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
+    : [];
+  return { every: Number.isFinite(every) && every >= 1 ? Math.min(99, Math.round(every)) : 1, unit, weekdays: unit === "week" ? weekdays : [] };
 }
 
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -132,44 +101,36 @@ const strings = (v: unknown): string[] =>
     ? v.filter((o): o is string => typeof o === "string" && o.trim() !== "").map((o) => o.trim().slice(0, 80)).slice(0, 10)
     : [];
 
-export function parseTasksReply(reply: string, today = new Date().toISOString().slice(0, 10)): { tasks: UpsertTaskPayload[]; skipped: number } {
+export function parseTasksReply(
+  reply: string,
+  today = new Date().toISOString().slice(0, 10),
+  state?: Pick<AppState, "lists">,
+): { tasks: UpsertTaskPayload[]; skipped: number } {
   const data = extractJson(reply);
   const obj = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-  const list: unknown[] = Array.isArray(data)
-    ? data
-    : Array.isArray(obj.tasks)
-      ? obj.tasks
-      : Array.isArray(obj.missions)
-        ? obj.missions
-        : [];
+  const list: unknown[] = Array.isArray(data) ? data : Array.isArray(obj.tasks) ? obj.tasks : [];
+  const lists = state?.lists ?? [];
   const tasks: UpsertTaskPayload[] = [];
   let skipped = 0;
   for (const raw of list) {
-    if (!raw || typeof raw !== "object") {
+    const m = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+    const title = m && typeof m.title === "string" ? m.title.trim().slice(0, 80) : "";
+    if (!m || !title) {
       skipped++;
       continue;
     }
-    const m = raw as Record<string, unknown>;
-    const title = typeof m.title === "string" ? m.title.trim().slice(0, 80) : "";
-    if (!title) {
-      skipped++;
-      continue;
-    }
-    const kind = KIND_ALIASES[String(m.kind)] ?? "todo";
+    const repeat = asRepeat(m.repeat);
+    const listName = typeof m.list === "string" ? m.list.trim().toLowerCase() : "";
+    const date = isDate(m.date) ? m.date : isDate(m.dueDate) ? m.dueDate : null;
     tasks.push({
       id: null,
       title,
-      notes: typeof m.notes === "string" ? m.notes.slice(0, 200) : typeof m.description === "string" ? m.description.slice(0, 200) : "",
-      kind,
-      projectId: null,
-      weight: WEIGHTS[String(m.weight)] ?? 2,
-      targetCount: 1,
-      checklist: strings(m.checklist).length ? strings(m.checklist) : strings(m.objectives),
-      focusMinutes: 25,
-      dueDate: kind === "todo" && isDate(m.dueDate) ? m.dueDate : null,
-      repeat: kind === "routine" ? asRepeat(m.repeat, today) : null,
-      slot: SLOTS.includes(m.slot as Slot) ? (m.slot as Slot) : "anytime",
-      reminderTime: isTime(m.reminderTime) ? m.reminderTime.padStart(5, "0") : null,
+      notes: typeof m.notes === "string" ? m.notes.slice(0, 200) : "",
+      listId: lists.find((l) => l.name.toLowerCase() === listName)?.id ?? null,
+      date: repeat ? date ?? today : date,
+      time: isTime(m.time) ? m.time.padStart(5, "0") : null,
+      repeat,
+      subtasks: strings(m.subtasks).length ? strings(m.subtasks) : strings(m.checklist),
     });
   }
   return { tasks, skipped };
@@ -178,8 +139,8 @@ export function parseTasksReply(reply: string, today = new Date().toISOString().
 export function parseObjectivesReply(reply: string): string[] {
   try {
     const data = extractJson(reply);
-    const o = data as { checklist?: unknown; objectives?: unknown } | null;
-    const list = Array.isArray(data) ? data : o?.checklist ?? o?.objectives;
+    const o = data as { subtasks?: unknown; checklist?: unknown } | null;
+    const list = Array.isArray(data) ? data : o?.subtasks ?? o?.checklist;
     if (Array.isArray(list)) {
       const out = list.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim().slice(0, 80));
       if (out.length) return out.slice(0, 12);

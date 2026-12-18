@@ -1,39 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { dailyProgress, overdue, poolFor, undated, weeklyTasks } from "./progress";
-import { makeState, makeTask } from "./testUtils";
+import { dailyProgress, overdue, poolFor, undated } from "./progress";
+import { makeState, makeTask, oneOff } from "./testUtils";
 
-const NOW = new Date(2026, 11, 16, 12, 0); // Wed
-const TODAY = "2026-12-16";
+const NOW = new Date(2026, 11, 18, 12, 0);
 
-describe("progress", () => {
-  it("weights tasks light/normal/heavy as 10/20/40", () => {
+describe("today's progress", () => {
+  it("counts repeating occurrences and one-offs due today, equally", () => {
     const s = makeState(NOW, [
-      makeTask({ id: "a", weight: 1, completedDay: TODAY, completedAt: "x" }),
-      makeTask({ id: "b", weight: 3 }),
+      makeTask({ id: "a", completedDay: "2026-12-18", completedAt: NOW.toISOString() }),
+      makeTask({ id: "b" }),
+      oneOff({ id: "c", date: "2026-12-18" }),
+      oneOff({ id: "d", date: "2026-12-19" }),
     ]);
-    const p = dailyProgress(s, NOW);
-    expect(p.total).toBe(50);
-    expect(p.earned).toBe(10);
-    expect(p.percent).toBe(20);
-    expect(p.remaining).toBe(1);
+    expect(dailyProgress(s, NOW)).toMatchObject({ done: 1, total: 3, percent: 33, remaining: 2, restDay: false });
   });
-  it("counts to-dos due today but not undated or overdue ones", () => {
-    const s = makeState(NOW, [
-      makeTask({ id: "due", kind: "todo", repeat: null, dueDate: TODAY }),
-      makeTask({ id: "none", kind: "todo", repeat: null, dueDate: null }),
-      makeTask({ id: "late", kind: "todo", repeat: null, dueDate: "2026-12-10" }),
-    ]);
-    expect(poolFor(s, TODAY).map((t) => t.id)).toEqual(["due"]);
-    expect(overdue(s, NOW).map((t) => t.id)).toEqual(["late"]);
-    expect(undated(s).map((t) => t.id)).toEqual(["none"]);
+  it("is a rest day when nothing is due", () => {
+    expect(dailyProgress(makeState(NOW, [oneOff()]), NOW).restDay).toBe(true);
   });
-  it("is a rest day when nothing is scheduled", () => {
-    const s = makeState(NOW, [makeTask({ repeat: { type: "weekdays", days: [0] } })]);
-    expect(dailyProgress(s, NOW).restDay).toBe(true);
+  it("leaves out one-offs finished before their day", () => {
+    const s = makeState(NOW, [oneOff({ date: "2026-12-20", completedAt: NOW.toISOString(), completedDay: "2026-12-18" })]);
+    expect(poolFor(s, "2026-12-20")).toHaveLength(0);
   });
-  it("keeps weekly tasks out of the daily pool", () => {
-    const s = makeState(NOW, [makeTask({ id: "w", kind: "weekly", repeat: null })]);
-    expect(poolFor(s, TODAY)).toHaveLength(0);
-    expect(weeklyTasks(s).map((t) => t.id)).toEqual(["w"]);
+  it("a repeating task done today is open again tomorrow", () => {
+    const s = makeState(NOW, [makeTask({ completedDay: "2026-12-18", completedAt: NOW.toISOString() })]);
+    expect(poolFor(s, "2026-12-19")).toHaveLength(1);
+  });
+  it("lists overdue and undated one-offs", () => {
+    const s = makeState(NOW, [oneOff({ id: "o", date: "2026-12-10" }), oneOff({ id: "u" }), makeTask({ id: "r" })]);
+    expect(overdue(s, NOW).map((t) => t.id)).toEqual(["o"]);
+    expect(undated(s).map((t) => t.id)).toEqual(["u"]);
+    expect(dailyProgress(s, NOW).total).toBe(1);
   });
 });

@@ -7,3 +7,4 @@ export * from "./rollover";
 export * from "./schedule";
 export * from "./seed";
 export * from "./migrate";
+export * from "./quickParse";

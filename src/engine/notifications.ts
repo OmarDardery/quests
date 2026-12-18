@@ -1,16 +1,14 @@
-import { AppState, DailyCapsule, NotificationSchedule, ScheduledNotice, Task } from "../types/quests";
-import { addDays, cycleDay, formatDuration, nextResetAt, parseDay } from "./dates";
-import { DayProgress, isDone, points, poolFor, progressFor } from "./progress";
+import { AgendaDay, AppState, NotificationSchedule, ScheduledNotice, Task } from "../types/quests";
+import { addDays, cycleDay, parseDay } from "./dates";
+import { byTime, isDoneOn, poolFor } from "./progress";
+import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
 
 const HOUR = 3_600_000;
-const HORIZON = 48 * HOUR;
-
-function shortLeft(ms: number): string {
-  return ms < HOUR ? `${Math.max(1, Math.round(ms / 60_000))}m` : `${Math.floor(ms / HOUR)}h`;
-}
+export const AGENDA_DAYS = 7;
+const REMINDER_DAYS = 3;
 
 /** Wall-clock instant of HH:MM within a cycle day (times before the reset hour fall on the next calendar day). */
-function instantInCycle(day: string, hhmm: string, resetHour: number): number | null {
+export function instantInCycle(day: string, hhmm: string, resetHour: number): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
   if (!m) return null;
   const h = Number(m[1]);
@@ -22,113 +20,64 @@ function instantInCycle(day: string, hhmm: string, resetHour: number): number | 
   return d.getTime();
 }
 
+function cycleStart(day: string, resetHour: number): number {
+  const d = parseDay(day);
+  d.setHours(resetHour, 0, 0, 0);
+  return d.getTime();
+}
+
 const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
-
-function capsuleFor(state: AppState, p: DayProgress, msLeft: number): DailyCapsule {
-  const cleared = !p.restDay && p.percent >= 100;
-  const chipText = p.restDay ? "DAY OFF" : cleared ? "ALL DONE" : `${p.remaining} left · ${shortLeft(msLeft)}`;
-  const title = p.restDay ? "Day off · nothing scheduled" : cleared ? "All done · 100%" : `Today · ${p.percent}%`;
-  const body = p.restDay || cleared
-    ? `Resets in ${formatDuration(msLeft)}`
-    : `${plural(p.remaining)} left · resets in ${formatDuration(msLeft)}`;
-  return {
-    percent: p.percent,
-    remaining: p.remaining,
-    total: p.total,
-    chipText,
-    title,
-    body,
-    streakDays: state.profile.streakDays,
-  };
-}
-
-function reminderFor(t: Task, day: string, resetHour: number): ScheduledNotice | null {
-  if (!t.reminderTime) return null;
-  const at = instantInCycle(day, t.reminderTime, resetHour);
-  if (at === null) return null;
-  return {
-    id: `${t.id}@${day}`,
-    atMillis: at,
-    title: t.title,
-    body: t.kind === "todo" ? "Due today" : "Scheduled for today",
-  };
-}
 
 export function buildSchedule(state: AppState, now: Date): NotificationSchedule {
   const { dailyResetHour: resetHour, dailyCapsuleEnabled, remindersEnabled, eodWarningEnabled, eodWarningHours } = state.settings;
   const today = cycleDay(now, resetHour);
-  const tomorrow = addDays(today, 1);
-  const reset = nextResetAt(now, resetHour).getTime();
-  const msLeft = reset - now.getTime();
   const nowMs = now.getTime();
+  const lists = new Map(state.lists.map((l) => [l.id, l]));
+  const notices: ScheduledNotice[] = [];
 
-  const p = progressFor(state, today);
-
-  const tomorrowPool = poolFor(state, tomorrow);
-  const tomorrowProgress: DayProgress = {
-    earned: 0,
-    total: tomorrowPool.reduce((s, t) => s + points(t), 0),
-    percent: 0,
-    remaining: tomorrowPool.length,
-    restDay: tomorrowPool.length === 0,
-  };
-
-  let nextDayCapsule: DailyCapsule | null = null;
-  if (dailyCapsuleEnabled) {
-    const c = capsuleFor(state, tomorrowProgress, 24 * HOUR);
-    nextDayCapsule = {
-      ...c,
-      chipText: tomorrowProgress.restDay ? "DAY OFF" : `${tomorrowProgress.remaining} left`,
-      title: tomorrowProgress.restDay ? "Day off · nothing scheduled" : "New day · 0%",
-      body: tomorrowProgress.restDay
-        ? "Nothing scheduled. Your streak is safe."
-        : `${plural(tomorrowProgress.remaining)} today`,
+  const agenda: AgendaDay[] = [];
+  for (let i = 0; i < AGENDA_DAYS; i++) {
+    const day = addDays(today, i);
+    const pool = poolFor(state, day).sort(byTime);
+    const start = cycleStart(day, resetHour);
+    const end = cycleStart(addDays(day, 1), resetHour);
+    const item = (t: Task) => {
+      const l = t.listId ? lists.get(t.listId) : undefined;
+      return {
+        id: t.id,
+        title: t.title,
+        color: l ? LIST_COLORS[l.color] : NO_LIST_COLOR,
+        listName: l?.name ?? "",
+        time: t.time,
+        done: isDoneOn(t, day),
+      };
     };
-  }
+    agenda.push({ day, startMillis: start, endMillis: end, items: pool.map(item) });
 
-  const reminders: ScheduledNotice[] = [];
-  if (remindersEnabled) {
-    for (const q of poolFor(state, today)) {
-      if (isDone(q)) continue;
-      const r = reminderFor(q, today, resetHour);
-      if (r && r.atMillis > nowMs) reminders.push(r);
+    if (remindersEnabled && i < REMINDER_DAYS) {
+      for (const t of pool) {
+        if (!t.time || isDoneOn(t, day)) continue;
+        const at = instantInCycle(day, t.time, resetHour);
+        if (at === null || at <= nowMs) continue;
+        const l = t.listId ? lists.get(t.listId) : undefined;
+        notices.push({
+          id: `${t.id}@${day}`, kind: "reminder", taskId: t.id, day, atMillis: at,
+          title: t.title, body: l ? `${l.name} · ${t.time}` : `Due at ${t.time}`,
+        });
+      }
     }
-    for (const q of tomorrowPool) {
-      if (q.kind === "routine" || !isDone(q)) {
-        const r = reminderFor(q, tomorrow, resetHour);
-        if (r && r.atMillis > nowMs && r.atMillis - nowMs <= HORIZON) reminders.push(r);
+    if (eodWarningEnabled && pool.length > 0) {
+      const at = end - eodWarningHours * HOUR;
+      const open = pool.filter((t) => !isDoneOn(t, day)).length;
+      if (at > nowMs && open > 0) {
+        notices.push({
+          id: `eod@${day}`, kind: "eod", taskId: "", day, atMillis: at,
+          title: `Day ends in ${eodWarningHours}h`,
+          body: `${plural(open)} left${state.profile.streakDays > 0 ? ` · ${state.profile.streakDays}-day streak` : ""}`,
+        });
       }
     }
   }
-
-  let eodWarning: ScheduledNotice | null = null;
-  if (eodWarningEnabled) {
-    const warnMs = eodWarningHours * HOUR;
-    if (!p.restDay && p.percent < 100 && reset - warnMs > nowMs) {
-      eodWarning = {
-        id: `eod@${today}`,
-        atMillis: reset - warnMs,
-        title: `Day ends in ${eodWarningHours}h`,
-        body: `${plural(p.remaining)} left today${state.profile.streakDays > 0 ? ` · ${state.profile.streakDays}-day streak at stake` : ""}`,
-      };
-    }
-    if (!tomorrowProgress.restDay) {
-      reminders.push({
-        id: `eod@${tomorrow}`,
-        atMillis: reset + 24 * HOUR - warnMs,
-        title: `Day ends in ${eodWarningHours}h`,
-        body: `${plural(tomorrowProgress.remaining)} left today`,
-      });
-    }
-  }
-
-  reminders.sort((a, b) => a.atMillis - b.atMillis);
-
-  return {
-    capsule: dailyCapsuleEnabled ? capsuleFor(state, p, msLeft) : null,
-    reminders,
-    eodWarning,
-    resetAtMillis: reset,
-    nextDayCapsule,
-  };
+  notices.sort((a, b) => a.atMillis - b.atMillis);
+  return { capsuleEnabled: dailyCapsuleEnabled, streakDays: state.profile.streakDays, agenda, notices };
 }

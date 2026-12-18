@@ -6,17 +6,11 @@ export function makeTask(over: Partial<Task> = {}): Task {
     id: over.id ?? "t1",
     title: "Task",
     notes: "",
-    kind: "routine",
-    projectId: null,
-    weight: 2,
-    targetCount: 1,
-    currentCount: 0,
-    checklist: [],
-    focusMinutes: 25,
-    dueDate: null,
-    repeat: { type: "daily" },
-    slot: "anytime",
-    reminderTime: null,
+    listId: null,
+    date: "2026-12-01",
+    time: null,
+    repeat: { every: 1, unit: "day", weekdays: [] },
+    subtasks: [],
     completedDay: null,
     completedAt: null,
     createdAt: "2026-12-01T00:00:00.000Z",
@@ -24,8 +18,10 @@ export function makeTask(over: Partial<Task> = {}): Task {
   };
 }
 
+export const oneOff = (over: Partial<Task> = {}) => makeTask({ repeat: null, date: null, ...over });
+
 export function makeState(now: Date, tasks: Task[] = []): AppState {
-  const s = createInitialState(now, "blank", "Tester");
+  const s = createInitialState(now, [], false, "Tester");
   s.settings.onboarded = true;
   s.tasks = tasks;
   return s;

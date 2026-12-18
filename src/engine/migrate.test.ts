@@ -28,40 +28,48 @@ function v1Fixture() {
   };
 }
 
-describe("migrate to v4", () => {
-  it("keeps tasks with their kind, weight, checklist and completion", () => {
+describe("migrate to v5", () => {
+  it("turns routines into repeating tasks and side jobs into dated one-offs", () => {
     const s = migrate(v1Fixture(), NOW);
-    expect(s.schemaVersion).toBe(4);
+    expect(s.schemaVersion).toBe(5);
     const d = s.tasks.find((t) => t.id === "d1")!;
-    expect(d).toMatchObject({ kind: "routine", weight: 3, completedDay: "2026-12-16", repeat: { type: "daily" } });
-    expect(d.checklist).toEqual([{ id: "s", title: "Step", done: true }]);
-    expect(s.tasks.find((t) => t.id === "w1")!.kind).toBe("weekly");
-    expect(s.tasks.find((t) => t.id === "st")).toMatchObject({ kind: "todo", projectId: "c1", dueDate: null });
-    expect(s.tasks.find((t) => t.id === "sd")).toMatchObject({ kind: "todo", dueDate: "2026-12-20", notes: "note" });
+    expect(d).toMatchObject({ repeat: { every: 1, unit: "day", weekdays: [] }, date: "2026-12-16", completedDay: "2026-12-16" });
+    expect(d.subtasks).toEqual([{ id: "s", title: "Step", done: true }]);
+    expect(s.tasks.find((t) => t.id === "w1")!.repeat).toEqual({ every: 1, unit: "week", weekdays: [0] });
+    expect(s.tasks.find((t) => t.id === "sd")).toMatchObject({ repeat: null, date: "2026-12-20", notes: "note" });
   });
-  it("turns campaigns into projects", () => {
-    expect(migrate(v1Fixture(), NOW).projects).toEqual([
-      { id: "c1", title: "Camp", notes: "Sub", archived: false, createdAt: new Date(0).toISOString() },
-    ]);
+  it("turns campaigns into lists and puts routines in a Routine list", () => {
+    const s = migrate(v1Fixture(), NOW);
+    expect(s.lists.map((l) => l.name)).toEqual(["Camp", "Routine"]);
+    expect(s.tasks.find((t) => t.id === "st")!.listId).toBe("c1");
+    const routine = s.lists.find((l) => l.name === "Routine")!;
+    expect(s.tasks.find((t) => t.id === "d1")!.listId).toBe(routine.id);
+    expect(s.tasks.find((t) => t.id === "sd")!.listId).toBeNull();
   });
   it("keeps streak, caps shields at 3, keeps name and totals", () => {
-    const p = migrate(v1Fixture(), NOW).profile;
-    expect(p).toEqual({ name: "Omar", streakDays: 6, bestStreak: 9, streakShields: 3, totalDone: 12, totalFocusMinutes: 40 });
+    expect(migrate(v1Fixture(), NOW).profile).toEqual({ name: "Omar", streakDays: 6, bestStreak: 9, streakShields: 3, totalDone: 12 });
   });
-  it("keeps settings and adds new ones", () => {
-    const st = migrate(v1Fixture(), NOW).settings;
-    expect(st).toMatchObject({ dailyResetHour: 5, dailyCapsuleEnabled: false, theme: "system", onboarded: true });
+  it("keeps settings", () => {
+    expect(migrate(v1Fixture(), NOW).settings).toMatchObject({ dailyResetHour: 5, dailyCapsuleEnabled: false, theme: "system", onboarded: true, weekStart: 0 });
   });
-  it("drops every reward field", () => {
-    const s = migrate(v1Fixture(), NOW) as unknown as Record<string, unknown>;
-    expect(Object.keys(s).sort()).toEqual(
-      ["history", "lastDailyCycle", "lastWeeklyCycle", "profile", "projects", "schemaVersion", "settings", "tasks"]
-    );
+  it("maps v4 repeat rules", () => {
+    const v4 = {
+      schemaVersion: 4, profile: { name: "A" }, settings: {}, lastDailyCycle: "2026-12-16", projects: [], history: [],
+      tasks: [
+        { id: "m", title: "Bills", kind: "routine", repeat: { type: "monthly", day: 20 } },
+        { id: "i", title: "Plants", kind: "routine", repeat: { type: "interval", every: 3, anchor: "2026-12-10" } },
+        { id: "w", title: "Gym", kind: "routine", repeat: { type: "weekdays", days: [4, 0] } },
+      ],
+    };
+    const s = migrate(v4, NOW);
+    expect(s.tasks[0]).toMatchObject({ repeat: { unit: "month", every: 1 }, date: "2026-11-20" });
+    expect(s.tasks[1]).toMatchObject({ repeat: { unit: "day", every: 3 }, date: "2026-12-10" });
+    expect(s.tasks[2]).toMatchObject({ repeat: { unit: "week", weekdays: [0, 4] } });
   });
   it("converts history entries", () => {
-    expect(migrate(v1Fixture(), NOW).history).toEqual([{ cycleDate: "2026-12-15", percent: 80, tasksDone: 3, focusMinutes: 10 }]);
+    expect(migrate(v1Fixture(), NOW).history).toEqual([{ cycleDate: "2026-12-15", percent: 80, tasksDone: 3 }]);
   });
-  it("leaves a v4 save as it is", () => {
+  it("leaves a v5 save as it is", () => {
     const once = migrate(v1Fixture(), NOW);
     expect(migrate(JSON.parse(JSON.stringify(once)), NOW)).toEqual(once);
   });

@@ -1,15 +1,20 @@
-/** routine: repeats on a schedule · todo: one-off, optional due date · weekly: once per week. */
-export type TaskKind = "routine" | "todo" | "weekly";
-export type Slot = "morning" | "afternoon" | "evening" | "anytime";
-/** 1 = light, 2 = normal, 3 = heavy. Weighs a task in today's progress (10 / 20 / 40). */
-export type Weight = 1 | 2 | 3;
 export type ThemeChoice = "system" | "light" | "dark";
-/** days: 0 = Monday .. 6 = Sunday. anchor: YYYY-MM-DD. */
-export type RepeatRule =
-  | { type: "daily" }
-  | { type: "weekdays"; days: number[] }
-  | { type: "interval"; every: number; anchor: string }
-  | { type: "monthly"; day: number };
+export type RepeatUnit = "day" | "week" | "month" | "year";
+export type ListColor =
+  | "red" | "orange" | "yellow" | "green" | "mint" | "teal" | "blue" | "indigo" | "purple" | "pink" | "brown" | "gray";
+export type ListIcon =
+  | "list" | "home" | "repeat" | "book" | "briefcase" | "user" | "cart" | "dumbbell" | "heart" | "sparkles"
+  | "leaf" | "car" | "paw" | "music" | "plane" | "wallet";
+
+/**
+ * Every `every` units, starting on the task's date (the anchor).
+ * weekdays (0 = Monday .. 6 = Sunday) only apply to "week"; empty means the anchor's weekday.
+ */
+export interface Repeat {
+  every: number;
+  unit: RepeatUnit;
+  weekdays: number[];
+}
 
 export interface ChecklistItem {
   id: string;
@@ -21,28 +26,24 @@ export interface Task {
   id: string;
   title: string;
   notes: string;
-  kind: TaskKind;
-  projectId: string | null;
-  weight: Weight;
-  targetCount: number;
-  currentCount: number;
-  checklist: ChecklistItem[];
-  focusMinutes: number;
-  dueDate: string | null;
-  repeat: RepeatRule | null;
-  slot: Slot;
-  reminderTime: string | null;
-  /** Cycle day (YYYY-MM-DD) the completion counts toward. */
+  listId: string | null;
+  /** One-off: due day. Repeating: first occurrence (anchor). YYYY-MM-DD or null (someday). */
+  date: string | null;
+  /** HH:MM. Also the reminder time. */
+  time: string | null;
+  repeat: Repeat | null;
+  subtasks: ChecklistItem[];
+  /** Cycle day the completion counts toward. For a repeating task it is the occurrence that was done. */
   completedDay: string | null;
   completedAt: string | null;
   createdAt: string;
 }
 
-export interface Project {
+export interface TaskList {
   id: string;
-  title: string;
-  notes: string;
-  archived: boolean;
+  name: string;
+  color: ListColor;
+  icon: ListIcon;
   createdAt: string;
 }
 
@@ -50,7 +51,6 @@ export interface DailyHistoryEntry {
   cycleDate: string;
   percent: number;
   tasksDone: number;
-  focusMinutes: number;
 }
 
 export interface Profile {
@@ -59,15 +59,13 @@ export interface Profile {
   bestStreak: number;
   streakShields: number;
   totalDone: number;
-  totalFocusMinutes: number;
 }
 
 export interface AppSettings {
   dailyResetHour: number;
-  weeklyResetWeekday: number;
+  weekStart: number;
   theme: ThemeChoice;
   dailyCapsuleEnabled: boolean;
-  focusCapsuleEnabled: boolean;
   remindersEnabled: boolean;
   eodWarningEnabled: boolean;
   eodWarningHours: number;
@@ -77,13 +75,12 @@ export interface AppSettings {
 }
 
 export interface AppState {
-  schemaVersion: 4;
+  schemaVersion: 5;
   profile: Profile;
   settings: AppSettings;
   lastDailyCycle: string;
-  lastWeeklyCycle: string;
   tasks: Task[];
-  projects: Project[];
+  lists: TaskList[];
   history: DailyHistoryEntry[];
 }
 
@@ -91,22 +88,18 @@ export interface UpsertTaskPayload {
   id: string | null;
   title: string;
   notes: string;
-  kind: TaskKind;
-  projectId: string | null;
-  weight: Weight;
-  targetCount: number;
-  checklist: string[];
-  focusMinutes: number;
-  dueDate: string | null;
-  repeat: RepeatRule | null;
-  slot: Slot;
-  reminderTime: string | null;
+  listId: string | null;
+  date: string | null;
+  time: string | null;
+  repeat: Repeat | null;
+  subtasks: string[];
 }
 
-export interface UpsertProjectPayload {
+export interface UpsertListPayload {
   id: string | null;
-  title: string;
-  notes: string;
+  name: string;
+  color: ListColor;
+  icon: ListIcon;
 }
 
 export interface CapsuleStatus {
@@ -118,46 +111,48 @@ export interface CapsuleStatus {
   platform: string;
 }
 
-export interface CapsuleActionEvent {
-  action: "tick" | "pause" | "resume" | "complete" | "stop";
-  questId: string;
-  remainingSeconds: number;
+/** Something the user did from a notification while the app was closed. */
+export interface QueuedAction {
+  type: "done" | "add";
+  taskId: string;
+  day: string;
+  title: string;
+  atMillis: number;
 }
 
-export type TabId = "today" | "upcoming" | "projects" | "settings";
+export type TabId = "today" | "upcoming" | "lists";
 
-export interface FocusSession {
-  questId: string | null;
+export interface AgendaItem {
+  id: string;
   title: string;
-  subtitle: string;
-  totalSeconds: number;
-  remainingSeconds: number;
-  isPaused: boolean;
-  completedSteps: number;
-  totalSteps: number;
+  /** #RRGGBB of the task's list. */
+  color: string;
+  listName: string;
+  time: string | null;
+  done: boolean;
 }
 
-export interface DailyCapsule {
-  percent: number;
-  remaining: number;
-  total: number;
-  chipText: string;
-  title: string;
-  body: string;
-  streakDays: number;
+export interface AgendaDay {
+  day: string;
+  startMillis: number;
+  endMillis: number;
+  items: AgendaItem[];
 }
 
 export interface ScheduledNotice {
   id: string;
+  kind: "reminder" | "eod";
+  /** For reminders: the task; for eod: empty. */
+  taskId: string;
+  day: string;
   atMillis: number;
   title: string;
   body: string;
 }
 
 export interface NotificationSchedule {
-  capsule: DailyCapsule | null;
-  reminders: ScheduledNotice[];
-  eodWarning: ScheduledNotice | null;
-  resetAtMillis: number;
-  nextDayCapsule: DailyCapsule | null;
+  capsuleEnabled: boolean;
+  streakDays: number;
+  agenda: AgendaDay[];
+  notices: ScheduledNotice[];
 }

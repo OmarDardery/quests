@@ -9,7 +9,7 @@ describe("bootState", () => {
     expect(bootState(null, NOW)).toBeNull();
   });
   it("migrates and rolls over a saved state", () => {
-    const old = makeState(new Date(2026, 11, 14, 12), [makeTask()]);
+    const old = makeState(new Date(2026, 11, 14, 12), [makeTask({ date: "2026-12-01" })]);
     old.profile.streakShields = 0;
     old.profile.streakDays = 3;
     const s = bootState(JSON.stringify(old), NOW)!;

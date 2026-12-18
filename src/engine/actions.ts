@@ -1,6 +1,7 @@
-import { AppSettings, AppState, Task, UpsertProjectPayload, UpsertTaskPayload } from "../types/quests";
+import { AppSettings, AppState, QueuedAction, Task, UpsertListPayload, UpsertTaskPayload } from "../types/quests";
 import { cycleDay } from "./dates";
-import { dailyProgress } from "./progress";
+import { isDoneOn, isRepeating, progressFor } from "./progress";
+import { applyRollover } from "./rollover";
 import { newId } from "./seed";
 
 export type AppEvent = "done" | "day-cleared";
@@ -12,6 +13,7 @@ export interface ActionResult {
 
 const clone = (s: AppState): AppState => structuredClone(s);
 const result = (state: AppState, events: AppEvent[] = []): ActionResult => ({ state, events });
+const todayOf = (state: AppState, now: Date) => cycleDay(now, state.settings.dailyResetHour);
 
 function findTask(state: AppState, id: string): Task {
   const t = state.tasks.find((x) => x.id === id);
@@ -19,12 +21,10 @@ function findTask(state: AppState, id: string): Task {
   return t;
 }
 
-const todayOf = (state: AppState, now: Date) => cycleDay(now, state.settings.dailyResetHour);
-
 function historyEntry(state: AppState, day: string) {
   let e = state.history.find((h) => h.cycleDate === day);
   if (!e) {
-    e = { cycleDate: day, percent: 0, tasksDone: 0, focusMinutes: 0 };
+    e = { cycleDate: day, percent: 0, tasksDone: 0 };
     state.history.push(e);
     state.history.sort((a, b) => a.cycleDate.localeCompare(b.cycleDate));
     if (state.history.length > 120) state.history.splice(0, state.history.length - 120);
@@ -32,18 +32,16 @@ function historyEntry(state: AppState, day: string) {
   return e;
 }
 
-/** Marks a task done. Mutates `s` (already a clone). */
-function markDone(s: AppState, now: Date, t: Task): ActionResult {
-  const before = dailyProgress(s, now);
-  const day = todayOf(s, now);
-  t.currentCount = t.targetCount;
-  t.checklist.forEach((c) => (c.done = true));
+/** Marks a task done for `day` (mutates s). */
+function markDone(s: AppState, now: Date, t: Task, day: string): ActionResult {
+  const before = progressFor(s, day);
+  t.subtasks.forEach((c) => (c.done = true));
   t.completedAt = now.toISOString();
   t.completedDay = day;
   s.profile.totalDone += 1;
   const h = historyEntry(s, day);
   h.tasksDone += 1;
-  const after = dailyProgress(s, now);
+  const after = progressFor(s, day);
   h.percent = after.percent;
   const events: AppEvent[] = ["done"];
   if (!after.restDay && before.percent < 100 && after.percent >= 100) events.push("day-cleared");
@@ -53,8 +51,9 @@ function markDone(s: AppState, now: Date, t: Task): ActionResult {
 export function completeTask(state: AppState, now: Date, id: string): ActionResult {
   const s = clone(state);
   const t = findTask(s, id);
-  if (t.completedAt) throw new Error("Task is already done");
-  return markDone(s, now, t);
+  const day = todayOf(s, now);
+  if (isDoneOn(t, day) || (!isRepeating(t) && t.completedAt)) throw new Error("Task is already done");
+  return markDone(s, now, t, day);
 }
 
 export function uncompleteTask(state: AppState, now: Date, id: string): ActionResult {
@@ -64,61 +63,57 @@ export function uncompleteTask(state: AppState, now: Date, id: string): ActionRe
   const day = t.completedDay ?? todayOf(s, now);
   t.completedAt = null;
   t.completedDay = null;
-  t.currentCount = 0;
-  t.checklist.forEach((c) => (c.done = false));
+  t.subtasks.forEach((c) => (c.done = false));
   s.profile.totalDone = Math.max(0, s.profile.totalDone - 1);
   const h = historyEntry(s, day);
   h.tasksDone = Math.max(0, h.tasksDone - 1);
-  if (day === todayOf(s, now)) h.percent = dailyProgress(s, now).percent;
+  h.percent = progressFor(s, day).percent;
   return result(s);
 }
 
-export function stepTask(state: AppState, now: Date, id: string, delta: number): ActionResult {
-  const s = clone(state);
-  const t = findTask(s, id);
-  if (t.completedAt) throw new Error("Task is already done");
-  t.currentCount = Math.max(0, Math.min(t.targetCount, t.currentCount + delta));
-  if (t.currentCount >= t.targetCount) return markDone(s, now, t);
-  return result(s);
-}
-
-export function toggleChecklist(state: AppState, now: Date, taskId: string, itemId: string): ActionResult {
+export function toggleSubtask(state: AppState, now: Date, taskId: string, itemId: string): ActionResult {
   const s = clone(state);
   const t = findTask(s, taskId);
-  if (t.completedAt) throw new Error("Task is already done");
-  const item = t.checklist.find((c) => c.id === itemId);
-  if (!item) throw new Error("Checklist item not found");
+  const item = t.subtasks.find((c) => c.id === itemId);
+  if (!item) throw new Error("Subtask not found");
   item.done = !item.done;
-  if (t.checklist.length > 0 && t.checklist.every((c) => c.done)) return markDone(s, now, t);
+  const day = todayOf(s, now);
+  const open = isRepeating(t) ? !isDoneOn(t, day) : t.completedAt === null;
+  if (open && t.subtasks.every((c) => c.done)) return markDone(s, now, t, day);
   return result(s);
 }
+
+const validTime = (v: string | null) => (v && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
 
 export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): ActionResult {
   const s = clone(state);
   const title = p.title.trim();
   if (!title) throw new Error("Give the task a name");
   const existing = p.id ? s.tasks.find((t) => t.id === p.id) : undefined;
-  const target = Math.max(1, Math.round(p.targetCount));
-  const checklist = p.checklist.map((x) => x.trim()).filter(Boolean).map((title, i) => {
-    const prev = existing?.checklist[i];
-    return prev && prev.title === title ? prev : { id: newId("c"), title, done: false };
-  });
-  const weight = ([1, 2, 3] as const).includes(p.weight) ? p.weight : 2;
+  const subtasks = p.subtasks
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((t, i) => {
+      const prev = existing?.subtasks.find((c, j) => c.title === t && j === i) ?? existing?.subtasks.find((c) => c.title === t);
+      return prev ?? { id: newId("c"), title: t, done: false };
+    });
+  const repeat = p.repeat
+    ? {
+        every: Math.max(1, Math.min(999, Math.round(p.repeat.every) || 1)),
+        unit: p.repeat.unit,
+        weekdays: p.repeat.unit === "week" ? [...new Set(p.repeat.weekdays)].filter((d) => d >= 0 && d <= 6).sort() : [],
+      }
+    : null;
+  const listId = p.listId && s.lists.some((l) => l.id === p.listId) ? p.listId : null;
   const t: Task = {
     id: existing?.id ?? newId("t"),
     title,
     notes: p.notes.trim(),
-    kind: p.kind,
-    projectId: p.projectId,
-    weight,
-    targetCount: target,
-    currentCount: existing ? Math.min(existing.currentCount, target) : 0,
-    checklist,
-    focusMinutes: Math.max(5, Math.round(p.focusMinutes)),
-    dueDate: p.kind === "todo" ? p.dueDate : null,
-    repeat: p.kind === "routine" ? p.repeat ?? { type: "daily" } : null,
-    slot: p.slot,
-    reminderTime: p.reminderTime || null,
+    listId,
+    date: repeat ? p.date ?? todayOf(s, now) : p.date,
+    time: validTime(p.time),
+    repeat,
+    subtasks,
     completedDay: existing?.completedDay ?? null,
     completedAt: existing?.completedAt ?? null,
     createdAt: existing?.createdAt ?? now.toISOString(),
@@ -128,49 +123,37 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
   return result(s);
 }
 
-export function quickAdd(state: AppState, now: Date, title: string, mode: "today" | "routine"): ActionResult {
-  return upsertTask(state, now, {
-    id: null, title, notes: "", kind: mode === "today" ? "todo" : "routine", projectId: null, weight: 2,
-    targetCount: 1, checklist: [], focusMinutes: 25,
-    dueDate: mode === "today" ? todayOf(state, now) : null,
-    repeat: mode === "routine" ? { type: "daily" } : null, slot: "anytime", reminderTime: null,
-  });
-}
-
 export function deleteTask(state: AppState, _now: Date, id: string): ActionResult {
   const s = clone(state);
   s.tasks = s.tasks.filter((t) => t.id !== id);
   return result(s);
 }
 
-export function upsertProject(state: AppState, now: Date, p: UpsertProjectPayload): ActionResult {
+export function upsertList(state: AppState, now: Date, p: UpsertListPayload): ActionResult {
   const s = clone(state);
-  const title = p.title.trim();
-  if (!title) throw new Error("Give the project a name");
-  const existing = p.id ? s.projects.find((x) => x.id === p.id) : undefined;
-  if (existing) Object.assign(existing, { title, notes: p.notes.trim() });
-  else s.projects.push({ id: newId("p"), title, notes: p.notes.trim(), archived: false, createdAt: now.toISOString() });
+  const name = p.name.trim();
+  if (!name) throw new Error("Give the list a name");
+  const existing = p.id ? s.lists.find((x) => x.id === p.id) : undefined;
+  if (existing) Object.assign(existing, { name, color: p.color, icon: p.icon });
+  else s.lists.push({ id: newId("l"), name, color: p.color, icon: p.icon, createdAt: now.toISOString() });
   return result(s);
 }
 
-export function deleteProject(state: AppState, _now: Date, id: string): ActionResult {
+/** Deletes a list. Its tasks are deleted too, unless `keepTasks`, which moves them to no list. */
+export function deleteList(state: AppState, _now: Date, id: string, keepTasks = false): ActionResult {
   const s = clone(state);
-  s.projects = s.projects.filter((p) => p.id !== id);
-  s.tasks.forEach((t) => {
-    if (t.projectId === id) t.projectId = null;
-  });
+  s.lists = s.lists.filter((l) => l.id !== id);
+  if (keepTasks) s.tasks.forEach((t) => t.listId === id && (t.listId = null));
+  else s.tasks = s.tasks.filter((t) => t.listId !== id);
   return result(s);
 }
 
-export function completeFocusSession(state: AppState, now: Date, taskId: string | null, minutes: number): ActionResult {
+export function moveList(state: AppState, _now: Date, id: string, delta: number): ActionResult {
   const s = clone(state);
-  const mins = Math.max(1, Math.round(minutes));
-  s.profile.totalFocusMinutes += mins;
-  historyEntry(s, todayOf(s, now)).focusMinutes += mins;
-  if (taskId) {
-    const t = s.tasks.find((x) => x.id === taskId);
-    if (t && !t.completedAt) return stepTask(s, now, taskId, 1);
-  }
+  const i = s.lists.findIndex((l) => l.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= s.lists.length) return result(s);
+  [s.lists[i], s.lists[j]] = [s.lists[j], s.lists[i]];
   return result(s);
 }
 
@@ -179,4 +162,31 @@ export function updateSettings(state: AppState, _now: Date, settings: AppSetting
   s.settings = { ...settings };
   if (name !== null) s.profile.name = name.trim();
   return result(s);
+}
+
+/**
+ * Applies what the user did from notifications, in time order, settling days in between.
+ * Unknown or already-done tasks are skipped. Ends rolled over to `now`.
+ */
+export function applyQueue(state: AppState, now: Date, queue: QueuedAction[]): ActionResult {
+  let s = clone(state);
+  let done = 0;
+  for (const a of [...queue].sort((x, y) => x.atMillis - y.atMillis)) {
+    const at = new Date(Math.min(a.atMillis, now.getTime()));
+    applyRollover(s, at);
+    if (a.type === "add") {
+      if (s.tasks.some((t) => t.id === a.taskId) || !a.title.trim()) continue;
+      s.tasks.push({
+        id: a.taskId, title: a.title.trim(), notes: "", listId: null, date: a.day, time: null, repeat: null,
+        subtasks: [], completedDay: null, completedAt: null, createdAt: at.toISOString(),
+      });
+      continue;
+    }
+    const t = s.tasks.find((x) => x.id === a.taskId);
+    if (!t || isDoneOn(t, a.day) || (!isRepeating(t) && t.completedAt)) continue;
+    s = markDone(s, at, t, a.day).state;
+    done += 1;
+  }
+  applyRollover(s, now);
+  return result(s, done ? ["done"] : []);
 }
