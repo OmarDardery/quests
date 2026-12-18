@@ -1,11 +1,12 @@
 import { AppState } from "../types/quests";
 import { addDays, cycleDay, daysBetween } from "./dates";
-import { isRepeating, progressFor } from "./progress";
+import { disruptionOn, isRepeating, progressFor } from "./progress";
 import { MAX_SHIELDS, SHIELD_EVERY } from "./seed";
 
 const MAX_REPLAY_DAYS = 60;
 
 function settleDay(state: AppState, day: string) {
+  if (disruptionOn(state, day)?.kind === "off") return;
   const p = progressFor(state, day);
   const prof = state.profile;
   if (p.restDay) return;
@@ -43,6 +44,8 @@ export function applyRollover(state: AppState, now: Date): boolean {
     for (let day = state.lastDailyCycle; day < today; day = addDays(day, 1)) settleDay(state, day);
   }
   resetRepeating(state, today);
+  const yesterday = addDays(today, -1);
+  state.disruptions = (state.disruptions ?? []).filter((d) => d.day >= yesterday);
   state.history.sort((a, b) => a.cycleDate.localeCompare(b.cycleDate));
   if (state.history.length > 120) state.history.splice(0, state.history.length - 120);
   state.lastDailyCycle = today;

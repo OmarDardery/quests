@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addShared, applyQueue, completeTask, deleteList, toggleSubtask, uncompleteTask, upsertList, upsertTask } from "./actions";
+import { addShared, applyQueue, completeTask, disrupt, undoDisruption, deleteList, toggleSubtask, uncompleteTask, upsertList, upsertTask } from "./actions";
 import { makeState, makeTask, oneOff } from "./testUtils";
+import { progressFor } from "./progress";
 
 const NOW = new Date(2026, 11, 18, 12, 0);
 const base = { id: null, notes: "", listId: null, date: null, time: null, repeat: null, subtasks: [] };
@@ -92,5 +93,34 @@ describe("addShared", () => {
   it("applies queued shares from when the island couldn't run", () => {
     const r = applyQueue(makeState(NOW, []), NOW, [{ type: "share", taskId: "q2", day: "2026-12-18", title: reply, atMillis: NOW.getTime() }]);
     expect(r.state.tasks.map((t) => t.title)).toEqual(["Gym", "Pay rent"]);
+  });
+});
+
+describe("disrupt today", () => {
+  const today = "2026-12-18";
+  it("slept in clears earlier times and undo restores them", () => {
+    const s = makeState(NOW, [oneOff({ id: "a", date: today, time: "09:00" }), oneOff({ id: "b", date: today, time: "15:00" })]);
+    const r = disrupt(s, NOW, { kind: "slept-in", at: "10:00" });
+    expect(r.state.tasks.find((t) => t.id === "a")!.time).toBeNull();
+    expect(r.state.tasks.find((t) => t.id === "b")!.time).toBe("15:00");
+    expect(r.state.disruptions[0]).toMatchObject({ day: today, kind: "slept-in", at: "10:00", untimed: [{ id: "a", time: "09:00" }] });
+    const u = undoDisruption(r.state, NOW);
+    expect(u.state.tasks.find((t) => t.id === "a")!.time).toBe("09:00");
+    expect(u.state.disruptions).toEqual([]);
+  });
+  it("slept in defaults to now", () => {
+    expect(disrupt(makeState(NOW), NOW, { kind: "slept-in" }).state.disruptions[0].at).toBe("12:00");
+  });
+  it("out all day pauses repeats", () => {
+    const s = makeState(NOW, [makeTask({ id: "r" }), oneOff({ id: "o", date: today })]);
+    expect(progressFor(s, today).total).toBe(2);
+    const r = disrupt(s, NOW, { kind: "out", at: "18:00" });
+    expect(progressFor(r.state, today).total).toBe(1);
+  });
+  it("one disruption per day", () => {
+    const a = disrupt(makeState(NOW), NOW, { kind: "out" }).state;
+    const b = disrupt(a, NOW, { kind: "late-night", lateBy: 2, moveAlarm: true }).state;
+    expect(b.disruptions).toHaveLength(1);
+    expect(b.disruptions[0]).toMatchObject({ kind: "late-night", lateBy: 2, moveAlarm: true });
   });
 });

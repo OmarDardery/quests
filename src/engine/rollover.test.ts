@@ -5,6 +5,23 @@ import { makeState, makeTask, oneOff } from "./testUtils";
 const day = (d: number, h = 12) => new Date(2026, 11, d, h, 0);
 
 describe("applyRollover", () => {
+  it("off day keeps the streak through rollover", () => {
+    const s = makeState(day(17), [makeTask()]);
+    s.profile.streakDays = 5;
+    s.profile.streakShields = 0;
+    s.disruptions = [{ day: "2026-12-17", kind: "off", at: null, lateBy: 0, moveAlarm: false, untimed: [] }];
+    applyRollover(s, day(18));
+    expect(s.profile.streakDays).toBe(5);
+    expect(s.profile.streakShields).toBe(0);
+    expect(s.history.some((h) => h.cycleDate === "2026-12-17")).toBe(false);
+  });
+  it("drops disruptions older than yesterday", () => {
+    const s = makeState(day(17));
+    const d = (dd: string) => ({ day: dd, kind: "out" as const, at: null, lateBy: 0, moveAlarm: false, untimed: [] });
+    s.disruptions = [d("2026-12-15"), d("2026-12-17")];
+    applyRollover(s, day(18));
+    expect(s.disruptions.map((x) => x.day)).toEqual(["2026-12-17"]);
+  });
   it("grows the streak after a 100% day and reopens repeating tasks", () => {
     const s = makeState(day(17), [makeTask({ completedDay: "2026-12-17", completedAt: day(17).toISOString() })]);
     applyRollover(s, day(18));

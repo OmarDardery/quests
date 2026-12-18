@@ -1,6 +1,7 @@
-import { AppSettings, AppState, QueuedAction, Task, UpsertListPayload, UpsertTaskPayload } from "../types/quests";
+import { AppSettings, AppState, DisruptionKind, QueuedAction, Task, UpsertListPayload, UpsertTaskPayload } from "../types/quests";
 import { cycleDay } from "./dates";
 import { isDoneOn, isRepeating, progressFor } from "./progress";
+import { clockOf } from "./planner";
 import { applyRollover } from "./rollover";
 import { newId } from "./seed";
 import { looksLikeTasks, parseTasksReply } from "./ai";
@@ -227,4 +228,48 @@ export function applyQueue(state: AppState, now: Date, queue: QueuedAction[]): A
   }
   applyRollover(s, now);
   return result(s, done ? ["done"] : []);
+}
+
+export interface DisruptInput {
+  kind: DisruptionKind;
+  at?: string | null;
+  lateBy?: number;
+  moveAlarm?: boolean;
+}
+
+/** Disrupt today: replaces any disruption for today. Slept in clears earlier times on today's open one-offs. */
+export function disrupt(state: AppState, now: Date, d: DisruptInput): ActionResult {
+  const base = state.disruptions.some((x) => x.day === todayOf(state, now)) ? undoDisruption(state, now).state : state;
+  const s = clone(base);
+  const day = todayOf(s, now);
+  const at = d.kind === "slept-in" ? (validTime(d.at ?? null) ?? clockOf(now.getTime())) : validTime(d.at ?? null);
+  const untimed: { id: string; time: string }[] = [];
+  if (d.kind === "slept-in" && at) {
+    for (const t of s.tasks) {
+      if (isRepeating(t) || t.date !== day || t.completedAt !== null || !t.time || t.time >= at) continue;
+      untimed.push({ id: t.id, time: t.time });
+      t.time = null;
+    }
+  }
+  s.disruptions.push({
+    day, kind: d.kind, at,
+    lateBy: d.kind === "late-night" ? Math.max(1, Math.min(6, d.lateBy ?? 2)) : 0,
+    moveAlarm: d.kind === "late-night" && !!d.moveAlarm,
+    untimed,
+  });
+  return result(s);
+}
+
+/** Removes today's disruption and puts back any times it cleared. */
+export function undoDisruption(state: AppState, now: Date): ActionResult {
+  const s = clone(state);
+  const day = todayOf(s, now);
+  const d = s.disruptions.find((x) => x.day === day);
+  if (!d) return result(s);
+  for (const u of d.untimed) {
+    const t = s.tasks.find((x) => x.id === u.id);
+    if (t && t.time === null) t.time = u.time;
+  }
+  s.disruptions = s.disruptions.filter((x) => x !== d);
+  return result(s);
 }

@@ -2,6 +2,9 @@
 import { AppState, Disruption } from "../types/quests";
 import { addDays, cycleDay, dayOfWeekMon0, parseDay } from "./dates";
 import { instantInCycle } from "./notifications";
+import { disruptionOn } from "./progress";
+
+export { disruptionOn };
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -26,9 +29,6 @@ export function clockOf(ms: number): string {
 
 const isWeekend = (day: string) => dayOfWeekMon0(day) >= 5;
 
-export function disruptionOn(state: AppState, day: string): Disruption | null {
-  return state.disruptions.find((d) => d.day === day) ?? null;
-}
 
 /** HH:MM on the calendar date `day`. */
 function onDate(day: string, hhmm: string): number {

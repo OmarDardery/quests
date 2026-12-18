@@ -1,4 +1,4 @@
-import { AppState, Task } from "../types/quests";
+import { AppState, Disruption, Task } from "../types/quests";
 import { cycleDay } from "./dates";
 import { occursOn } from "./schedule";
 
@@ -17,12 +17,24 @@ export function isDoneOn(t: Task, day: string): boolean {
   return isRepeating(t) ? t.completedDay === day : t.completedAt !== null;
 }
 
+export function disruptionOn(state: AppState, day: string): Disruption | null {
+  return state.disruptions?.find((d) => d.day === day) ?? null;
+}
+
+/** Paused by Disrupt today: repeats on an Out or Off day, the morning routine after sleeping in. */
+export function pausedOn(state: AppState, t: Task, day: string): boolean {
+  const d = disruptionOn(state, day);
+  if (!d) return false;
+  if (d.kind === "out" || d.kind === "off") return isRepeating(t);
+  return d.kind === "slept-in" && t.routine === "morning";
+}
+
 /** Tasks that make up a day: repeating occurrences + one-offs due that day (unless finished on an earlier day). */
 export function poolFor(state: AppState, day: string): Task[] {
   return state.tasks.filter((t) =>
-    isRepeating(t)
+    (isRepeating(t)
       ? occursOn(t, day)
-      : t.date === day && (t.completedAt === null || (t.completedDay ?? day) >= day),
+      : t.date === day && (t.completedAt === null || (t.completedDay ?? day) >= day)) && !pausedOn(state, t, day),
   );
 }
 
