@@ -3,16 +3,16 @@
  * Android plugin in a JavaScript sandbox, so the island and the app share one set of rules.
  * Everything here is plain data in, plain data out.
  */
-import { AppState, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
+import { AppState, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
 import {
   applyQueue, completeTask, deleteTask, toggleSubtask, uncompleteTask, upsertTask, type ActionResult,
 } from "../engine/actions";
 import { addDays, daysBetween, parseDay } from "../engine/dates";
-import { byTime, isDoneOn, overdue, poolFor, progressFor, today } from "../engine/progress";
+import { byTime, isDoneOn, isRepeating, overdue, poolFor, progressFor, today, undated } from "../engine/progress";
 import { applyRollover } from "../engine/rollover";
 import { describeRepeat } from "../engine/schedule";
 import { parseQuick } from "../engine/quickParse";
-import { buildSchedule } from "../engine/notifications";
+import { buildSchedule, islandSettings } from "../engine/notifications";
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
 import type { Task } from "../types/quests";
 
@@ -46,7 +46,14 @@ export interface IslandView {
   overdue: IslandTask[];
   open: IslandTask[];
   done: IslandTask[];
-  lists: { id: string; name: string; color: string }[];
+  lists: { id: string; name: string; color: string; count: number }[];
+  /** The 7 days after today, every one of them (some may be empty). */
+  upcoming: { day: string; label: string; tasks: IslandTask[] }[];
+  /** Open one-offs with no date. */
+  undated: IslandTask[];
+  /** Every task, for list views and search. Finished one-offs and repeats done today are marked done. */
+  all: IslandTask[];
+  settings: IslandSettings;
 }
 
 export type IslandAction =
@@ -132,7 +139,19 @@ export function view(state: AppState, nowMs: number): IslandView {
     overdue: late,
     open,
     done: pool.filter((t) => t.done),
-    lists: s.lists.map((l) => ({ id: l.id, name: l.name, color: LIST_COLORS[l.color] })),
+    lists: s.lists.map((l) => ({
+      id: l.id,
+      name: l.name,
+      color: LIST_COLORS[l.color],
+      count: s.tasks.filter((t) => t.listId === l.id && !(isRepeating(t) ? isDoneOn(t, day) : t.completedAt)).length,
+    })),
+    upcoming: Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(day, i + 1);
+      return { day: d, label: i === 0 ? "Tomorrow" : longDate(d), tasks: poolFor(s, d).sort(byTime).map((t) => shape(t, d)) };
+    }),
+    undated: undated(s).sort(byTime).map((t) => shape(t, day)),
+    all: [...s.tasks].sort(byTime).map((t) => shape(t, day)),
+    settings: islandSettings(s),
   };
 }
 

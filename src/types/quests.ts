@@ -68,6 +68,12 @@ export interface AppSettings {
   dailyCapsuleEnabled: boolean;
   /** Floating island over other apps (Android, needs "Display over other apps"). */
   islandEnabled: boolean;
+  /** Reminders open the island as an alert instead of a notification, when it can show. */
+  islandAlerts: boolean;
+  /** Hide the island while a full-screen app (video, game) is showing. */
+  islandHideFullscreen: boolean;
+  /** Hide the island once everything due today is done. */
+  islandHideWhenDone: boolean;
   remindersEnabled: boolean;
   eodWarningEnabled: boolean;
   eodWarningHours: number;
@@ -156,9 +162,16 @@ export interface ScheduledNotice {
   body: string;
 }
 
+export interface IslandSettings {
+  alerts: boolean;
+  hideFullscreen: boolean;
+  hideWhenDone: boolean;
+}
+
 export interface NotificationSchedule {
   capsuleEnabled: boolean;
   islandEnabled: boolean;
+  island: IslandSettings;
   streakDays: number;
   agenda: AgendaDay[];
   notices: ScheduledNotice[];

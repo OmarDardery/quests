@@ -26,10 +26,37 @@ describe("view", () => {
     expect(v.current).toBe("b");
     const a = v.open[1];
     expect(a).toMatchObject({ listName: "Chores", color: "#C8651B", time: "18:00", repeatLabel: "Daily", subtasks: [{ id: "c1", title: "Rinse", done: false }] });
-    expect(v.lists).toEqual([{ id: "l", name: "Chores", color: "#C8651B" }]);
+    expect(v.lists.map((l) => l.name)).toEqual(["Chores"]);
   });
   it("labels the date in plain words", () => {
     expect(view(demo(), NOON).dateLabel).toBe("Wednesday, Dec 16");
+  });
+});
+
+describe("view: browsing", () => {
+  it("lists each of the next 7 days after today", () => {
+    const v = view(demo(), NOON);
+    expect(v.upcoming.map((d) => d.day)).toEqual(["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"]);
+    expect(v.upcoming[0]).toMatchObject({ label: "Tomorrow" });
+    expect(v.upcoming[0].tasks.map((t) => t.id)).toEqual(["a", "later"]);
+    expect(v.upcoming[2].label).toBe("Saturday, Dec 19");
+  });
+  it("collects open tasks with no date", () => {
+    const s = demo();
+    s.tasks.push(oneOff({ id: "u", title: "Someday thing", date: null }));
+    expect(view(s, NOON).undated.map((t) => t.id)).toEqual(["u"]);
+  });
+  it("includes every task for lists and search, finished one-offs marked done", () => {
+    const s = act(demo(), NOON, { type: "complete", id: "o" }).state;
+    const all = view(s, NOON).all;
+    expect(all.map((t) => t.id).sort()).toEqual(["a", "b", "later", "o"]);
+    expect(all.find((t) => t.id === "o")!.done).toBe(true);
+  });
+  it("counts open tasks per list", () => {
+    expect(view(demo(), NOON).lists).toEqual([{ id: "l", name: "Chores", color: "#C8651B", count: 1 }]);
+  });
+  it("carries the island settings", () => {
+    expect(view(demo(), NOON).settings).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false });
   });
 });
 

@@ -65,4 +65,11 @@ describe("floating island", () => {
     const off = { ...s, settings: { ...s.settings, islandEnabled: false } };
     expect(buildSchedule(off, NOON).islandEnabled).toBe(false);
   });
+  it("passes the island's alert and auto-hide choices", () => {
+    const s = makeState(NOON);
+    expect(buildSchedule(s, NOON).island).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false });
+    s.settings.islandAlerts = false;
+    s.settings.islandHideWhenDone = true;
+    expect(buildSchedule(s, NOON).island).toEqual({ alerts: false, hideFullscreen: true, hideWhenDone: true });
+  });
 });

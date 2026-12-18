@@ -1,4 +1,4 @@
-import { BatteryCharging, Bell, BellRing, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { BatteryCharging, Bell, BellRing, CheckCheck, Maximize, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -88,6 +88,19 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating island" sub="Today over every app. Swipe it right to finish, left to skip">
           <Switch checked={s.islandEnabled} onChange={(v) => update({ islandEnabled: v })} label="Floating island" />
         </Row>
+        {s.islandEnabled && (
+          <>
+            <Row icon={<BellRing size={16} />} color="var(--purple)" label="Reminders in the island" sub="The island opens for a reminder instead of a notification">
+              <Switch checked={s.islandAlerts} onChange={(v) => update({ islandAlerts: v })} label="Reminders in the island" />
+            </Row>
+            <Row icon={<Maximize size={16} />} color="var(--gray)" label="Hide in full-screen apps" sub="Videos, games and photos">
+              <Switch checked={s.islandHideFullscreen} onChange={(v) => update({ islandHideFullscreen: v })} label="Hide in full-screen apps" />
+            </Row>
+            <Row icon={<CheckCheck size={16} />} color="var(--green)" label="Hide when all done" sub="Comes back tomorrow, or when you add something">
+              <Switch checked={s.islandHideWhenDone} onChange={(v) => update({ islandHideWhenDone: v })} label="Hide when all done" />
+            </Row>
+          </>
+        )}
         {cap?.supported && s.islandEnabled && cap.overlayAllowed === false && (
           <Row icon={<PanelTop size={16} />} color="var(--orange)" label="Allow the island" sub="Turn on “Display over other apps”" onClick={() => void capsuleApi.openOverlaySettings()}>
             <ChevronRight size={18} className="cell__chev" />

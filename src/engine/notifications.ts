@@ -1,4 +1,4 @@
-import { AgendaDay, AppState, NotificationSchedule, ScheduledNotice, Task } from "../types/quests";
+import { AgendaDay, AppState, IslandSettings, NotificationSchedule, ScheduledNotice, Task } from "../types/quests";
 import { addDays, cycleDay, parseDay } from "./dates";
 import { byTime, isDoneOn, poolFor } from "./progress";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
@@ -27,6 +27,11 @@ function cycleStart(day: string, resetHour: number): number {
 }
 
 const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
+
+export function islandSettings(state: AppState): IslandSettings {
+  const s = state.settings;
+  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone };
+}
 
 export function buildSchedule(state: AppState, now: Date): NotificationSchedule {
   const { dailyResetHour: resetHour, dailyCapsuleEnabled, remindersEnabled, eodWarningEnabled, eodWarningHours } = state.settings;
@@ -79,5 +84,5 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
     }
   }
   notices.sort((a, b) => a.atMillis - b.atMillis);
-  return { capsuleEnabled: dailyCapsuleEnabled, islandEnabled: state.settings.islandEnabled, streakDays: state.profile.streakDays, agenda, notices };
+  return { capsuleEnabled: dailyCapsuleEnabled, islandEnabled: state.settings.islandEnabled, island: islandSettings(state), streakDays: state.profile.streakDays, agenda, notices };
 }
