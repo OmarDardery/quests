@@ -20,6 +20,7 @@ impl<R: Runtime> Capsule<R> {
             notifications_enabled: false,
             promoted_notifications_enabled: false,
             exact_alarms_allowed: false,
+            overlay_allowed: false,
             platform: "desktop".to_string(),
         })
     }
@@ -37,6 +38,10 @@ impl<R: Runtime> Capsule<R> {
     }
 
     pub fn open_exact_alarm_settings(&self) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub fn open_overlay_settings(&self) -> crate::Result<()> {
         Ok(())
     }
 

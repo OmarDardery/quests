@@ -57,3 +57,12 @@ describe("end-of-day warning", () => {
     expect(text).not.toMatch(/mission|crate|gem|contract|xp/i);
   });
 });
+
+describe("floating island", () => {
+  it("passes the island setting to the native side", () => {
+    const s = makeState(NOON);
+    expect(buildSchedule(s, NOON).islandEnabled).toBe(true);
+    const off = { ...s, settings: { ...s.settings, islandEnabled: false } };
+    expect(buildSchedule(off, NOON).islandEnabled).toBe(false);
+  });
+});

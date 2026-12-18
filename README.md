@@ -7,6 +7,7 @@ Android-first app built with Tauri 2 and React. It works offline, keeps everythi
 
 | Area | What you get |
 |---|---|
+| **Floating island** | A pill under the status bar, over every app: "3 left · Dishes". Tap it to open today's list: tick tasks off, add one, or jump into the app. Long-press to hide it for the day. Needs "Display over other apps" |
 | **Status-bar capsule** | What's left today, next to the clock (Android 16 Live Update; a plain notification on 8–15). **Done** ticks off the task shown, **Next** skips to another, **Add** lets you type a new task. Works for 7 days without opening the app |
 | **Reminders** | At a task's time, with **Done** and **Snooze 1 h**, plus an optional end-of-day nudge if tasks are still open. Exact alarms, re-armed after a reboot |
 | **Lists** | Your own lists (Chores, Routine, Study… any name, colour and icon). Smart lists: Today, Scheduled, All, Repeating |

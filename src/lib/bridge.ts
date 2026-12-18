@@ -19,6 +19,7 @@ export const capsuleApi = {
   requestPermissions: () => native<CapsuleStatus>("request_capsule_permissions", undefined, WEB_STATUS),
   openLiveUpdateSettings: () => native<void>("open_live_update_settings"),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
+  openOverlaySettings: () => native<void>("open_overlay_settings"),
   syncSchedule: (args: NotificationSchedule) => native<void>("sync_schedule", { args }),
   /** What the user did from notifications since last time; cleared by this call. */
   drainQueue: async (): Promise<QueuedAction[]> => (await native<{ actions: QueuedAction[] }>("drain_queue", undefined, { actions: [] })).actions ?? [],

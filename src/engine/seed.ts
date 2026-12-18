@@ -105,6 +105,7 @@ export function defaultSettings(onboarded: boolean): AppSettings {
     weekStart: 0,
     theme: "system",
     dailyCapsuleEnabled: true,
+    islandEnabled: true,
     remindersEnabled: true,
     eodWarningEnabled: true,
     eodWarningHours: 3,

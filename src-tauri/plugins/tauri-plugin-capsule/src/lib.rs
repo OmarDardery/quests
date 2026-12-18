@@ -39,6 +39,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::open_live_update_settings,
             commands::sync_schedule,
             commands::open_exact_alarm_settings,
+            commands::open_overlay_settings,
             commands::drain_queue,
             commands::haptic,
         ])

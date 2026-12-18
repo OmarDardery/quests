@@ -66,6 +66,8 @@ export interface AppSettings {
   weekStart: number;
   theme: ThemeChoice;
   dailyCapsuleEnabled: boolean;
+  /** Floating island over other apps (Android, needs "Display over other apps"). */
+  islandEnabled: boolean;
   remindersEnabled: boolean;
   eodWarningEnabled: boolean;
   eodWarningHours: number;
@@ -108,6 +110,8 @@ export interface CapsuleStatus {
   notificationsEnabled: boolean;
   promotedNotificationsEnabled: boolean;
   exactAlarmsAllowed: boolean;
+  /** "Display over other apps" granted, so the floating island can show. */
+  overlayAllowed?: boolean;
   platform: string;
 }
 
@@ -152,6 +156,7 @@ export interface ScheduledNotice {
 
 export interface NotificationSchedule {
   capsuleEnabled: boolean;
+  islandEnabled: boolean;
   streakDays: number;
   agenda: AgendaDay[];
   notices: ScheduledNotice[];

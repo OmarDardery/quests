@@ -79,5 +79,5 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
     }
   }
   notices.sort((a, b) => a.atMillis - b.atMillis);
-  return { capsuleEnabled: dailyCapsuleEnabled, streakDays: state.profile.streakDays, agenda, notices };
+  return { capsuleEnabled: dailyCapsuleEnabled, islandEnabled: state.settings.islandEnabled, streakDays: state.profile.streakDays, agenda, notices };
 }

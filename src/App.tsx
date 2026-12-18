@@ -58,6 +58,9 @@ export default function App() {
     onOpenLiveUpdates: async () => {
       await capsuleApi.openLiveUpdateSettings();
     },
+    onOpenOverlay: async () => {
+      await capsuleApi.openOverlaySettings();
+    },
   };
 
   if (app.loading) {

@@ -37,6 +37,10 @@ impl<R: Runtime> Capsule<R> {
         self.0.run_mobile_plugin("openExactAlarmSettings", EmptyArgs {}).map_err(Into::into)
     }
 
+    pub fn open_overlay_settings(&self) -> crate::Result<()> {
+        self.0.run_mobile_plugin("openOverlaySettings", EmptyArgs {}).map_err(Into::into)
+    }
+
     pub fn drain_queue(&self) -> crate::Result<QueueResult> {
         self.0.run_mobile_plugin("drainQueue", EmptyArgs {}).map_err(Into::into)
     }

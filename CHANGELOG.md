@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Floating island.** A pill under the status bar, drawn over every app, shows what's left today. Tap it and it springs open into today's list: tick tasks off, add a task, or open the app. Long-press to hide it for the day. Works with the app closed and syncs when you open it. Turn it off in Settings → Notifications.
+- **New app icon:** a checklist.
+
 ## 1.0.0 — 2026-12-18
 
 First release.

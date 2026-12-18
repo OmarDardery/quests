@@ -1585,3 +1585,121 @@ input[type="time"].input-plain {
   font-weight: 500;
   letter-spacing: 0.08em;
 }
+
+/* ───────── Walkthrough: floating island demo ───────── */
+.mock-phone--island {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+.mock-island-wrap {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.mock-island {
+  background: #0b1724;
+  color: #f4eee1;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  overflow: hidden;
+}
+.mock-island--open {
+  width: 100%;
+  border-radius: 24px;
+  cursor: default;
+}
+.mock-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px 6px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.mock-pill span {
+  color: #d3c8b2;
+}
+.mock-ring {
+  flex-shrink: 0;
+}
+.mock-panel {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+}
+.mock-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.mock-panel__head div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.mock-panel__head b {
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+.mock-panel__head span {
+  font-size: 11px;
+  color: #d3c8b2;
+}
+.mock-panel__head button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(244, 238, 225, 0.1);
+  color: #f4eee1;
+  font-size: 14px;
+}
+.mock-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  text-align: left;
+  color: #f4eee1;
+  transition: opacity 0.25s;
+}
+.mock-task[data-done="true"] {
+  opacity: 0.5;
+}
+.mock-task[data-done="true"] span {
+  text-decoration: line-through;
+}
+.mock-task i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.8px solid;
+  flex-shrink: 0;
+}
+.mock-task[data-done="true"] i {
+  background: #8eb8ff;
+  border-color: #8eb8ff !important;
+  color: #0b1724;
+}
+.mock-task span {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.mock-task small {
+  font-size: 11px;
+  color: #d3c8b2;
+}
+.mock-add {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 18px;
+  background: #1b3350;
+  color: rgba(211, 200, 178, 0.7);
+  font-size: 13px;
+}

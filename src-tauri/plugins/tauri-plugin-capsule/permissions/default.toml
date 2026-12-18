@@ -8,6 +8,7 @@ permissions = [
   "allow-open-live-update-settings",
   "allow-sync-schedule",
   "allow-open-exact-alarm-settings",
+  "allow-open-overlay-settings",
   "allow-drain-queue",
   "allow-haptic"
 ]

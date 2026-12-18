@@ -34,6 +34,11 @@ pub(crate) async fn open_exact_alarm_settings<R: Runtime>(app: AppHandle<R>) -> 
 }
 
 #[command]
+pub(crate) async fn open_overlay_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.capsule().open_overlay_settings()
+}
+
+#[command]
 pub(crate) async fn drain_queue<R: Runtime>(app: AppHandle<R>) -> Result<QueueResult> {
     app.capsule().drain_queue()
 }

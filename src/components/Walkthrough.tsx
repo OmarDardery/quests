@@ -15,45 +15,91 @@ interface Props {
   onRequestNotifications?: () => Promise<void>;
   onOpenExactAlarms?: () => Promise<void>;
   onOpenLiveUpdates?: () => Promise<void>;
+  onOpenOverlay?: () => Promise<void>;
 }
 
-function CapsuleMock() {
-  const [done, setDone] = useState(0);
+function IslandMock() {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<string[]>([]);
   const tasks = [
-    { t: "Dishes", c: LIST_COLORS.orange, l: "Chores" },
-    { t: "Flashcards", c: LIST_COLORS.blue, l: "Study" },
-    { t: "Call the dentist", c: LIST_COLORS.green, l: "Personal" },
+    { t: "Dishes", c: LIST_COLORS.orange, l: "Chores", time: "20:00" },
+    { t: "Flashcards", c: LIST_COLORS.blue, l: "Study", time: null },
+    { t: "Call the dentist", c: LIST_COLORS.green, l: "Personal", time: null },
   ];
-  const cur = tasks[done] ?? null;
-  const left = tasks.length - done;
+  const left = tasks.filter((x) => !done.includes(x.t));
+  const pct = (tasks.length - left.length) / tasks.length;
+  const ring = (size: number) => {
+    const r = size / 2 - size * 0.08;
+    const c = 2 * Math.PI * r;
+    return (
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="mock-ring">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(244,238,225,.18)" strokeWidth={size * 0.15} />
+        <motion.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={left.length ? "#8EB8FF" : "#8FD18F"}
+          strokeWidth={size * 0.15}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          animate={{ strokeDashoffset: c * (1 - pct) }}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+    );
+  };
   return (
-    <div className="mock-phone">
-      <div className="mock-status">
-        <span>9:41</span>
-        <motion.span key={left} className="mock-chip" initial={{ scale: 0.8 }} animate={{ scale: 1 }}>
-          <Check size={11} strokeWidth={3} /> {left ? `${left} left` : "Done"}
-        </motion.span>
+    <div className="mock-phone mock-phone--island">
+      <div className="mock-status"><span>9:41</span></div>
+      <div className="mock-island-wrap">
+        <motion.div
+          layout
+          className={open ? "mock-island mock-island--open" : "mock-island"}
+          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+          onClick={() => !open && (haptic("light"), setOpen(true))}
+        >
+          {!open ? (
+            <motion.div layout="position" className="mock-pill">
+              {ring(16)}
+              <b>{left.length ? `${left.length} left` : "All done"}</b>
+              {left[0] && <span>· {left[0].t}</span>}
+            </motion.div>
+          ) : (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mock-panel">
+              <div className="mock-panel__head">
+                {ring(28)}
+                <div>
+                  <b>{left.length ? `${left.length} left today` : "All done"}</b>
+                  <span>{tasks.length - left.length} of {tasks.length} done</span>
+                </div>
+                <button type="button" aria-label="Close" onClick={(e) => (e.stopPropagation(), haptic("light"), setOpen(false))}>⌃</button>
+              </div>
+              {tasks.map((x) => {
+                const d = done.includes(x.t);
+                return (
+                  <button
+                    type="button"
+                    key={x.t}
+                    className="mock-task"
+                    data-done={d}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      haptic(d ? "selection" : "success");
+                      setDone((cur) => (d ? cur.filter((t) => t !== x.t) : [...cur, x.t]));
+                    }}
+                  >
+                    <i style={{ borderColor: x.c }}>{d && <Check size={11} strokeWidth={3.5} />}</i>
+                    <span>{x.t}<small>{x.time ? `${x.time} · ` : ""}{x.l}</small></span>
+                  </button>
+                );
+              })}
+              <div className="mock-add">Add a task for today</div>
+            </motion.div>
+          )}
+        </motion.div>
       </div>
-      <div className="mock-notif">
-        <div className="mock-notif__app"><span className="mock-app-dot" /> Quests · {done}/{tasks.length}</div>
-        <AnimatePresence mode="wait">
-          <motion.div key={cur?.t ?? "done"} className="mock-notif__text" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.18 }}>
-            <b>{cur ? cur.t : "All done"}</b>
-            <span>{cur ? `${left} left · ${cur.l}` : "3 of 3"}</span>
-          </motion.div>
-        </AnimatePresence>
-        <div className="mock-bar">
-          {tasks.map((x, i) => (
-            <i key={i} style={{ background: x.c, opacity: i < done ? 1 : 0.28 }} />
-          ))}
-        </div>
-        <div className="mock-actions">
-          <button type="button" onClick={() => (haptic("success"), setDone((d) => (d + 1) % (tasks.length + 1)))}>Done</button>
-          <button type="button" onClick={() => haptic("selection")}>Next</button>
-          <button type="button" onClick={() => haptic("selection")}>Add</button>
-        </div>
-      </div>
-      <p className="mock-caption">Try the Done button</p>
+      <p className="mock-caption">{open ? "Tick a task off" : "Tap the island"}</p>
     </div>
   );
 }
@@ -78,7 +124,7 @@ interface Step {
   lead: string;
 }
 
-export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates }: Props) {
+export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onOpenOverlay }: Props) {
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [starters, setStarters] = useState<StarterList[]>(["chores", "routine", "personal"]);
@@ -90,13 +136,13 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
       key: "welcome",
       art: <img src="/icon.svg" alt="" className="wt-icon" onError={(e) => (e.currentTarget.style.display = "none")} />,
       title: "Quests",
-      lead: "A simple to-do list that lives in your status bar. Open the app to plan. Tick things off from anywhere.",
+      lead: "A simple to-do list that floats over your phone. Open the app to plan. Tick things off from anywhere.",
     },
     {
       key: "capsule",
-      art: <CapsuleMock />,
-      title: "Today, next to the clock",
-      lead: "The counter shows what's left today. Done ticks off the task shown, Next skips to another, and Add lets you type a new one without opening the app.",
+      art: <IslandMock />,
+      title: "Today, over every app",
+      lead: "The island floats under the status bar wherever you are. Tap it to see today, tick things off or add a task, without opening the app. Long-press it to hide it for the day.",
     },
     {
       key: "add",
@@ -205,9 +251,10 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
           )}
           {isPerms && (
             <>
-              <h1>Allow notifications</h1>
-              <p className="wt__lead">So the counter can sit in your status bar and reminders can arrive on time.</p>
+              <h1>Two quick permissions</h1>
+              <p className="wt__lead">So the island can float over other apps and reminders can arrive on time.</p>
               <ul className="group">
+                <PermRow title="Floating island" sub="Allow “Display over other apps”" ok={!!capsule?.overlayAllowed} busy={busy} onClick={() => onOpenOverlay?.() ?? Promise.resolve()} />
                 <PermRow
                   title="Notifications"
                   sub="Counter, buttons and reminders"

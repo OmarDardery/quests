@@ -2,6 +2,8 @@ package com.oad.quests.capsule
 
 import android.Manifest
 import android.app.Activity
+import android.app.Application
+import android.os.Bundle
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -12,7 +14,6 @@ import android.provider.Settings
 import android.webkit.WebView
 import org.json.JSONObject
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -58,6 +59,42 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         super.load(webView)
         activeInstance = WeakReference(this)
         CapsuleNotificationBuilder.ensureChannels(activity)
+        // Hide the floating island while Quests itself is on screen, and pick up a newly granted
+        // "Display over other apps" permission when the user comes back from Settings.
+        activity.application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(a: Activity) {
+                if (a !== activity) return
+                IslandService.setAppVisible(true)
+                IslandService.sync(activity)
+            }
+            override fun onActivityPaused(a: Activity) {
+                if (a !== activity) return
+                IslandService.setAppVisible(false)
+                IslandService.sync(activity)
+            }
+            override fun onActivityCreated(a: Activity, b: Bundle?) {}
+            override fun onActivityStarted(a: Activity) {}
+            override fun onActivityStopped(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
+            override fun onActivityDestroyed(a: Activity) {}
+        })
+        IslandService.setAppVisible(true)
+    }
+
+    /** Opens "Display over other apps" for Quests, which the floating island needs. */
+    @Command
+    fun openOverlaySettings(invoke: Invoke) {
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Throwable) { }
+        }
+        invoke.resolve()
     }
 
     @Command
@@ -170,6 +207,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("notificationsEnabled", hasPostNotificationPermission())
             put("promotedNotificationsEnabled", canPostPromoted())
             put("exactAlarmsAllowed", LiveStore.canScheduleExact(activity))
+            put("overlayAllowed", IslandService.canDraw(activity))
             put("platform", "android")
         }
     }

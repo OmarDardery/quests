@@ -165,6 +165,7 @@ function fromV4(s: Loose, now: Date): AppState {
       weekStart: settingsIn.weekStart ?? settingsIn.weeklyResetWeekday ?? d.weekStart,
       theme: settingsIn.theme ?? d.theme,
       dailyCapsuleEnabled: settingsIn.dailyCapsuleEnabled ?? d.dailyCapsuleEnabled,
+      islandEnabled: settingsIn.islandEnabled ?? d.islandEnabled,
       remindersEnabled: settingsIn.remindersEnabled ?? d.remindersEnabled,
       eodWarningEnabled: settingsIn.eodWarningEnabled ?? d.eodWarningEnabled,
       eodWarningHours: settingsIn.eodWarningHours ?? d.eodWarningHours,

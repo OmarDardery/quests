@@ -9,6 +9,7 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-open-live-update-settings`
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
+- `allow-open-overlay-settings`
 - `allow-drain-queue`
 - `allow-haptic`
 
@@ -147,6 +148,32 @@ Enables the open_live_update_settings command without any pre-configured scope.
 <td>
 
 Denies the open_live_update_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-open-overlay-settings`
+
+</td>
+<td>
+
+Enables the open_overlay_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-open-overlay-settings`
+
+</td>
+<td>
+
+Denies the open_overlay_settings command without any pre-configured scope.
 
 </td>
 </tr>

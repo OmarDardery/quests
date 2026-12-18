@@ -78,3 +78,11 @@ describe("migrate to v5", () => {
     expect(() => migrate([], NOW)).toThrow();
   });
 });
+
+describe("v5 settings", () => {
+  it("turns the floating island on for saves made before it existed", () => {
+    const now = new Date("2026-12-18T12:00:00");
+    const v5 = { schemaVersion: 5, profile: { name: "", streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0 }, settings: { dailyResetHour: 4 }, lastDailyCycle: "2026-12-18", tasks: [], lists: [], history: [] };
+    expect(migrate(v5, now).settings.islandEnabled).toBe(true);
+  });
+});

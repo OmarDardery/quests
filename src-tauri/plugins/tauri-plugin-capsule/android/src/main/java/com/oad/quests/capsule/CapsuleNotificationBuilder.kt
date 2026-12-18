@@ -14,6 +14,7 @@ import org.json.JSONObject
 internal object CapsuleNotificationBuilder {
     const val CHANNEL_DAILY = "quests_daily_capsule"
     const val CHANNEL_REMINDERS = "quests_reminders"
+    const val CHANNEL_ISLAND = "quests_island"
     const val NOTIFICATION_ID_DAILY = 2002
 
     private const val COLOR_ACCENT = 0xFF285DCB.toInt()
@@ -39,6 +40,14 @@ internal object CapsuleNotificationBuilder {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "At a task's time, and before the day ends"
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ISLAND, "Floating island", NotificationManager.IMPORTANCE_MIN).apply {
+                description = "Keeps the floating island running. You can hide this one"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
             }
         )
         // Channel from the focus-timer era; no longer used.
@@ -187,6 +196,22 @@ internal object CapsuleNotificationBuilder {
     }
 
     // ---- Intents -------------------------------------------------------------------------
+
+    /** Shown by the island's service when the capsule notification is turned off. */
+    fun buildIslandAnchor(context: Context): Notification {
+        ensureChannels(context)
+        return NotificationCompat.Builder(context, CHANNEL_ISLAND)
+            .setSmallIcon(R.drawable.ic_quest_capsule)
+            .setContentTitle("Floating island is on")
+            .setContentText("Tap the island at the top of the screen")
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setColor(COLOR_ACCENT)
+            .setContentIntent(launchIntent(context))
+            .build()
+    }
 
     private fun launchIntent(context: Context): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)

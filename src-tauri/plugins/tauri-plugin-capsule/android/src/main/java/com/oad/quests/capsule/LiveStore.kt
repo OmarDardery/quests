@@ -37,6 +37,7 @@ internal object LiveStore {
     private const val KEY_CURSOR = "cursor"
     private const val KEY_ARMED = "armed_ids"
     private const val KEY_SNOOZED = "snoozed"
+    private const val KEY_ISLAND_HIDDEN = "island_hidden_day"
 
     const val ACTION_NOTICE = "com.oad.quests.capsule.ALARM_NOTICE"
     const val ACTION_RESET = "com.oad.quests.capsule.ALARM_RESET"
@@ -150,6 +151,11 @@ internal object LiveStore {
     fun setCursor(context: Context, value: Int) { prefs(context).edit().putInt(KEY_CURSOR, value.coerceAtLeast(0)).apply() }
 
     fun capsuleEnabled(context: Context): Boolean = load(context)?.optBoolean("capsuleEnabled", true) ?: false
+    fun islandEnabled(context: Context): Boolean = load(context)?.optBoolean("islandEnabled", true) ?: false
+
+    /** The day the user long-pressed the island away; it comes back the next day. */
+    fun islandHiddenDay(context: Context): String? = prefs(context).getString(KEY_ISLAND_HIDDEN, null)
+    fun setIslandHiddenDay(context: Context, day: String?) { prefs(context).edit().putString(KEY_ISLAND_HIDDEN, day).apply() }
     fun streakDays(context: Context): Int = load(context)?.optInt("streakDays", 0) ?: 0
 
     // ---- Notices -----------------------------------------------------------------------
@@ -209,20 +215,31 @@ internal object LiveStore {
         p.edit().putStringSet(KEY_ARMED, armed).apply()
     }
 
-    /** Post, refresh or clear the capsule. */
-    fun postCapsule(context: Context) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val view = dayView(context)
-        if (!capsuleEnabled(context) || view == null || !Permissions.canPost(context)) {
-            manager.cancel(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY)
-            return
-        }
+    /** The capsule if it's on, else nothing. */
+    private fun capsuleNotification(context: Context): android.app.Notification? {
+        val view = dayView(context) ?: return null
+        if (!capsuleEnabled(context)) return null
         val open = view.open
         val cursor = if (open.isEmpty()) 0 else cursor(context) % open.size
-        manager.notify(
-            CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY,
-            CapsuleNotificationBuilder.buildDay(context, view, cursor, streakDays(context))
-        )
+        return CapsuleNotificationBuilder.buildDay(context, view, cursor, streakDays(context))
+    }
+
+    /** What the island's foreground service shows: the capsule, or a quiet placeholder. */
+    fun foregroundNotification(context: Context): android.app.Notification =
+        capsuleNotification(context) ?: CapsuleNotificationBuilder.buildIslandAnchor(context)
+
+    /** Post, refresh or clear the capsule, then bring the floating island in line. */
+    fun postCapsule(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val capsule = if (Permissions.canPost(context)) capsuleNotification(context) else null
+        when {
+            capsule != null -> manager.notify(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY, capsule)
+            // The island's service owns this notification while it runs; swap in the placeholder.
+            IslandService.running && Permissions.canPost(context) ->
+                manager.notify(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY, CapsuleNotificationBuilder.buildIslandAnchor(context))
+            else -> manager.cancel(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY)
+        }
+        IslandService.sync(context)
     }
 
     private fun setAlarm(context: Context, am: AlarmManager, at: Long, pi: PendingIntent) {

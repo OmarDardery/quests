@@ -9,6 +9,8 @@ pub struct CapsuleStatus {
     pub promoted_notifications_enabled: bool,
     #[serde(default)]
     pub exact_alarms_allowed: bool,
+    #[serde(default)]
+    pub overlay_allowed: bool,
     pub platform: String,
 }
 

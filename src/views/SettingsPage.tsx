@@ -1,4 +1,4 @@
-import { Bell, BellRing, ChevronRight, Clock, Download, Flame, HelpCircle, Moon, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { Bell, BellRing, ChevronRight, Clock, Download, Flame, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -73,6 +73,14 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
       <ul className="group">
         {cap?.supported && !cap.notificationsEnabled && (
           <Row icon={<BellRing size={16} />} color="var(--red)" label="Allow notifications" sub="Needed for the counter and reminders" onClick={async () => app.setCapsuleStatus(await capsuleApi.requestPermissions())}>
+            <ChevronRight size={18} className="cell__chev" />
+          </Row>
+        )}
+        <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating island" sub="Today over every app. Long-press it to hide for the day">
+          <Switch checked={s.islandEnabled} onChange={(v) => update({ islandEnabled: v })} label="Floating island" />
+        </Row>
+        {cap?.supported && s.islandEnabled && cap.overlayAllowed === false && (
+          <Row icon={<PanelTop size={16} />} color="var(--orange)" label="Allow the island" sub="Turn on “Display over other apps”" onClick={() => void capsuleApi.openOverlaySettings()}>
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}

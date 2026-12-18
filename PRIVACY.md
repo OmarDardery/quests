@@ -7,6 +7,7 @@ Quests has no accounts, no analytics, no ads and no servers.
 - **Backups are yours.** "Export backup" copies your save as JSON to the clipboard (or downloads a file if the clipboard is unavailable). Nothing is uploaded.
 - **Permissions:**
   - notifications: for the status-bar counter and reminders;
+  - display over other apps: to show the floating island (nothing is read from other apps);
   - exact alarms: so that reminders fire on time;
   - run at boot: to re-arm reminders after a restart;
   - vibrate: for haptic feedback.
