@@ -1,5 +1,5 @@
 import { AppSettings, AppState, DisruptionKind, QueuedAction, Task, UpsertListPayload, UpsertTaskPayload } from "../types/quests";
-import { cycleDay } from "./dates";
+import { addDays, cycleDay, dayOfWeekMon0 } from "./dates";
 import { isDoneOn, isRepeating, progressFor } from "./progress";
 import { clockOf } from "./planner";
 import { applyRollover } from "./rollover";
@@ -299,5 +299,20 @@ export function undoDisruption(state: AppState, now: Date): ActionResult {
     if (t && t.time === null) t.time = u.time;
   }
   s.disruptions = s.disruptions.filter((x) => x !== d);
+  return result(s);
+}
+
+/** Drag a wake or bed handle on the dial: today's kind of day (weekday or weekend), snapped to 15 minutes. */
+export function setSleepTime(state: AppState, now: Date, which: "wake" | "bed", time: string): ActionResult {
+  const [h, m] = time.split(":").map(Number);
+  const total = (Math.round(((h || 0) * 60 + (m || 0)) / 15) * 15) % 1440;
+  const hhmm = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  const day = todayOf(state, now);
+  const weekend = (d: string) => dayOfWeekMon0(d) >= 5;
+  const p = { ...state.settings.planner };
+  if (which === "wake") p[weekend(day) ? "weekendWake" : "wake"] = hhmm;
+  else p[weekend(addDays(day, 1)) ? "weekendBed" : "bed"] = hhmm;
+  const s = clone(state);
+  s.settings = { ...s.settings, planner: p };
   return result(s);
 }

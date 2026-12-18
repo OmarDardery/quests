@@ -274,3 +274,37 @@ export interface DayPhase {
   done: number;
   total: number;
 }
+
+/** What a dial draws for a window of time (absolute ms). */
+export interface DialSegment {
+  kind: "sleep" | "winddown" | "morning" | "evening";
+  from: number;
+  to: number;
+  done?: number;
+  total?: number;
+}
+
+export interface DialMark {
+  id: string;
+  title: string;
+  at: number;
+  color: string;
+  done: boolean;
+  /** The next open task from now. */
+  next: boolean;
+  /** 0 on the ring; 1, 2… outward when tasks are close together. */
+  lane: number;
+}
+
+export interface DialModel {
+  from: number;
+  to: number;
+  now: number;
+  segments: DialSegment[];
+  marks: DialMark[];
+  /** Open tasks today with no time (routines excluded). */
+  untimed: number;
+  /** Today's wake and bed (HH:MM) when the planner is on. */
+  wake: string | null;
+  bed: string | null;
+}
