@@ -25,6 +25,7 @@ Quests keeps your day in a small "island" under the status bar: what's next, a l
 | **Upcoming** | The next 14 days, later tasks and tasks with no date |
 | **Streak** | Grows on days you finish everything. Shields (2 to start, 3 at most, +1 every 7 days) cover a missed day |
 | **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, or pick a palette (Sage, Plum, Graphite, Dusk, or your wallpaper's colours on Android 12+); the island follows it. Newsreader + Geist type, spring animations, native Android haptics |
+| **Day planner** | Optional. Wake and bed times (weekends too), a full-screen wake alarm with snooze and a gentle ramp, morning and evening routines, a wind-down reminder, quiet nights (reminders move to wake time), sleep-time warnings, and **Disrupt today** (slept in, late night, out, off day) that never costs your streak. The island follows the day: routine steps, wind-down, a dim moon while you sleep |
 | **Brain dump** | Write everything down and send it to Claude, ChatGPT or Gemini with the prompt typed in. Share the reply back (Share → Add to Quests) and every task is added. A Claude skill and GPT/Gem instructions let you brain dump right in the AI app. No API keys; Quests sends nothing itself |
 
 ## How it compares

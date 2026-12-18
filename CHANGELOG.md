@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 — 2026-12-18
+
+- **Day planner** (optional, off until you turn it on in Settings → Day planner). Set when you get up and go to bed, with different times for weekends.
+- **Wake alarm.** A real alarm on your wake time: full-screen over the lock screen, your choice of sound, snooze (5, 9, 10 or 15 min), vibration and a gentle volume ramp. It rings even in quiet hours. Dismiss it and the island shows your day.
+- **Morning and evening routines.** One task each with steps you edit (Water, Stretch, Shower, Plan the day…). The island shows "Morning routine · 2 of 4" with the current step; swipe right to tick it.
+- **Wind-down.** A reminder before bed, and a calm moon on the island. While you sleep the island dims to a small moon with your alarm time, or hides if you prefer.
+- **Quiet at night.** Reminders that fall while you sleep move to your wake time ("From last night · …").
+- **Sleep warnings.** Pick a time during your sleep and Quests says so, with **Move to morning**. In the app, quick add, the editor and the island.
+- **Disrupt today.** Slept in, Late night, Out all day or Off day: the day adjusts (alarm, reminders, repeats) and your streak is safe. Undo any time that day.
+
 ## 1.6.0 — 2026-12-18
 
 - **Palettes.** Settings → General → pick Quests, Sage, Plum, Graphite or Dusk, each in light and dark. On Android 12 and later, **Wallpaper** uses your phone's wallpaper colours.

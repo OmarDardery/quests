@@ -80,3 +80,20 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] Android 11 or older: no Wallpaper option.
 - [ ] With the island open, change the palette → the island recolours on its next update without restarting.
 - [ ] Capsule and reminder notifications use the palette's accent colour.
+
+## Day planner
+
+- [ ] Planner off (default): Today, reminders and the island behave exactly as before; no Disrupt today button.
+- [ ] Settings → Day planner → on → set wake and bed, weekend times; routines appear in Today (morning first, evening last).
+- [ ] Wake alarm: set wake 2 min ahead, lock the phone → full-screen alarm over the lock screen with the chosen sound; volume ramps up; phone vibrates.
+- [ ] Snooze → silent → rings again after the snooze length. Slide to dismiss → island shows "Good morning" with today.
+- [ ] Alarm sound picker: pick a ringtone → its name shows in Settings; the alarm uses it.
+- [ ] Android 14+: turn off exact alarms for Quests → Settings shows the warning row; the alarm still rings (maybe a few minutes late).
+- [ ] Android 14+: turn off full-screen notifications → warning row opens the system setting; the alarm still rings as a heads-up notification.
+- [ ] Quiet at night: a reminder set inside sleep arrives at wake time as "From last night · …".
+- [ ] Wind-down notice at bed − wind-down; island shows "☾ Wind down · bed in 25 min", updating each minute.
+- [ ] Island while asleep: dim moon with the alarm time; tap opens the panel. Settings → Island while asleep → Hidden → no pill at night.
+- [ ] Morning routine on the island: "Morning routine · 2 of 4" with the step; swipe right ticks the step.
+- [ ] Sleep warning: type "Call mum 23:30" in the app's quick add, in the task editor, and in the island's quick add and editor → "During sleep (…)" → Move to morning sets wake + 30 min.
+- [ ] Disrupt today (app): Slept in, Late night (+1/+2/+3 h, move tomorrow's alarm), Out all day (quiet until …), Off day → card shows; Undo restores. Streak and shields unchanged next day.
+- [ ] Disrupt today (island): "Disrupt today ›" at the end of Today → each option → label with Undo.

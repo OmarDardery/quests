@@ -39,6 +39,9 @@ Write everything on your mind, send it to Claude, ChatGPT or Gemini with one tap
 YOUR COLOURS
 Five palettes in light and dark, or your wallpaper's colours on Android 12 and later. The floating island follows along.
 
+DAY PLANNER
+Tell Quests when you get up and go to bed. A real wake alarm, morning and evening routines, a gentle wind-down, and quiet nights: reminders wait until you're up. Slept in or out all day? Tap Disrupt today and the day adjusts without touching your streak.
+
 FLOATING ISLAND
 A small pill under the status bar shows what's next: "in 25 min · Call mum". Swipe right to finish, left for the next task, tap to open today's list, add and edit anything without leaving the app you're in. Prefer something smaller? Switch to an edge bubble you can drag anywhere.
 
@@ -97,12 +100,27 @@ Quests shows a floating to-do "island" over other apps (with the user's permissi
 ```
 Video: record 20–30 s on your phone: Settings → turn on the floating island → go to another app → tap the island, tick a task → turn it off in Settings. Upload to YouTube as unlisted and paste the link.
 
+### Foreground service: wake alarm (same form, add a second type)
+
+Type: **System exempted** (`FOREGROUND_SERVICE_SYSTEM_EXEMPTED`), allowed for apps that hold exact-alarm permission and keep an alarm ringing.
+
+Description:
+```
+When the user turns on the Day planner's wake alarm, Quests schedules it with AlarmManager.setAlarmClock. At wake time a short foreground service plays the user's chosen alarm sound, vibrates and shows the full-screen alarm until the user snoozes or dismisses it (it snoozes itself after 10 minutes). It runs only while the alarm is ringing.
+```
+Video: 15–20 s: Settings → Day planner → set wake a minute ahead → lock the phone → the alarm rings full-screen → Snooze → rings again → slide to dismiss. Unlisted YouTube link.
+
+### Full-screen intent (Policy → App content → Full-screen intent)
+
+Use case: **Alarm**. Quests uses a full-screen intent only for the Day planner's wake alarm, which the user sets. On Android 14+, if the permission is off, Settings → Day planner shows a row that opens the system setting.
+
 ### Other permissions
 
 | Permission | Declaration needed? |
 |---|---|
 | Display over other apps | No form. The user grants it in Android settings |
-| Exact alarms (`SCHEDULE_EXACT_ALARM`) | No form. The user grants it in Android settings |
+| Exact alarms (`SCHEDULE_EXACT_ALARM`) | No form. The user grants it in Android settings. Without it the wake alarm still rings, a few minutes late; Settings says so |
+| Wake lock (`WAKE_LOCK`) | No form. Keeps the phone awake while the alarm rings |
 | Package visibility | Only the three AI apps are named (`<queries>`), no broad query: no form |
 
 ## 5. Each release
@@ -110,6 +128,15 @@ Video: record 20–30 s on your phone: Settings → turn on the floating island 
 1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and add a `CHANGELOG.md` entry.
 2. Merge to `main`, run the release workflow, and download `quests-vX.Y.Z.aab` from the GitHub Release.
 3. Play Console → Testing or Production → Create release → upload the `.aab` → paste the changelog entry as release notes.
+
+### Release notes for 1.7.0 (500 max)
+```
+• Day planner (optional): wake and bed times, weekends too
+• A real wake alarm with snooze and a gentle ramp
+• Morning and evening routines, step by step on the island
+• Quiet nights: reminders wait until you're up
+• Disrupt today: slept in, late night, out or off, streak safe
+```
 
 ### Release notes for 1.5.0 (500 max)
 ```

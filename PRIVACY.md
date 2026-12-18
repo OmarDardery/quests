@@ -32,7 +32,12 @@ Text or links you share to **Add to Quests** become tasks on your phone. Nothing
 | Foreground service | Keeps the floating island on screen while you use other apps |
 | Alarms & reminders (exact alarms) | So reminders fire on time |
 | Run at startup | Re-arms reminders after a restart, an update or a time change |
-| Vibrate | Haptic feedback |
+| Vibrate | Haptic feedback, and the wake alarm's vibration |
+| Full-screen notifications | Day planner only: shows the wake alarm over the lock screen |
+| Wake lock | Keeps the phone awake while the wake alarm rings |
+| Foreground service (alarm) | Plays the wake alarm until you snooze or dismiss it |
+
+The Day planner's times, routines and alarm sound choice are stored on your phone with your tasks. Nothing new is sent anywhere.
 
 Voice add uses your phone's own voice typing screen. Quests never records audio and has no microphone permission.
 
