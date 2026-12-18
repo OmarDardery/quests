@@ -97,3 +97,16 @@ export function dialFor(state: AppState, nowMs: number, from: number, to: number
     bed: plan ? clockOf(plan.bedAt) : null,
   };
 }
+
+/** Local whole hours in [from, to] (correct in half-hour time zones and across DST). */
+export function hourTicks(from: number, to: number): number[] {
+  const d = new Date(from);
+  d.setMinutes(0, 0, 0);
+  if (d.getTime() < from) d.setHours(d.getHours() + 1);
+  const out: number[] = [];
+  while (d.getTime() <= to) {
+    out.push(d.getTime());
+    d.setHours(d.getHours() + 1);
+  }
+  return out;
+}

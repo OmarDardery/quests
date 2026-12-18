@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { clockOf } from "../engine";
+import { clockOf, hourTicks } from "../engine";
 import { haptic } from "../lib/haptics";
 import type { DialMark, DialModel, DialSegment } from "../types/quests";
 
@@ -83,8 +83,7 @@ function ArcDial({ model, onOpen, onExpand }: DialProps) {
   const cy = 34 + R;
   const span = model.to - model.from;
   const ang = (ms: number) => -theta + ((ms - model.from) / span) * 2 * theta;
-  const hours: number[] = [];
-  for (let h = Math.ceil(model.from / 3_600_000) * 3_600_000; h <= model.to; h += 3_600_000) hours.push(h);
+  const hours = hourTicks(model.from, model.to);
   const next = model.marks.find((m) => m.next);
   const now = polar(cx, cy, R, ang(model.now));
   const nowOut = polar(cx, cy, R + 13, ang(model.now));

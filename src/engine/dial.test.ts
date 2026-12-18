@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcWindow, dialFor, fullWindow } from "./dial";
+import { arcWindow, dialFor, fullWindow, hourTicks } from "./dial";
 import { setSleepTime, updateSettings } from "./actions";
 import { makeState, makeTask, oneOff } from "./testUtils";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
@@ -126,5 +126,13 @@ describe("setSleepTime", () => {
     const satNoon = new Date(at(2026, 11, 19, 12));
     s = setSleepTime(plannerOn(makeState(satNoon)), satNoon, "wake", "10:00").state;
     expect(s.settings.planner.weekendWake).toBe("10:00");
+  });
+});
+
+describe("hour ticks", () => {
+  it("local whole hours inside the window", () => {
+    const now = at(2026, 11, 16, 12, 20);
+    const { from, to } = arcWindow(now);
+    expect(hourTicks(from, to).map(clockOf)).toEqual(["11:00", "12:00", "13:00", "14:00", "15:00", "16:00"]);
   });
 });
