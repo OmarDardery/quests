@@ -4,6 +4,8 @@ _Quests · last updated 18 December 2026_
 
 Quests is a to-do app. It has no accounts, no analytics, no ads and no servers, and it collects no personal data.
 
+Quests is open source (GPL-3.0). You can check everything this policy says in its source code: https://github.com/OmarDardery/quests
+
 ## Your data stays on your phone
 
 - Tasks, lists, progress and settings are saved in the app's private storage. The floating island keeps a working copy there too and hands it back to the app.
@@ -44,4 +46,4 @@ Quests isn't directed at children and collects no data from anyone.
 
 ## Contact
 
-Questions about this policy: CONTACT_EMAIL
+Questions about this policy: [quests-support@dardery.work](mailto:quests-support@dardery.work)

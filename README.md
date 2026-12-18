@@ -1,9 +1,17 @@
 # Quests
 
-A to-do and routine app with a live counter in your status bar.
-Android-first app built with Tauri 2 and React. It works offline, keeps everything on your device and has no account.
+**A private, open-source to-do companion for Android, with a floating island over every app.**
 
-## What it does
+Quests keeps your day in a small "island" under the status bar: what's next, a live countdown, and one swipe to tick it off, without opening anything. It works with the AI apps you already use (Claude, ChatGPT, Gemini) to turn a messy brain dump into a plan, and it never sends your data anywhere.
+
+- **Private:** no account, no ads, no analytics, no servers. Your tasks stay on your phone.
+- **Open source:** GPL-3.0. Read every line, build it yourself, or fork it.
+- **Free:** every feature, no tiers, no limits.
+- **Works with your AI:** send a brain dump to Claude, ChatGPT or Gemini in one tap and share the reply back. Every task arrives with dates, repeats, lists and steps.
+- **Your backups:** export to a file you keep anywhere (Google Drive, Files, your computer), and Android's own backup brings it back on a new phone.
+- **Made for modern Android:** Android 16 Live Updates in the status bar, Quick Settings tile, share target, Material-style haptics; works back to Android 8.
+
+## Features
 
 | Area | What you get |
 |---|---|
@@ -19,9 +27,27 @@ Android-first app built with Tauri 2 and React. It works offline, keeps everythi
 | **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, Newsreader + Geist type, spring animations, native Android haptics |
 | **Brain dump** | Write everything down and send it to Claude, ChatGPT or Gemini with the prompt typed in. Share the reply back (Share → Add to Quests) and every task is added. A Claude skill and GPT/Gem instructions let you brain dump right in the AI app. No API keys; Quests sends nothing itself |
 
+## How it compares
+
+| | Quests | Todoist | TickTick |
+|---|---|---|---|
+| Open source | ✅ GPL-3.0 | ❌ | ❌ |
+| Account needed | No | Yes | Yes |
+| Where your tasks live | On your phone | Their cloud | Their cloud |
+| Price | Free, everything included | Free plan (5 projects), Pro from $5/month billed yearly | Free plan (9 lists, 99 tasks each), Premium yearly |
+| Platforms | Android | Android, iOS, web, desktop | Android, iOS, web, desktop |
+| Sharing and teams | ❌ | ✅ | ✅ |
+
+Choose Todoist or TickTick if you need your tasks on every device or want to share lists with others. Choose Quests if you want your list private, on your phone, and always one glance away.
+
+_Competitor details from their public pricing and help pages and recent reviews, checked December 2026 ([Todoist plans](https://www.todoist.com/help/articles/todoist-plans-pricing-and-billing-faq-Vq2z0HWL6), [TickTick pricing review](https://www.activepieces.com/blog/ticktick-pricing-in-2026-for-free-and-premium-plans)). Plans change; check their sites._
+
 ## Install
 
-Google Play (once published), or the APK from [Releases](../../releases).
+- **Google Play:** coming soon.
+- **APK:** download the latest from [Releases](../../releases).
+
+On first launch, allow notifications. For the floating island, allow "Display over other apps".
 
 ## Develop
 
@@ -42,7 +68,7 @@ src/components/    UI building blocks; src/views/ Today, Upcoming, Lists, list p
 src-tauri/         Rust shell: atomic JSON save/load only
 src/island/         the engine bundled into the Android island (JavaScriptSandbox)
 src-tauri/plugins/tauri-plugin-capsule/   Kotlin: island, capsule, reminders, share target, tile, alarms
-store/             Google Play listing, graphics and form answers
+store/             Google Play listing, graphics, form answers and the phone test checklist
 ```
 
 ## Releasing
@@ -66,3 +92,11 @@ and keep it safe: every future update must be signed with the same key.
 ## Privacy
 
 See [PRIVACY.md](PRIVACY.md). Short version: no accounts, no analytics, no network calls.
+
+## Support
+
+Questions or problems: [quests-support@dardery.work](mailto:quests-support@dardery.work), or open an issue.
+
+## License
+
+Quests is free software under the [GNU General Public License v3.0 or later](LICENSE). You may use, study, share and change it; if you distribute a modified version, it must stay under the same license with its source available.

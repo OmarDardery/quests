@@ -1,12 +1,14 @@
 # Google Play kit
 
+Lead with what makes Quests different: **private** (no account, no data collected), **open source** (GPL-3.0) and **works with your AI** (Claude, ChatGPT, Gemini). Never name competitors in the listing.
+
 Everything Play Console asks for, ready to paste. Upload the `.aab` from the GitHub Release (Actions → **Android build & release** → Run workflow on `main`, tick **release**).
 
 ## 1. One-time setup (only you can do these)
 
 1. [Play Console](https://play.google.com/console) → **Create app**: name `Quests`, App, Free, accept the declarations.
 2. **Play App Signing:** keep Google-managed signing (the default). Your existing keystore becomes the **upload key**; keep using it for every release.
-3. **Privacy policy:** publish `PRIVACY.md` as a public web page and paste its link (Policy → App content → Privacy policy). Replace `CONTACT_EMAIL` with a support email first.
+3. **Privacy policy:** paste `https://github.com/OmarDardery/quests/blob/main/PRIVACY.md` (Policy → App content → Privacy policy).
 4. **Testing before production:** new personal developer accounts must run a **closed test with at least 12 testers for 14 days** before production access opens. Make a Google Group or an email list of testers, release to Closed testing, then apply for production in the Dashboard.
 
 ## 2. Store listing
@@ -18,15 +20,24 @@ Quests: To-do & Routines
 
 **Short description** (80 max)
 ```
-To-dos and routines with a floating island over every app. No account needed.
+Private, open-source to-dos over every app. Works with Claude, ChatGPT, Gemini.
 ```
 
 **Full description**
 ```
-Quests is a calm, fast to-do app that stays with you, even when it's closed.
+Your to-do list, private and always one glance away.
+
+PRIVATE BY DESIGN
+No account, no ads, no analytics, no servers. Your tasks never leave your phone. Back up to a file you keep anywhere (Google Drive, Files, your computer), and Android's own backup brings it back on a new phone.
+
+OPEN SOURCE AND FREE
+Every feature, free, with no tiers or limits. Quests is open source under GPL-3.0, so anyone can check exactly what it does: github.com/OmarDardery/quests
+
+WORKS WITH YOUR AI
+Write everything on your mind, send it to Claude, ChatGPT or Gemini with one tap, and share the reply back. Every task arrives with dates, repeats, lists and steps. Set it up once and you can brain dump right inside your AI app. No API keys, and Quests never sends anything itself.
 
 FLOATING ISLAND
-A small pill under the status bar shows what's next: "in 25 min · Call mum". Swipe right to finish, left for the next task, tap to open today's list, add tasks and edit anything without leaving the app you're in. Prefer something smaller? Switch to an edge bubble you can drag anywhere.
+A small pill under the status bar shows what's next: "in 25 min · Call mum". Swipe right to finish, left for the next task, tap to open today's list, add and edit anything without leaving the app you're in. Prefer something smaller? Switch to an edge bubble you can drag anywhere.
 
 MORNING BRIEF AND EVENING CHECK
 At 8:00: "3 today · first: 09:00 Gym". At 21:00: what's left, with one tap to move it to tomorrow.
@@ -34,24 +45,20 @@ At 8:00: "3 today · first: 09:00 Gym". At 21:00: what's left, with one tap to m
 QUICK ADD THAT UNDERSTANDS YOU
 Type "Gym every mon and thu at 7pm #routine" and the date, time, repeat and list are set for you. Or say it: voice add uses your phone's own voice typing.
 
-BRAIN DUMP WITH AI
-Write everything on your mind, send it to Claude, ChatGPT or Gemini with one tap, and share the reply back. Every task is added with dates, repeats, lists and steps. No API keys, and Quests never sends anything itself.
-
 EVERYWHERE ON YOUR PHONE
 • Share any text or link to Quests to save it as a task
 • Quick Settings tile with what's left today
-• Status-bar counter with Done and Next buttons
+• Status-bar counter with Done and Next (Live Update on Android 16)
 • Reminders with Done and Snooze
 
 BUILT FOR ROUTINES
 Your own lists, repeats from daily to yearly (or every N weeks on chosen days), overdue tasks, subtasks, and a streak with shields for the days life happens.
 
-PRIVATE BY DESIGN
-No account, no ads, no analytics. Your tasks stay on your phone, with optional backups to Google Drive.
+Questions: quests-support@dardery.work
 ```
 
 **Category:** Productivity. **Tags:** To-do list, Productivity, Planner.
-**Contact email:** your support email. **Website:** optional.
+**Contact email:** quests-support@dardery.work. **Website:** https://github.com/OmarDardery/quests
 
 ## 3. Graphics
 
@@ -67,7 +74,7 @@ Tip: add 1–2 screenshots of the floating island and the share sheet taken on y
 
 | Form | Answer |
 |---|---|
-| Privacy policy | Your public `PRIVACY.md` link |
+| Privacy policy | https://github.com/OmarDardery/quests/blob/main/PRIVACY.md |
 | Ads | No ads |
 | App access | All functionality is available without special access |
 | Content rating (IARC) | Category: Utility, Productivity, Communication or Other. Answer **No** to every content question → rated Everyone / PEGI 3 |

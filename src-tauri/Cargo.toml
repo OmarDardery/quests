@@ -2,6 +2,8 @@
 name = "quests"
 version = "1.5.0"
 description = "Quests: a to-do app for Android"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/OmarDardery/quests"
 authors = ["oad"]
 edition = "2021"
 
