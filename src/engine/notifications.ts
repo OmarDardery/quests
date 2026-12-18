@@ -2,6 +2,7 @@ import { AgendaDay, AppState, IslandSettings, NotificationSchedule, ScheduledNot
 import { addDays, cycleDay, parseDay } from "./dates";
 import { byTime, isDoneOn, poolFor } from "./progress";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
+import { islandColors } from "./palettes";
 
 const HOUR = 3_600_000;
 export const AGENDA_DAYS = 7;
@@ -30,7 +31,7 @@ const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
 
 export function islandSettings(state: AppState): IslandSettings {
   const s = state.settings;
-  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone, style: s.islandStyle };
+  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone, style: s.islandStyle, colors: islandColors(s.palette, s.systemColors) };
 }
 
 export function buildSchedule(state: AppState, now: Date): NotificationSchedule {

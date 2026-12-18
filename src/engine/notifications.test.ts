@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSchedule } from "./notifications";
 import { completeTask } from "./actions";
+import { islandColors } from "./palettes";
 import { makeState, makeTask, oneOff } from "./testUtils";
 
 const NOON = new Date(2026, 11, 16, 12, 0);
@@ -67,11 +68,11 @@ describe("floating island", () => {
   });
   it("passes the island's alert, auto-hide and style choices", () => {
     const s = makeState(NOON);
-    expect(buildSchedule(s, NOON).island).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
+    expect(buildSchedule(s, NOON).island).toMatchObject({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
     s.settings.islandAlerts = false;
     s.settings.islandHideWhenDone = true;
     s.settings.islandStyle = "bubble";
-    expect(buildSchedule(s, NOON).island).toEqual({ alerts: false, hideFullscreen: true, hideWhenDone: true, style: "bubble" });
+    expect(buildSchedule(s, NOON).island).toMatchObject({ alerts: false, hideFullscreen: true, hideWhenDone: true, style: "bubble" });
   });
 });
 
@@ -95,5 +96,13 @@ describe("morning brief and evening check", () => {
     expect(of(s, "check")).toHaveLength(0);
     s.settings.briefEnabled = false;
     expect(of(s, "brief")).toHaveLength(0);
+  });
+});
+
+describe("island colours", () => {
+  it("schedule carries island colours", () => {
+    const s = makeState(NOON);
+    s.settings.palette = "sage";
+    expect(buildSchedule(s, NOON).island.colors).toEqual(islandColors("sage"));
   });
 });

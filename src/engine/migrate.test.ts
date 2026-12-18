@@ -73,6 +73,15 @@ describe("migrate to v5", () => {
     const once = migrate(v1Fixture(), NOW);
     expect(migrate(JSON.parse(JSON.stringify(once)), NOW)).toEqual(once);
   });
+  it("older saves get the quests palette", () => {
+    const once = JSON.parse(JSON.stringify(migrate(v1Fixture(), NOW)));
+    delete once.settings.palette;
+    delete once.settings.systemColors;
+    const v5 = migrate(once, NOW);
+    expect(v5.settings.palette).toBe("quests");
+    expect(v5.settings.systemColors).toBeNull();
+    expect(migrate(v1Fixture(), NOW).settings.palette).toBe("quests");
+  });
   it("rejects data that isn't a save", () => {
     expect(() => migrate({ hello: 1 }, NOW)).toThrow();
     expect(() => migrate([], NOW)).toThrow();

@@ -164,6 +164,8 @@ function fromV4(s: Loose, now: Date): AppState {
       dailyResetHour: settingsIn.dailyResetHour ?? d.dailyResetHour,
       weekStart: settingsIn.weekStart ?? settingsIn.weeklyResetWeekday ?? d.weekStart,
       theme: settingsIn.theme ?? d.theme,
+      palette: settingsIn.palette ?? d.palette,
+      systemColors: settingsIn.systemColors ?? d.systemColors,
       dailyCapsuleEnabled: settingsIn.dailyCapsuleEnabled ?? d.dailyCapsuleEnabled,
       islandEnabled: settingsIn.islandEnabled ?? d.islandEnabled,
       islandAlerts: settingsIn.islandAlerts ?? d.islandAlerts,

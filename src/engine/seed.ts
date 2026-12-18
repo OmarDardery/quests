@@ -104,6 +104,8 @@ export function defaultSettings(onboarded: boolean): AppSettings {
     dailyResetHour: 4,
     weekStart: 0,
     theme: "system",
+    palette: "quests",
+    systemColors: null,
     dailyCapsuleEnabled: true,
     islandEnabled: true,
     islandAlerts: true,

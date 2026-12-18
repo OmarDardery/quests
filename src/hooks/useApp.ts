@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionResult, applyRollover, bootState, createInitialState, cycleDay as cycleDayOf, dailyProgress, StarterList } from "../engine";
 import { buildSchedule } from "../engine/notifications";
+import { paletteTokens } from "../engine/palettes";
 import { mergeDrained } from "../engine/islandSync";
 import { capsuleApi } from "../lib/bridge";
 import { configureFeedback, doneSound, haptic } from "../lib/haptics";
@@ -139,10 +140,23 @@ export function useApp() {
   // Theme: light, dark, or follow the system.
   const themeChoice: ThemeChoice = state?.settings.theme ?? "system";
   const theme = themeChoice === "system" ? (systemDark ? "dark" : "light") : themeChoice;
+  const palette = state?.settings.palette ?? "quests";
+  const systemColors = state?.settings.systemColors ?? null;
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0B1724" : "#F7F2E8");
-  }, [theme]);
+    const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
+    const tokens = paletteTokens(palette, theme, systemColors);
+    for (const [k, v] of Object.entries(tokens)) root.style.setProperty(`--${k}`, v);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tokens.page);
+  }, [theme, palette, systemColors]);
+
+  // Keep the wallpaper colours the phone reports, so the island can use them with the app closed.
+  const reportedColors = capsuleStatus?.systemColors;
+  useEffect(() => {
+    const cur = stateRef.current;
+    if (!cur || !reportedColors || JSON.stringify(reportedColors) === JSON.stringify(cur.settings.systemColors)) return;
+    commit({ ...cur, settings: { ...cur.settings, systemColors: reportedColors } });
+  }, [reportedColors, state !== null, commit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Toast auto-hide
   useEffect(() => {

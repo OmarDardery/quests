@@ -1,3 +1,4 @@
+import type { IslandColors, PaletteId, SystemColors } from "../engine/palettes";
 export type ThemeChoice = "system" | "light" | "dark";
 export type RepeatUnit = "day" | "week" | "month" | "year";
 export type ListColor =
@@ -65,6 +66,10 @@ export interface AppSettings {
   dailyResetHour: number;
   weekStart: number;
   theme: ThemeChoice;
+  /** Colour palette; "system" uses the wallpaper colours (Android 12+). */
+  palette: PaletteId;
+  /** Last wallpaper colours the phone reported, so the island can use them with the app closed. */
+  systemColors: SystemColors | null;
   dailyCapsuleEnabled: boolean;
   /** Floating island over other apps (Android, needs "Display over other apps"). */
   islandEnabled: boolean;
@@ -130,6 +135,8 @@ export interface CapsuleStatus {
   batteryUnrestricted?: boolean;
   /** Installed AI apps (package names) the brain dump can go to. */
   aiApps?: string[];
+  /** Wallpaper colours (Android 12+). */
+  systemColors?: SystemColors;
   platform: string;
 }
 
@@ -180,6 +187,7 @@ export interface IslandSettings {
   hideFullscreen: boolean;
   hideWhenDone: boolean;
   style: IslandStyle;
+  colors: IslandColors;
 }
 
 export interface NotificationSchedule {

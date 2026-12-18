@@ -62,7 +62,10 @@ describe("view: browsing", () => {
     expect(v.overdue[0].dueAt).toBeNull();
   });
   it("carries the island settings", () => {
-    expect(view(demo(), NOON).settings).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
+    expect(view(demo(), NOON).settings).toMatchObject({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
+  });
+  it("view carries island colours", () => {
+    expect(view(demo(), NOON).settings.colors.panel).toBe("#112940");
   });
 });
 

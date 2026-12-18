@@ -4,6 +4,7 @@ import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
 import { Sheet, Switch } from "../components/Sheet";
 import { actions } from "../engine";
+import { PALETTES, paletteTokens } from "../engine/palettes";
 import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
 import { AppSettings, ThemeChoice } from "../types/quests";
@@ -189,6 +190,23 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             ))}
           </div>
         </Row>
+        <li>
+          <div className="palettes" role="radiogroup" aria-label="Palette">
+            {PALETTES.filter((p) => p.id !== "system" || cap?.systemColors).map((p) => {
+              const t = paletteTokens(p.id, app.theme, p.id === "system" ? cap?.systemColors : null);
+              const on = s.palette === p.id;
+              return (
+                <button key={p.id} type="button" role="radio" aria-checked={on} className={`palette${on ? " palette--on" : ""}`} onClick={() => (haptic("selection"), update({ palette: p.id }))}>
+                  <span className="palette__swatch" style={{ background: t.surface, borderColor: t.line }}>
+                    <span style={{ background: t.panel }} />
+                    <span style={{ background: t.accent }} />
+                  </span>
+                  <span className="palette__name">{p.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </li>
         <Row icon={<Clock size={16} />} color="var(--gray)" label="New day starts at" sub="Late nights count toward the day before">
           <select className="select-plain" value={s.dailyResetHour} onChange={(e) => update({ dailyResetHour: Number(e.target.value) })} aria-label="New day starts at">
             {[0, 1, 2, 3, 4, 5, 6].map((h) => (
