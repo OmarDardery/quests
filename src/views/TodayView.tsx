@@ -5,6 +5,9 @@ import { ProgressRing } from "../components/ProgressRing";
 import { TaskRow } from "../components/TaskRow";
 import { actions, byTime, disruptionLabel, disruptionOn, extraDoneToday, isDoneOn, overdue, poolFor } from "../engine";
 import { DisruptSheet } from "../components/DisruptSheet";
+import { Dial } from "../components/Dial";
+import { Sheet } from "../components/Sheet";
+import { arcWindow, dialFor, fullWindow } from "../engine/dial";
 import { MAX_SHIELDS } from "../engine/seed";
 import { longDate } from "../lib/format";
 import { haptic } from "../lib/haptics";
@@ -15,6 +18,7 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
   const state = app.state!;
   const [showDone, setShowDone] = useState(false);
   const [disrupting, setDisrupting] = useState(false);
+  const [dialOpen, setDialOpen] = useState(false);
   const planner = state.settings.planner.enabled;
   const disruption = disruptionOn(state, today);
   const pool = poolFor(state, today).sort(byTime);
@@ -39,6 +43,14 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
 
   const cleared = !p.restDay && p.remaining === 0;
   const shields = state.profile.streakShields;
+  const nowMs = Math.floor(app.now.getTime() / 60_000) * 60_000;
+  const arc = dialFor(state, nowMs, arcWindow(nowMs).from, arcWindow(nowMs).to);
+  const full = dialFor(state, nowMs, fullWindow(nowMs).from, fullWindow(nowMs).to);
+  const expand = () => (haptic("light"), setDialOpen(true));
+  const openTask = (id: string) => {
+    const t = state.tasks.find((x) => x.id === id);
+    if (t) (setDialOpen(false), open(t));
+  };
 
   return (
     <>
@@ -70,6 +82,37 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
           </span>
         </div>
       </motion.section>
+
+      <motion.div
+        className="dial-card"
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0.05, bottom: 0.4 }}
+        onDragEnd={(_, info) => info.offset.y > 36 && expand()}
+        layout
+      >
+        <Dial variant="arc" model={arc} onOpen={openTask} onExpand={expand} />
+      </motion.div>
+      <Sheet open={dialOpen} onClose={() => setDialOpen(false)} label="Your day" header={{ title: "Your day" }}>
+        <div className="dial-sheet">
+          <Dial
+            variant="full"
+            model={full}
+            onOpen={openTask}
+            onSleepTime={(which, time) =>
+              app.act((s, now) => actions.setSleepTime(s, now, which, time), { toast: `${which === "wake" ? "Wake" : "Bed"} ${time}` })
+            }
+          />
+          {planner && (
+            <div className="dial-legend" aria-hidden>
+              <span><i className="dial-key dial-key--sleep" />Sleep</span>
+              <span><i className="dial-key dial-key--morning" />Morning</span>
+              <span><i className="dial-key dial-key--evening" />Evening</span>
+              <span className="dial-legend__hint">Drag ☀ or ☾ to change today's times</span>
+            </div>
+          )}
+        </div>
+      </Sheet>
 
       {planner && (
         <AnimatePresence initial={false} mode="popLayout">
