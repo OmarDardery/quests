@@ -55,6 +55,12 @@ describe("view: browsing", () => {
   it("counts open tasks per list", () => {
     expect(view(demo(), NOON).lists).toEqual([{ id: "l", name: "Chores", color: "#C8651B", count: 1 }]);
   });
+  it("gives timed tasks the instant they are due, for the countdown", () => {
+    const v = view(demo(), NOON);
+    expect(v.open.find((t) => t.id === "b")!.dueAt).toBe(new Date(2026, 11, 16, 9, 0).getTime());
+    expect(v.upcoming[0].tasks.find((t) => t.id === "a")!.dueAt).toBe(new Date(2026, 11, 17, 18, 0).getTime());
+    expect(v.overdue[0].dueAt).toBeNull();
+  });
   it("carries the island settings", () => {
     expect(view(demo(), NOON).settings).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false });
   });

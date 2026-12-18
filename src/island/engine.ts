@@ -12,7 +12,7 @@ import { byTime, isDoneOn, isRepeating, overdue, poolFor, progressFor, today, un
 import { applyRollover } from "../engine/rollover";
 import { describeRepeat } from "../engine/schedule";
 import { parseQuick } from "../engine/quickParse";
-import { buildSchedule, islandSettings } from "../engine/notifications";
+import { buildSchedule, instantInCycle, islandSettings } from "../engine/notifications";
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
 import type { Task } from "../types/quests";
 
@@ -29,6 +29,8 @@ export interface IslandTask {
   date: string | null;
   dateLabel: string;
   time: string | null;
+  /** When it is due on the day it is shown for (ms), if it has a time. */
+  dueAt: number | null;
   repeat: Repeat | null;
   repeatLabel: string;
   subtasks: { id: string; title: string; done: boolean }[];
@@ -107,7 +109,7 @@ export function view(state: AppState, nowMs: number): IslandView {
   applyRollover(s, now);
   const day = today(s, now);
   const lists = new Map(s.lists.map((l) => [l.id, l]));
-  const shape = (t: Task, doneOn: string): IslandTask => {
+  const shape = (t: Task, doneOn: string, timed = true): IslandTask => {
     const l = t.listId ? lists.get(t.listId) : undefined;
     return {
       id: t.id,
@@ -119,6 +121,7 @@ export function view(state: AppState, nowMs: number): IslandView {
       date: t.date,
       dateLabel: relativeDay(t.date, day),
       time: t.time,
+      dueAt: timed && t.time ? instantInCycle(doneOn, t.time, s.settings.dailyResetHour) : null,
       repeat: t.repeat,
       repeatLabel: t.repeat ? describeRepeat(t.repeat, t.date) : "",
       subtasks: t.subtasks.map((c) => ({ id: c.id, title: c.title, done: c.done })),
@@ -126,7 +129,7 @@ export function view(state: AppState, nowMs: number): IslandView {
     };
   };
   const pool = poolFor(s, day).sort(byTime).map((t) => shape(t, day));
-  const late = overdue(s, now).map((t) => shape(t, day));
+  const late = overdue(s, now).map((t) => shape(t, day, false));
   const open = pool.filter((t) => !t.done);
   const p = progressFor(s, day);
   return {
@@ -149,8 +152,8 @@ export function view(state: AppState, nowMs: number): IslandView {
       const d = addDays(day, i + 1);
       return { day: d, label: i === 0 ? "Tomorrow" : longDate(d), tasks: poolFor(s, d).sort(byTime).map((t) => shape(t, d)) };
     }),
-    undated: undated(s).sort(byTime).map((t) => shape(t, day)),
-    all: [...s.tasks].sort(byTime).map((t) => shape(t, day)),
+    undated: undated(s).sort(byTime).map((t) => shape(t, day, false)),
+    all: [...s.tasks].sort(byTime).map((t) => shape(t, day, false)),
     settings: islandSettings(s),
   };
 }
