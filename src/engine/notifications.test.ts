@@ -14,7 +14,7 @@ describe("agenda", () => {
     const { agenda } = buildSchedule(done, NOON);
     expect(agenda).toHaveLength(7);
     expect(agenda[0]).toMatchObject({ day: "2026-12-16", startMillis: new Date(2026, 11, 16, 4).getTime(), endMillis: new Date(2026, 11, 17, 4).getTime() });
-    expect(agenda[0].items).toEqual([{ id: "a", title: "Dishes", color: "#FF9500", listName: "Chores", time: null, done: true }]);
+    expect(agenda[0].items).toEqual([{ id: "a", title: "Dishes", color: "#C8651B", listName: "Chores", time: null, done: true }]);
     expect(agenda[1].items.map((i) => [i.id, i.done])).toEqual([["a", false], ["b", false]]);
   });
   it("orders timed tasks first", () => {

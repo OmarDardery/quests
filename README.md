@@ -15,7 +15,7 @@ Android-first app built with Tauri 2 and React. It works offline, keeps everythi
 | **Today** | Overdue, open and completed tasks with a progress ring. Swipe right to complete, left to delete, undo for 5 seconds |
 | **Upcoming** | The next 14 days, later tasks and tasks with no date |
 | **Streak** | Grows on days you finish everything. Shields (2 to start, 3 at most, +1 every 7 days) cover a missed day |
-| **Feel** | Apple-style grouped design, light/dark, spring animations, native Android haptics |
+| **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, Newsreader + Geist type, spring animations, native Android haptics |
 | **AI hand-off** | Brain dump and task breakdown via your own Claude or ChatGPT app. No API keys; Quests sends nothing |
 
 ## Install

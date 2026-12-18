@@ -8,7 +8,7 @@ First release.
 - **Repeat anything:** daily, weekdays, weekends, weekly, monthly, yearly, or every N days / weeks on chosen weekdays / months / years.
 - **Quick add in one line:** "Laundry every sat at 10am #chores".
 - **A capsule with buttons.** Done, Next and Add work from the notification; reminders have Done and Snooze 1 h. The capsule stays correct for 7 days even if the app is never opened.
-- **Apple-style design:** grouped lists, large titles, a floating tab bar, spring animations, swipe actions and native haptics.
+- **Apple-style layout in the cream/navy brand:** grouped lists, large Newsreader titles, a floating tab bar, spring animations, swipe actions and native haptics.
 - **Streak and shields.** The streak grows on days you finish everything; shields (2 to start, 3 at most, one more every 7 days) cover a missed day.
 - **AI hand-off** to your Claude or ChatGPT app for brain dumps and task breakdowns.
 - **Walkthrough** with a live capsule demo, starter lists and permissions; replay from Settings.

@@ -16,7 +16,6 @@ body {
   font-size: 17px;
   line-height: 1.3;
   letter-spacing: -0.012em;
-  font-feature-settings: "cv11", "ss03";
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
@@ -74,7 +73,7 @@ svg {
   color: var(--green);
 }
 .mono {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
 }
 .ellipsis {

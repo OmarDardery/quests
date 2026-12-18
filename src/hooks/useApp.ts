@@ -134,7 +134,7 @@ export function useApp() {
   const theme = themeChoice === "system" ? (systemDark ? "dark" : "light") : themeChoice;
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#F2F2F7");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0B1724" : "#F7F2E8");
   }, [theme]);
 
   // Toast auto-hide

@@ -121,7 +121,7 @@ internal object LiveStore {
                 AgendaTask(
                     id = id,
                     title = o.optString("title"),
-                    color = parseColor(o.optString("color", "#8E8E93")),
+                    color = parseColor(o.optString("color", "#6B7785")),
                     listName = o.optString("listName", ""),
                     time = if (o.isNull("time")) null else o.optString("time"),
                     done = o.optBoolean("done") || doneIds.contains(id)

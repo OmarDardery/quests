@@ -5,18 +5,18 @@ export const MAX_SHIELDS = 3;
 export const SHIELD_EVERY = 7;
 
 export const LIST_COLORS: Record<ListColor, string> = {
-  red: "#FF3B30",
-  orange: "#FF9500",
-  yellow: "#FFCC00",
-  green: "#34C759",
-  mint: "#00C7BE",
-  teal: "#30B0C7",
-  blue: "#007AFF",
-  indigo: "#5856D6",
-  purple: "#AF52DE",
-  pink: "#FF2D55",
-  brown: "#A2845E",
-  gray: "#8E8E93",
+  red: "#CE2029",
+  orange: "#C8651B",
+  yellow: "#B8860B",
+  green: "#2F6B3A",
+  mint: "#2E8B7A",
+  teal: "#1F7A8C",
+  blue: "#285DCB",
+  indigo: "#3B4BA8",
+  purple: "#6E4AA8",
+  pink: "#B83A6B",
+  brown: "#8A6A45",
+  gray: "#6B7785",
 };
 export const NO_LIST_COLOR = LIST_COLORS.gray;
 

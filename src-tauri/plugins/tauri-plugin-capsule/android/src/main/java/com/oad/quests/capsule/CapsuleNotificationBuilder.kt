@@ -16,9 +16,9 @@ internal object CapsuleNotificationBuilder {
     const val CHANNEL_REMINDERS = "quests_reminders"
     const val NOTIFICATION_ID_DAILY = 2002
 
-    private const val COLOR_ACCENT = 0xFF007AFF.toInt()
-    private const val COLOR_DONE = 0xFF34C759.toInt()
-    private const val COLOR_WARNING = 0xFFFF9500.toInt()
+    private const val COLOR_ACCENT = 0xFF285DCB.toInt()
+    private const val COLOR_DONE = 0xFF2F6B3A.toInt()
+    private const val COLOR_WARNING = 0xFFC8651B.toInt()
     private const val MAX_SEGMENTS = 24
 
     private const val REQ_DONE = 301

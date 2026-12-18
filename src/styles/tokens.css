@@ -1,69 +1,100 @@
-/* Apple-style system palette. Light is the default; [data-theme="dark"] switches. */
+/* Omar El-Dardery design system on an Apple-style layout.
+   Cream (light, default) and navy (dark). Build with token names, never raw hex. */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f2f7;
-  --card: #ffffff;
-  --card-2: #f2f2f7;
-  --fill: rgba(120, 120, 128, 0.12);
-  --fill-2: rgba(120, 120, 128, 0.2);
-  --label: #000000;
-  --label-2: rgba(60, 60, 67, 0.6);
-  --label-3: rgba(60, 60, 67, 0.3);
-  --sep: rgba(60, 60, 67, 0.17);
-  --material: rgba(250, 250, 252, 0.72);
-  --material-border: rgba(0, 0, 0, 0.06);
-  --scrim: rgba(0, 0, 0, 0.28);
-  --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  /* brand */
+  --page: #f7f2e8;
+  --surface: #fffcf6;
+  --beige: #eee5d3;
+  --panel: #112940;
+  --on-panel: #f4eee1;
+  --ink: #112940;
+  --muted: #4b5a69;
+  --line: #ded3be;
+  --accent: #285dcb;
+  --on-accent: #fffcf6;
 
-  --tint: #007aff;
-  --blue: #007aff;
-  --red: #ff3b30;
-  --orange: #ff9500;
-  --yellow: #ffcc00;
-  --green: #34c759;
-  --teal: #30b0c7;
-  --indigo: #5856d6;
-  --purple: #af52de;
-  --pink: #ff2d55;
-  --gray: #8e8e93;
-  --gray-dark: #5b5b60;
+  /* roles used by components */
+  --bg: var(--page);
+  --card: var(--surface);
+  --card-2: #f2ebdd;
+  --fill: rgba(17, 41, 64, 0.07);
+  --fill-2: rgba(17, 41, 64, 0.16);
+  --label: var(--ink);
+  --label-2: rgba(17, 41, 64, 0.62);
+  --label-3: rgba(17, 41, 64, 0.32);
+  --sep: rgba(17, 41, 64, 0.13);
+  --material: rgba(255, 252, 246, 0.78);
+  --material-border: rgba(17, 41, 64, 0.08);
+  --scrim: rgba(17, 41, 64, 0.42);
+  --shadow-float: 0 10px 30px rgba(17, 41, 64, 0.14), 0 1px 3px rgba(17, 41, 64, 0.08);
+  --shadow-card: 0 1px 2px rgba(17, 41, 64, 0.05);
+  --pill: var(--surface);
+  --sheet: var(--page);
+
+  --tint: var(--accent);
+  --blue: #285dcb;
+  --red: #ce2029;
+  --orange: #c8651b;
+  --yellow: #b8860b;
+  --green: #2f6b3a;
+  --teal: #1f7a8c;
+  --indigo: #3b4ba8;
+  --purple: #6e4aa8;
+  --pink: #b83a6b;
+  --gray: #6b7785;
+  --gray-dark: #112940;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000;
-  --card: #1c1c1e;
-  --card-2: #2c2c2e;
-  --fill: rgba(118, 118, 128, 0.24);
-  --fill-2: rgba(118, 118, 128, 0.36);
-  --label: #ffffff;
-  --label-2: rgba(235, 235, 245, 0.6);
-  --label-3: rgba(235, 235, 245, 0.3);
-  --sep: rgba(84, 84, 88, 0.55);
-  --material: rgba(37, 37, 40, 0.7);
-  --material-border: rgba(255, 255, 255, 0.08);
-  --scrim: rgba(0, 0, 0, 0.5);
-  --shadow-float: 0 8px 30px rgba(0, 0, 0, 0.5);
-  --shadow-card: none;
+  --page: #0b1724;
+  --surface: #112940;
+  --beige: #1b3350;
+  --panel: #1b3350;
+  --on-panel: #f4eee1;
+  --ink: #f4eee1;
+  --muted: #d3c8b2;
+  --line: #263f57;
+  --accent: #8eb8ff;
+  --on-accent: #0b1724;
 
-  --tint: #0a84ff;
-  --blue: #0a84ff;
-  --red: #ff453a;
-  --orange: #ff9f0a;
-  --yellow: #ffd60a;
-  --green: #30d158;
-  --teal: #40c8e0;
-  --indigo: #5e5ce6;
-  --purple: #bf5af2;
-  --pink: #ff375f;
-  --gray: #8e8e93;
-  --gray-dark: #8e8e93;
+  --bg: var(--page);
+  --card: var(--surface);
+  --card-2: #1b3350;
+  --fill: rgba(244, 238, 225, 0.08);
+  --fill-2: rgba(244, 238, 225, 0.18);
+  --label: var(--ink);
+  --label-2: rgba(244, 238, 225, 0.64);
+  --label-3: rgba(244, 238, 225, 0.32);
+  --sep: rgba(244, 238, 225, 0.12);
+  --material: rgba(17, 41, 64, 0.78);
+  --material-border: rgba(244, 238, 225, 0.08);
+  --scrim: rgba(4, 10, 18, 0.62);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-card: none;
+  --pill: #2e4a6b;
+  --sheet: #0f2236;
+
+  --tint: var(--accent);
+  --blue: #4f7fe0;
+  --red: #e0484f;
+  --orange: #d9813a;
+  --yellow: #c99a2e;
+  --green: #4f9a5c;
+  --teal: #3a95a6;
+  --indigo: #5c6cc8;
+  --purple: #8a68c4;
+  --pink: #cc5a86;
+  --gray: #6f7f91;
+  --gray-dark: #2e4a6b;
 }
 
 :root {
-  --font: "Inter Variable", -apple-system, "SF Pro Text", system-ui, Roboto, sans-serif;
+  --font: "Geist Variable", system-ui, sans-serif;
+  --font-display: "Newsreader Variable", Georgia, serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   --r-sm: 10px;
   --r-md: 12px;
   --r-lg: 22px;
