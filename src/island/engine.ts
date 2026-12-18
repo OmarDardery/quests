@@ -64,6 +64,8 @@ export type IslandAction =
   | { type: "add"; text: string }
   | { type: "update"; task: UpsertTaskPayload }
   | { type: "queue"; queue: QueuedAction[] }
+  | { type: "postpone" }
+  | { type: "share"; text: string; subject?: string }
   | { type: "refresh" };
 
 export interface IslandResult {
@@ -178,8 +180,10 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
 
 const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
-  queue: undefined, refresh: undefined,
+  queue: undefined, refresh: undefined, postpone: undefined, share: "Added",
 };
+
+const URL_RE = /https?:\/\//i;
 
 export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
   const now = new Date(nowMs);
@@ -195,6 +199,34 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       case "queue": r = applyQueue(base, now, a.queue); break;
       case "refresh": r = { state: base, events: [] }; break;
       case "update": r = upsertTask(base, now, a.task); break;
+      case "postpone": {
+        const day = today(base, now);
+        const tomorrow = addDays(day, 1);
+        let moved = 0;
+        for (const t of base.tasks) {
+          if (isRepeating(t) || t.completedAt || !t.date || t.date > day) continue;
+          t.date = tomorrow;
+          moved += 1;
+        }
+        return {
+          state: base,
+          schedule: buildSchedule(base, now),
+          message: moved ? `Moved ${moved} to tomorrow` : "Nothing to move",
+        };
+      }
+      case "share": {
+        const day = today(base, now);
+        const text = a.text.trim();
+        const subject = a.subject?.trim();
+        const head = (subject || text.split(/\r?\n/)[0]).slice(0, 120);
+        const p = parseQuick(head, day, base.lists);
+        const notes = subject || text.includes("\n") || URL_RE.test(text) ? text : "";
+        r = upsertTask(base, now, {
+          id: null, title: p.title, notes, listId: p.listId, date: p.date ?? (p.repeat ? null : day),
+          time: p.time, repeat: p.repeat, subtasks: [],
+        });
+        break;
+      }
       case "add": {
         const day = today(base, now);
         const p = parseQuick(a.text, day, base.lists);

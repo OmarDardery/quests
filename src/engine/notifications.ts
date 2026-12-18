@@ -30,7 +30,7 @@ const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
 
 export function islandSettings(state: AppState): IslandSettings {
   const s = state.settings;
-  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone };
+  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone, style: s.islandStyle };
 }
 
 export function buildSchedule(state: AppState, now: Date): NotificationSchedule {
@@ -81,6 +81,17 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
           body: `${plural(open)} left${state.profile.streakDays > 0 ? ` · ${state.profile.streakDays}-day streak` : ""}`,
         });
       }
+    }
+    // Morning brief and evening check. Their text is written on the phone when they fire, from the day as it is then.
+    const daily = [
+      { on: state.settings.briefEnabled, time: state.settings.briefTime, kind: "brief" as const, title: "Good morning" },
+      { on: state.settings.checkEnabled, time: state.settings.checkTime, kind: "check" as const, title: "Evening check" },
+    ];
+    for (const d of daily) {
+      if (!d.on) continue;
+      const at = instantInCycle(day, d.time, resetHour);
+      if (at === null || at <= nowMs) continue;
+      notices.push({ id: `${d.kind}@${day}`, kind: d.kind, taskId: "", day, atMillis: at, title: d.title, body: `${plural(pool.length)} today` });
     }
   }
   notices.sort((a, b) => a.atMillis - b.atMillis);

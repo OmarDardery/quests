@@ -65,11 +65,35 @@ describe("floating island", () => {
     const off = { ...s, settings: { ...s.settings, islandEnabled: false } };
     expect(buildSchedule(off, NOON).islandEnabled).toBe(false);
   });
-  it("passes the island's alert and auto-hide choices", () => {
+  it("passes the island's alert, auto-hide and style choices", () => {
     const s = makeState(NOON);
-    expect(buildSchedule(s, NOON).island).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false });
+    expect(buildSchedule(s, NOON).island).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
     s.settings.islandAlerts = false;
     s.settings.islandHideWhenDone = true;
-    expect(buildSchedule(s, NOON).island).toEqual({ alerts: false, hideFullscreen: true, hideWhenDone: true });
+    s.settings.islandStyle = "bubble";
+    expect(buildSchedule(s, NOON).island).toEqual({ alerts: false, hideFullscreen: true, hideWhenDone: true, style: "bubble" });
+  });
+});
+
+describe("morning brief and evening check", () => {
+  const of = (s: ReturnType<typeof makeState>, kind: string) => buildSchedule(s, NOON).notices.filter((n) => n.kind === kind);
+  it("schedules a brief each morning, from tomorrow when this morning has passed", () => {
+    const briefs = of(makeState(NOON), "brief");
+    expect(briefs[0]).toMatchObject({ id: "brief@2026-12-17", day: "2026-12-17", atMillis: new Date(2026, 11, 17, 8, 0).getTime(), taskId: "" });
+    expect(briefs).toHaveLength(6);
+  });
+  it("schedules an evening check each day, starting today", () => {
+    const checks = of(makeState(NOON), "check");
+    expect(checks[0]).toMatchObject({ id: "check@2026-12-16", atMillis: new Date(2026, 11, 16, 21, 0).getTime() });
+    expect(checks).toHaveLength(7);
+  });
+  it("follows the chosen times and switches", () => {
+    const s = makeState(NOON);
+    s.settings.briefTime = "06:30";
+    s.settings.checkEnabled = false;
+    expect(of(s, "brief")[0].atMillis).toBe(new Date(2026, 11, 17, 6, 30).getTime());
+    expect(of(s, "check")).toHaveLength(0);
+    s.settings.briefEnabled = false;
+    expect(of(s, "brief")).toHaveLength(0);
   });
 });

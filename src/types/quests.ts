@@ -74,6 +74,14 @@ export interface AppSettings {
   islandHideFullscreen: boolean;
   /** Hide the island once everything due today is done. */
   islandHideWhenDone: boolean;
+  /** Pill under the status bar, or a small bubble on the screen edge. */
+  islandStyle: IslandStyle;
+  /** Morning brief: what today holds, at briefTime (HH:MM). */
+  briefEnabled: boolean;
+  briefTime: string;
+  /** Evening check: what's left, with "move to tomorrow", at checkTime (HH:MM). */
+  checkEnabled: boolean;
+  checkTime: string;
   remindersEnabled: boolean;
   eodWarningEnabled: boolean;
   eodWarningHours: number;
@@ -153,7 +161,7 @@ export interface AgendaDay {
 
 export interface ScheduledNotice {
   id: string;
-  kind: "reminder" | "eod";
+  kind: "reminder" | "eod" | "brief" | "check";
   /** For reminders: the task; for eod: empty. */
   taskId: string;
   day: string;
@@ -162,10 +170,13 @@ export interface ScheduledNotice {
   body: string;
 }
 
+export type IslandStyle = "pill" | "bubble";
+
 export interface IslandSettings {
   alerts: boolean;
   hideFullscreen: boolean;
   hideWhenDone: boolean;
+  style: IslandStyle;
 }
 
 export interface NotificationSchedule {

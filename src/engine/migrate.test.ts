@@ -88,6 +88,9 @@ describe("v5 settings", () => {
   it("defaults the island's alerts and auto-hide for older saves", () => {
     const now = new Date("2026-12-18T12:00:00");
     const v5 = { schemaVersion: 5, profile: { name: "", streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0 }, settings: { dailyResetHour: 4 }, lastDailyCycle: "2026-12-18", tasks: [], lists: [], history: [] };
-    expect(migrate(v5, now).settings).toMatchObject({ islandAlerts: true, islandHideFullscreen: true, islandHideWhenDone: false });
+    expect(migrate(v5, now).settings).toMatchObject({
+      islandAlerts: true, islandHideFullscreen: true, islandHideWhenDone: false, islandStyle: "pill",
+      briefEnabled: true, briefTime: "08:00", checkEnabled: true, checkTime: "21:00",
+    });
   });
 });

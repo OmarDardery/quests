@@ -62,7 +62,7 @@ describe("view: browsing", () => {
     expect(v.overdue[0].dueAt).toBeNull();
   });
   it("carries the island settings", () => {
-    expect(view(demo(), NOON).settings).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false });
+    expect(view(demo(), NOON).settings).toEqual({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
   });
 });
 
@@ -112,6 +112,31 @@ describe("act", () => {
     const s = demo();
     s.lastDailyCycle = "2026-12-15";
     expect(act(s, NOON, { type: "refresh" }).state.lastDailyCycle).toBe("2026-12-16");
+  });
+  it("moves today's open one-offs and overdue ones to tomorrow", () => {
+    const r = act(demo(), NOON, { type: "postpone" });
+    const date = (id: string) => r.state.tasks.find((t) => t.id === id)!.date;
+    expect([date("b"), date("o"), date("later")]).toEqual(["2026-12-17", "2026-12-17", "2026-12-17"]);
+    expect(date("a")).toBe("2026-12-01"); // repeating: untouched
+    expect(r.message).toBe("Moved 2 to tomorrow");
+  });
+  it("leaves finished one-offs where they are", () => {
+    const done = act(demo(), NOON, { type: "complete", id: "b" }).state;
+    expect(act(done, NOON, { type: "postpone" }).state.tasks.find((t) => t.id === "b")!.date).toBe("2026-12-16");
+  });
+  it("turns shared text into a task, keeping long text as notes", () => {
+    const r = act(demo(), NOON, { type: "share", text: "Read this tomorrow https://example.com/a-long-article" });
+    const t = r.state.tasks.find((x) => x.notes.includes("https://example.com/a-long-article"))!;
+    expect(t).toMatchObject({ title: "Read this https://example.com/a-long-article", date: "2026-12-17" });
+    expect(r.message).toBe("Added");
+  });
+  it("uses a shared subject as the title and the text as notes", () => {
+    const r = act(demo(), NOON, { type: "share", text: "Line one\nLine two", subject: "Recipe" });
+    expect(r.state.tasks.find((x) => x.title === "Recipe")).toMatchObject({ notes: "Line one\nLine two", date: "2026-12-16" });
+  });
+  it("titles multi-line shares by their first line", () => {
+    const r = act(demo(), NOON, { type: "share", text: "Groceries\nmilk\neggs" });
+    expect(r.state.tasks.find((x) => x.title === "Groceries")!.notes).toBe("Groceries\nmilk\neggs");
   });
   it("reports errors without throwing", () => {
     const r = act(demo(), NOON, { type: "complete", id: "missing" });
