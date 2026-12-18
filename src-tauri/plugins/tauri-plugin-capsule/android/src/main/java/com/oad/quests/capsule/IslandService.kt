@@ -109,6 +109,17 @@ class IslandService : Service() {
             }
         }
 
+        /**
+         * A reminder (or end-of-day nudge) is due: show it as an island alert if the island can,
+         * and return true; false means post the notification instead.
+         */
+        fun showAlert(context: Context, notice: JSONObject, body: String): Boolean {
+            val svc = instance?.get() ?: return false
+            if (!svc.canAlert()) return false
+            Handler(Looper.getMainLooper()).post { svc.alert(notice, body) }
+            return true
+        }
+
         /** The Quests app is on screen: hide the island so it doesn't cover the app's own header. */
         fun setAppVisible(visible: Boolean) {
             appVisible = visible
@@ -116,7 +127,10 @@ class IslandService : Service() {
         }
     }
 
-    private enum class Mode { PILL, PANEL, EDITOR }
+    private enum class Mode { PILL, PANEL, EDITOR, ALERT }
+    private enum class Tab(val label: String) { TODAY("Today"), UPCOMING("Upcoming"), LISTS("Lists"), SEARCH("Search") }
+
+    private fun isOpen(m: Mode) = m == Mode.PANEL || m == Mode.EDITOR
 
     // ---- Brand colours (navy island in both themes) ----------------------------------------
     private val navy = 0xFF112940.toInt()
@@ -151,6 +165,24 @@ class IslandService : Service() {
     // Editor
     private var editor: EditDraft? = null
 
+    // Browsing
+    private var tab = Tab.TODAY
+    private var selectedList: String? = null
+    private var query = ""
+
+    // Alerts and the pill's countdown
+    private var alertNotice: JSONObject? = null
+    private var alertBody = ""
+    /** Task the pill shows first (after an alert), until done or 30 minutes pass. */
+    private var pinnedId: String? = null
+    private var pinnedUntil = 0L
+    private val endAlert = Runnable { if (mode == Mode.ALERT) switchMode(Mode.PILL) }
+    private val tick = Runnable { if (mode == Mode.PILL) render() }
+
+    // Full-screen detection
+    private var probe: View? = null
+    private var fullscreen = false
+
     // Live panel views, updated in place so typing isn't interrupted.
     private var panelRing: RingView? = null
     private var panelTitle: TextView? = null
@@ -158,6 +190,9 @@ class IslandService : Service() {
     private var panelList: LinearLayout? = null
     private var panelSnack: LinearLayout? = null
     private var panelChips: LinearLayout? = null
+    private var panelTabs: LinearLayout? = null
+    private var panelSearch: View? = null
+    private var panelAdd: View? = null
     private var editorMsg: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -173,6 +208,7 @@ class IslandService : Service() {
         } else {
             startForeground(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY, n)
         }
+        addProbe()
         postRefresh()
     }
 
@@ -186,6 +222,7 @@ class IslandService : Service() {
         instance = null
         main.removeCallbacksAndMessages(null)
         removeWindow()
+        removeProbe()
         // Keep the capsule notification (if enabled) after the island goes away.
         stopForeground(STOP_FOREGROUND_DETACH)
         LiveStore.postCapsule(this)
@@ -222,7 +259,7 @@ class IslandService : Service() {
     private fun agendaModel(): IslandModel? {
         val view = LiveStore.dayView(this) ?: return null
         val label = SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
-        return IslandModel.fromAgenda(view, LiveStore.streakDays(this), label)
+        return IslandModel.fromAgenda(view, LiveStore.streakDays(this), label, LiveStore.islandPrefs(this))
     }
 
     /** Engine thread: fold Done/Add taps from notifications into the island's state. */
@@ -325,6 +362,7 @@ class IslandService : Service() {
     private fun refreshSnack() {
         when (mode) {
             Mode.PILL -> render()
+            Mode.ALERT -> Unit
             Mode.PANEL -> fillSnack()
             Mode.EDITOR -> editorMsg?.let {
                 it.text = snack.orEmpty()
@@ -377,7 +415,7 @@ class IslandService : Service() {
         root?.let { return it }
         val r = IslandRoot(this)
         try {
-            wm.addView(r, params(mode != Mode.PILL))
+            wm.addView(r, params(isOpen(mode)))
         } catch (_: Throwable) {
             // Permission revoked between checks.
             stopSelf()
@@ -408,6 +446,9 @@ class IslandService : Service() {
         panelList = null
         panelSnack = null
         panelChips = null
+        panelTabs = null
+        panelSearch = null
+        panelAdd = null
         editorMsg = null
     }
 
@@ -432,7 +473,13 @@ class IslandService : Service() {
         pendingRender = false
         val m = model
         val now = System.currentTimeMillis()
-        val hidden = m != null && (LiveStore.islandHiddenDay(this) == m.day || LiveStore.islandHiddenUntil(this) > now)
+        main.removeCallbacks(tick)
+        val hidden = m != null && mode == Mode.PILL && (
+            LiveStore.islandHiddenDay(this) == m.day ||
+                LiveStore.islandHiddenUntil(this) > now ||
+                (m.prefs.hideFullscreen && fullscreen) ||
+                (m.prefs.hideWhenDone && m.clear && snack == null)
+            )
         if (appVisible || m == null || hidden || !canDraw(this)) {
             mode = Mode.PILL
             editor = null
@@ -445,6 +492,11 @@ class IslandService : Service() {
                 r.removeAllViews()
                 clearPanelRefs()
                 r.addView(buildPill(m))
+                scheduleTick(m)
+            }
+            Mode.ALERT -> if (r.childCount == 0) {
+                val n = alertNotice
+                if (n != null) r.addView(buildAlert(n, m)) else switchMode(Mode.PILL)
             }
             Mode.PANEL -> if (panelList == null || r.childCount == 0) {
                 r.removeAllViews()
@@ -469,17 +521,21 @@ class IslandService : Service() {
     private fun switchMode(to: Mode) {
         val r = root
         if (to == mode && r != null && r.childCount > 0) return
-        val wasOpen = mode != Mode.PILL
+        val wasOpen = isOpen(mode)
         mode = to
         if (to != Mode.EDITOR) editor = null
+        if (to != Mode.ALERT) {
+            alertNotice = null
+            main.removeCallbacks(endAlert)
+        }
         r?.let {
             hideKeyboard(it)
             it.removeAllViews()
         }
         clearPanelRefs()
-        if (wasOpen != (to != Mode.PILL)) setWindowOpen(to != Mode.PILL)
+        if (wasOpen != isOpen(to)) setWindowOpen(isOpen(to))
         render()
-        if (to != Mode.PILL) root?.getChildAt(0)?.let { v ->
+        if (isOpen(to)) root?.getChildAt(0)?.let { v ->
             v.alpha = 0f
             v.translationY = dp(6f).toFloat()
             v.animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator()).start()
@@ -487,10 +543,14 @@ class IslandService : Service() {
     }
 
     private fun expand() {
-        if (mode != Mode.PILL) return
+        if (isOpen(mode)) return
         val r = root ?: return
         Haptics.perform(r, "light")
         showDone = false
+        tab = Tab.TODAY
+        selectedList = null
+        alertNotice = null
+        main.removeCallbacks(endAlert)
         mode = Mode.PANEL
         r.removeAllViews()
         clearPanelRefs()
@@ -509,7 +569,7 @@ class IslandService : Service() {
     }
 
     private fun collapse() {
-        if (mode == Mode.PILL) return
+        if (!isOpen(mode)) return
         val r = root ?: return
         hideKeyboard(r)
         val panel = r.getChildAt(0)
@@ -560,7 +620,9 @@ class IslandService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun buildPill(m: IslandModel): View {
         val cursor = LiveStore.cursor(this)
-        val cur = m.current(cursor)
+        val pinned = pinnedId?.takeIf { System.currentTimeMillis() < pinnedUntil }?.let { id -> m.queue.firstOrNull { it.id == id } }
+        if (pinned == null) pinnedId = null
+        val cur = pinned ?: m.current(cursor)
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -582,13 +644,21 @@ class IslandService : Service() {
                 pill.addView(text("Undo", 13f, accent, bold = true))
             }
         } else {
+            val countdown = cur?.dueAt?.let { countdown(it) }
             label = when {
+                countdown != null -> countdown
                 m.open.isNotEmpty() -> "${m.open.size} left"
                 m.overdue.isNotEmpty() -> "${m.overdue.size} overdue"
                 m.total == 0 -> "Nothing due"
                 else -> "All done"
             }
-            pill.addView(text(label, 13f, if (m.open.isEmpty() && m.overdue.isNotEmpty()) late else cream, bold = true))
+            val labelColor = when {
+                countdown != null && countdown.endsWith("late") -> late
+                countdown != null -> accent
+                m.open.isEmpty() && m.overdue.isNotEmpty() -> late
+                else -> cream
+            }
+            pill.addView(text(label, 13f, labelColor, bold = true))
             if (cur != null) {
                 pill.addView(text("  ·  ", 13f, creamMuted))
                 pill.addView(text(cur.title, 13f, creamMuted).apply {
@@ -708,6 +778,186 @@ class IslandService : Service() {
         }
     }
 
+    // ---- Countdown ---------------------------------------------------------------------------
+
+    /** "in 25 min", "Now", "15 min late" for a task due within the hour (or up to 3 h late); else null. */
+    private fun countdown(dueAt: Long, now: Long = System.currentTimeMillis()): String? {
+        val min = Math.floorDiv(dueAt - now, 60_000L)
+        return when {
+            min in 1L..60L -> "in $min min"
+            min == 0L || min == -1L -> "Now"
+            min in -59L..-2L -> "${-min} min late"
+            min in -180L..-60L -> "${-min / 60} h late"
+            else -> null
+        }
+    }
+
+    /** Re-render the pill at the next minute while a countdown could change. */
+    private fun scheduleTick(m: IslandModel) {
+        val now = System.currentTimeMillis()
+        val soon = m.queue.any { t -> t.dueAt?.let { it - now in -3 * HOUR..HOUR + 60_000 } == true }
+        if (!soon) return
+        main.postDelayed(tick, 60_000L - now % 60_000L + 250)
+    }
+
+    // ---- Alerts ------------------------------------------------------------------------------
+
+    /** Alerts need a visible, unlocked screen, the app in the background and the island allowed. */
+    fun canAlert(): Boolean {
+        val m = model
+        val prefs = m?.prefs ?: LiveStore.islandPrefs(this)
+        if (!alive || appVisible || !prefs.alerts || !canDraw(this)) return false
+        if (prefs.hideFullscreen && fullscreen) return false
+        if (m != null && LiveStore.islandHiddenDay(this) == m.day) return false
+        if (isOpen(mode)) return false // the user is in the island already: a notification won't interrupt
+        val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val keyguard = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
+        return power.isInteractive && !keyguard.isKeyguardLocked
+    }
+
+    private fun alert(notice: JSONObject, body: String) {
+        if (!alive) return
+        alertNotice = notice
+        alertBody = body
+        notice.optString("taskId").takeIf { it.isNotEmpty() }?.let {
+            pinnedId = it
+            pinnedUntil = System.currentTimeMillis() + 30 * 60_000L
+        }
+        root?.let { r ->
+            r.removeAllViews()
+            clearPanelRefs()
+        }
+        mode = Mode.ALERT
+        render()
+        main.removeCallbacks(endAlert)
+        main.postDelayed(endAlert, 12_000L)
+        root?.let { r ->
+            Haptics.perform(r, "heavy")
+            r.getChildAt(0)?.let { v ->
+                v.translationY = -dp(40f).toFloat()
+                v.alpha = 0f
+                v.animate().translationY(0f).alpha(1f).setInterpolator(OvershootInterpolator(1.2f)).setDuration(360).start()
+            }
+        }
+        playSound()
+    }
+
+    /** The default notification sound, only when the ringer is on. */
+    private fun playSound() {
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+            if (audio.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            android.media.RingtoneManager.getRingtone(this, uri)?.play()
+        } catch (_: Throwable) { }
+    }
+
+    private fun buildAlert(n: JSONObject, m: IslandModel): View {
+        val card = card().apply { setPadding(dp(16f), dp(14f), dp(16f), dp(14f)) }
+        val eod = n.optString("kind") == "eod"
+        val taskId = n.optString("taskId")
+        val task = if (eod) null else m.find(taskId)
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(RingView(this, progressOf(m), accent), LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(10f) })
+        top.addView(text(if (eod) "Before the day ends" else "Reminder" + (task?.time?.let { " · $it" } ?: ""), 12f, accent, bold = true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(text("✕", 15f, creamMuted).apply {
+            setPadding(dp(10f), dp(2f), dp(4f), dp(2f))
+            contentDescription = "Dismiss"
+            setOnClickListener { v ->
+                Haptics.perform(v, "light")
+                switchMode(Mode.PILL)
+            }
+        })
+        card.addView(top)
+
+        val title = if (eod) alertBody else n.optString("title").ifEmpty { task?.title.orEmpty() }
+        card.addView(text(title, 19f, cream, bold = true, serif = true).apply {
+            isSingleLine = false
+            maxLines = 3
+            setPadding(0, dp(8f), 0, 0)
+        })
+        val sub = if (eod) "" else n.optString("body").ifEmpty { task?.listName.orEmpty() }
+        if (sub.isNotEmpty() && sub != title) card.addView(text(sub, 13f, creamMuted).apply { isSingleLine = false; maxLines = 2 })
+
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        if (!eod && taskId.isNotEmpty() && task?.done != true) {
+            buttons.addView(chip("Done", selected = true, big = true) {
+                switchMode(Mode.PILL)
+                root?.let { Haptics.perform(it, "success") }
+                perform(JSONObject().put("type", "complete").put("id", taskId), undoable = true)
+            })
+            buttons.addView(chip("Snooze 1 h", big = true) {
+                LiveStore.snooze(this, n)
+                switchMode(Mode.PILL)
+                showSnack("Snoozed for an hour", withUndo = false)
+            })
+        }
+        buttons.addView(chip(if (eod) "See today" else "Open", big = true) { expand() })
+        card.addView(buttons, fullWidth(top = 12f))
+        card.setOnClickListener { main.removeCallbacks(endAlert) } // touching it keeps it up
+
+        return FrameLayout(this).apply {
+            setPadding(dp(10f), dp(4f), dp(10f), dp(16f))
+            clipToPadding = false
+            val w = minOf(resources.displayMetrics.widthPixels - dp(20f), dp(440f))
+            addView(card, FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    // ---- Full-screen detection ----------------------------------------------------------------
+
+    /**
+     * A 1-pixel, untouchable window that only listens to the system bars: when the status bar is
+     * hidden, a full-screen app (video, game) is showing and the pill steps aside.
+     */
+    @Suppress("DEPRECATION")
+    private fun addProbe() {
+        if (probe != null || !canDraw(this)) return
+        val v = View(this)
+        val lp = WindowManager.LayoutParams(
+            1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSPARENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            title = "Quests island probe"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            v.setOnApplyWindowInsetsListener { _, insets ->
+                setFullscreen(!insets.isVisible(android.view.WindowInsets.Type.statusBars()))
+                insets
+            }
+        } else {
+            v.setOnSystemUiVisibilityChangeListener { vis ->
+                setFullscreen(vis and View.SYSTEM_UI_FLAG_FULLSCREEN != 0)
+            }
+        }
+        try {
+            wm.addView(v, lp)
+            probe = v
+        } catch (_: Throwable) { }
+    }
+
+    private fun removeProbe() {
+        probe?.let { try { wm.removeViewImmediate(it) } catch (_: Throwable) { } }
+        probe = null
+    }
+
+    private fun setFullscreen(value: Boolean) {
+        if (value == fullscreen) return
+        fullscreen = value
+        if (mode == Mode.PILL) main.post { render() }
+    }
+
     // ---- Panel -------------------------------------------------------------------------------
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
@@ -744,6 +994,23 @@ class IslandService : Service() {
         head.addView(iconButton(R.drawable.ic_island_up, "Close") { collapse() }, LinearLayout.LayoutParams(dp(36f), dp(36f)).apply { marginStart = dp(6f) })
         card.addView(head)
 
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
+            background = rounded(navyRaised, dp(18f).toFloat())
+            visibility = if (m.full) View.VISIBLE else View.GONE
+        }
+        card.addView(tabs, fullWidth(top = 12f))
+
+        val search = field("Search all tasks", query, sp = 15f).apply {
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            addTextChangedListener(watcher {
+                query = it
+                model?.let { mm -> fillList(mm) }
+            })
+        }
+        card.addView(search, fullWidth(top = 10f))
+
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = MaxHeightScrollView(this, (resources.displayMetrics.heightPixels * 0.42f).toInt()).apply {
             isVerticalScrollBarEnabled = false
@@ -761,7 +1028,8 @@ class IslandService : Service() {
         }
         card.addView(snackRow, fullWidth(top = 8f))
 
-        card.addView(addRow(m), fullWidth(top = 10f))
+        val add = addRow(m)
+        card.addView(add, fullWidth(top = 10f))
         val chipsRow = chipRow(card)
 
         panelRing = ring
@@ -770,6 +1038,9 @@ class IslandService : Service() {
         panelList = list
         panelSnack = snackRow
         panelChips = chipsRow
+        panelTabs = tabs
+        panelSearch = search
+        panelAdd = add
         fillPanel(m)
         fillChips()
         return frame(card)
@@ -788,8 +1059,137 @@ class IslandService : Service() {
             if (m.total > 0) append(" · ${m.done} of ${m.total} done")
             if (m.streak > 0) append(" · ${m.streak}-day streak")
         }
+        fillTabs(m)
+        fillList(m)
+        fillSnack()
+    }
+
+    private fun fillTabs(m: IslandModel) {
+        val tabs = panelTabs ?: return
+        tabs.removeAllViews()
+        Tab.values().forEach { t ->
+            val on = t == tab
+            tabs.addView(text(t.label, 13f, if (on) navy else cream, bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(7f), 0, dp(7f))
+                background = if (on) rounded(accent, dp(15f).toFloat()) else null
+                contentDescription = "${t.label} tab" + if (on) ", selected" else ""
+                setOnClickListener {
+                    if (tab == t) return@setOnClickListener
+                    Haptics.perform(it, "selection")
+                    tab = t
+                    selectedList = null
+                    model?.let { mm -> fillTabs(mm); fillList(mm) }
+                    if (t == Tab.SEARCH) panelSearch?.let { s -> s.requestFocus(); showKeyboard(s) } else root?.let { r -> hideKeyboard(r) }
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val search = tab == Tab.SEARCH
+        panelSearch?.visibility = if (search) View.VISIBLE else View.GONE
+        panelAdd?.visibility = if (search) View.GONE else View.VISIBLE
+        if (search) panelChips?.visibility = View.GONE else fillChips()
+    }
+
+    private fun fillList(m: IslandModel) {
         val list = panelList ?: return
         list.removeAllViews()
+        when (tab) {
+            Tab.TODAY -> fillToday(m, list)
+            Tab.UPCOMING -> fillUpcoming(m, list)
+            Tab.LISTS -> fillLists(m, list)
+            Tab.SEARCH -> fillSearch(m, list)
+        }
+    }
+
+    private fun empty(list: LinearLayout, message: String) {
+        list.addView(text(message, 14f, creamMuted).apply {
+            isSingleLine = false
+            setPadding(0, dp(14f), 0, dp(6f))
+        })
+    }
+
+    private fun fillUpcoming(m: IslandModel, list: LinearLayout) {
+        var any = false
+        m.upcoming.forEach { d ->
+            val open = d.tasks.filter { !it.done }
+            if (open.isEmpty()) return@forEach
+            any = true
+            list.addView(sectionLabel(d.label, creamMuted))
+            open.forEach { list.addView(taskRow(m, it, checkable = m.checkable(it))) }
+        }
+        if (m.undated.isNotEmpty()) {
+            any = true
+            list.addView(sectionLabel("No date", creamMuted))
+            m.undated.forEach { list.addView(taskRow(m, it, checkable = true)) }
+        }
+        if (!any) empty(list, "Nothing planned for the next 7 days.")
+    }
+
+    private fun fillLists(m: IslandModel, list: LinearLayout) {
+        val sel = selectedList
+        if (sel == null) {
+            if (m.lists.isEmpty()) {
+                empty(list, "No lists yet. Make them in the app.")
+                return
+            }
+            val noList = m.all.count { it.listId == null && !it.done }
+            val rows: List<Triple<String, IslandList?, Int>> = m.lists.map { Triple(it.id, it, it.count) } + listOf(Triple("", null, noList))
+            rows.forEach { (id, l, count) ->
+                if (l == null && count == 0) return@forEach
+                list.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(2f), dp(12f), dp(2f), dp(12f))
+                    addView(View(this@IslandService).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(l?.color ?: creamMuted)
+                        }
+                    }, LinearLayout.LayoutParams(dp(12f), dp(12f)).apply { marginEnd = dp(12f) })
+                    addView(text(l?.name ?: "No list", 15f, cream), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(text(if (count == 0) "" else "$count  ›", 13f, creamMuted))
+                    contentDescription = "${l?.name ?: "No list"}, $count open"
+                    setOnClickListener {
+                        Haptics.perform(it, "selection")
+                        selectedList = id
+                        model?.let { mm -> fillList(mm) }
+                    }
+                })
+            }
+            return
+        }
+        val l = m.lists.firstOrNull { it.id == sel }
+        list.addView(text("‹  ${l?.name ?: "No list"}", 15f, accent, bold = true).apply {
+            setPadding(0, dp(10f), 0, dp(6f))
+            contentDescription = "Back to all lists"
+            setOnClickListener {
+                Haptics.perform(it, "selection")
+                selectedList = null
+                model?.let { mm -> fillList(mm) }
+            }
+        })
+        val tasks = m.all.filter { (it.listId ?: "") == sel && !it.done }
+        if (tasks.isEmpty()) empty(list, "Nothing open in this list.")
+        tasks.forEach { list.addView(taskRow(m, it, checkable = m.checkable(it), showDate = true)) }
+    }
+
+    private fun fillSearch(m: IslandModel, list: LinearLayout) {
+        val q = query.trim().lowercase(Locale.getDefault())
+        if (q.isEmpty()) {
+            empty(list, "Search titles, notes and lists.")
+            return
+        }
+        val hits = m.all.filter {
+            it.title.lowercase(Locale.getDefault()).contains(q) ||
+                it.notes.lowercase(Locale.getDefault()).contains(q) ||
+                it.listName.lowercase(Locale.getDefault()).contains(q)
+        }.sortedBy { it.done }.take(40)
+        if (hits.isEmpty()) empty(list, "No tasks match “${query.trim()}”.")
+        hits.forEach { list.addView(taskRow(m, it, checkable = m.checkable(it), showDate = true, subtasks = false)) }
+    }
+
+    private fun fillToday(m: IslandModel, list: LinearLayout) {
+        val allDone = m.open.isEmpty() && m.total > 0
         if (m.overdue.isNotEmpty()) {
             list.addView(sectionLabel("Overdue", late))
             m.overdue.forEach { list.addView(taskRow(m, it)) }
@@ -805,12 +1205,11 @@ class IslandService : Service() {
                 setOnClickListener {
                     Haptics.perform(it, "selection")
                     showDone = !showDone
-                    model?.let { mm -> fillPanel(mm) }
+                    model?.let { mm -> fillList(mm) }
                 }
             })
             if (showDone) m.finished.forEach { list.addView(taskRow(m, it)) }
         }
-        fillSnack()
     }
 
     private fun sectionLabel(value: String, color: Int) = text(value.uppercase(Locale.getDefault()), 11f, color, bold = true).apply {
@@ -834,7 +1233,7 @@ class IslandService : Service() {
         })
     }
 
-    private fun taskRow(m: IslandModel, task: IslandTask): View {
+    private fun taskRow(m: IslandModel, task: IslandTask, checkable: Boolean = true, showDate: Boolean = false, subtasks: Boolean = true): View {
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -859,6 +1258,8 @@ class IslandService : Service() {
             val start = meta.length
             meta.append(task.dateLabel)
             meta.setSpan(ForegroundColorSpan(late), start, meta.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else if (showDate && task.repeat == null && task.dateLabel.isNotEmpty()) {
+            meta.append(task.dateLabel)
         }
         task.time?.let {
             sep()
@@ -895,6 +1296,9 @@ class IslandService : Service() {
                 perform(JSONObject().put("type", "uncomplete").put("id", task.id))
             }
             check.contentDescription = "Mark ${task.title} not done"
+        } else if (!checkable) {
+            // A repeating task that isn't due today: edit it, but there's nothing to tick yet.
+            check.visibility = View.INVISIBLE
         } else {
             check.setOnClickListener {
                 if (check.checked) return@setOnClickListener
@@ -908,7 +1312,7 @@ class IslandService : Service() {
                 }
             }
             check.contentDescription = "Complete ${task.title}"
-            task.subtasks.take(8).forEach { s -> outer.addView(subRow(task, s)) }
+            if (subtasks) task.subtasks.take(8).forEach { s -> outer.addView(subRow(task, s)) }
         }
         row.setOnClickListener {
             Haptics.perform(it, "selection")
@@ -1433,7 +1837,7 @@ class IslandService : Service() {
     @SuppressLint("ViewConstructor")
     private inner class IslandRoot(context: Context) : FrameLayout(context) {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            if (mode != Mode.PILL && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (isOpen(mode) && event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (event.action == KeyEvent.ACTION_UP) {
                     if (mode == Mode.EDITOR) switchMode(Mode.PANEL) else collapse()
                 }
@@ -1444,7 +1848,7 @@ class IslandService : Service() {
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (mode != Mode.PILL && (event.action == MotionEvent.ACTION_OUTSIDE || event.action == MotionEvent.ACTION_DOWN)) {
+            if (isOpen(mode) && (event.action == MotionEvent.ACTION_OUTSIDE || event.action == MotionEvent.ACTION_DOWN)) {
                 collapse()
                 return true
             }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 — 2026-12-18
+
+- **Tabs in the island:** Today, Upcoming (the next 7 days and tasks with no date), Lists (open any list) and Search (titles, notes and lists). Edit or tick off from any of them.
+- **Reminders in the island.** When a reminder is due, the island drops open with the task and **Done**, **Snooze 1 h** and **Open**, then folds back after 12 seconds and keeps that task on the pill for half an hour. The end-of-day nudge works the same way. If the island can't show (screen locked, app open, island hidden for the day, full-screen app), you get the notification as before. Turn it off in Settings → Notifications.
+- **Live countdown on the pill:** "in 25 min · Call mum", "Now", "15 min late", updated every minute.
+- **Auto-hide:** the island steps aside in full-screen apps (videos, games), and can hide once everything is done (Settings → Notifications).
+
 ## 1.2.0 — 2026-12-18
 
 - **The whole app in the floating island.** The island now runs the app's own engine, so everything it does follows the same rules as the app, even when the app is closed for days.

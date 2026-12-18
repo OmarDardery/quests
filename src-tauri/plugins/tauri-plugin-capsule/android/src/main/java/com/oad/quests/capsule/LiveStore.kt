@@ -221,6 +221,8 @@ internal object LiveStore {
     fun cursor(context: Context): Int = prefs(context).getInt(KEY_CURSOR, 0)
     fun setCursor(context: Context, value: Int) { prefs(context).edit().putInt(KEY_CURSOR, value.coerceAtLeast(0)).apply() }
 
+    fun islandPrefs(context: Context): IslandPrefs = IslandPrefs.from(load(context)?.optJSONObject("island"))
+
     fun capsuleEnabled(context: Context): Boolean = load(context)?.optBoolean("capsuleEnabled", true) ?: false
     fun islandEnabled(context: Context): Boolean = load(context)?.optBoolean("islandEnabled", true) ?: false
 

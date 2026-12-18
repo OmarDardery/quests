@@ -16,6 +16,8 @@ internal data class IslandTask(
     val date: String?,
     val dateLabel: String,
     val time: String?,
+    /** When it is due on the day shown, for the countdown. */
+    val dueAt: Long?,
     val repeat: JSONObject?,
     val repeatLabel: String,
     val subtasks: List<IslandSub>,
@@ -23,7 +25,20 @@ internal data class IslandTask(
     val overdue: Boolean,
 )
 
-internal data class IslandList(val id: String, val name: String, val color: Int)
+internal data class IslandList(val id: String, val name: String, val color: Int, val count: Int)
+
+internal data class IslandDay(val day: String, val label: String, val tasks: List<IslandTask>)
+
+/** The island's own settings, from the app. */
+internal data class IslandPrefs(val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean) {
+    companion object {
+        fun from(o: JSONObject?) = IslandPrefs(
+            alerts = o?.optBoolean("alerts", true) ?: true,
+            hideFullscreen = o?.optBoolean("hideFullscreen", true) ?: true,
+            hideWhenDone = o?.optBoolean("hideWhenDone", false) ?: false,
+        )
+    }
+}
 
 /**
  * What the island shows. [full] means it came from the engine, so editing works; otherwise it was
@@ -39,8 +54,18 @@ internal data class IslandModel(
     val open: List<IslandTask>,
     val finished: List<IslandTask>,
     val lists: List<IslandList>,
+    val upcoming: List<IslandDay>,
+    val undated: List<IslandTask>,
+    val all: List<IslandTask>,
+    val prefs: IslandPrefs,
     val full: Boolean,
 ) {
+    /** Can be ticked off now: one-offs any time, repeating tasks only when due today. */
+    fun checkable(t: IslandTask): Boolean = !t.done && (t.repeat == null || open.any { it.id == t.id } || overdue.any { it.id == t.id })
+
+    /** Nothing left to do today. */
+    val clear: Boolean get() = open.isEmpty() && overdue.isEmpty()
+
     /** Tasks the pill cycles through: today's open ones, then overdue. */
     val queue: List<IslandTask> get() = open + overdue
 
@@ -67,6 +92,7 @@ internal data class IslandModel(
                     date = str(o, "date"),
                     dateLabel = o.optString("dateLabel"),
                     time = str(o, "time"),
+                    dueAt = if (o.isNull("dueAt") || !o.has("dueAt")) null else o.optLong("dueAt"),
                     repeat = o.optJSONObject("repeat"),
                     repeatLabel = o.optString("repeatLabel"),
                     subtasks = (0 until subs.length()).mapNotNull { subs.optJSONObject(it) }
@@ -90,14 +116,21 @@ internal data class IslandModel(
                 open = tasks(v.optJSONArray("open"), false),
                 finished = tasks(v.optJSONArray("done"), false),
                 lists = (0 until lists.length()).mapNotNull { lists.optJSONObject(it) }
-                    .map { IslandList(it.optString("id"), it.optString("name"), color(it.optString("color"))) },
+                    .map { IslandList(it.optString("id"), it.optString("name"), color(it.optString("color")), it.optInt("count")) },
+                upcoming = (v.optJSONArray("upcoming") ?: JSONArray()).let { arr ->
+                    (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                        .map { IslandDay(it.optString("day"), it.optString("label"), tasks(it.optJSONArray("tasks"), false)) }
+                },
+                undated = tasks(v.optJSONArray("undated"), false),
+                all = tasks(v.optJSONArray("all"), false),
+                prefs = IslandPrefs.from(v.optJSONObject("settings")),
                 full = true,
             )
         }
 
-        fun fromAgenda(view: DayView, streak: Int, dateLabel: String): IslandModel {
+        fun fromAgenda(view: DayView, streak: Int, dateLabel: String, prefs: IslandPrefs): IslandModel {
             fun shape(t: AgendaTask) = IslandTask(
-                t.id, t.title, "", null, t.listName, t.color, view.day, "Today", t.time, null, "", emptyList(), t.done, false
+                t.id, t.title, "", null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), t.done, false
             )
             return IslandModel(
                 day = view.day,
@@ -109,6 +142,10 @@ internal data class IslandModel(
                 open = view.open.map(::shape),
                 finished = view.items.filter { it.done }.map(::shape),
                 lists = emptyList(),
+                upcoming = emptyList(),
+                undated = emptyList(),
+                all = emptyList(),
+                prefs = prefs,
                 full = false,
             )
         }

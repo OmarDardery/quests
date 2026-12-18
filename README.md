@@ -7,7 +7,7 @@ Android-first app built with Tauri 2 and React. It works offline, keeps everythi
 
 | Area | What you get |
 |---|---|
-| **Floating island** | The app, over every app. The pill shows "3 left · Dishes": swipe right to finish it, left for the next, up to hide for an hour, long-press to hide for the day. Tap it for today (overdue, subtasks, undo), quick add with live chips, and a full task editor (date, time, repeat, list, subtasks, delete). Runs the app's own engine, so it works for days with the app closed. Needs "Display over other apps" |
+| **Floating island** | The app, over every app. The pill shows "3 left · Dishes": swipe right to finish it, left for the next, up to hide for an hour, long-press to hide for the day. Tap it for today (overdue, subtasks, undo), quick add with live chips, and a full task editor (date, time, repeat, list, subtasks, delete). Tabs for Upcoming, Lists and Search. Reminders drop the island open with Done and Snooze; the pill counts down to the next timed task; it hides in full-screen apps. Runs the app's own engine, so it works for days with the app closed. Needs "Display over other apps" |
 | **Status-bar capsule** | What's left today, next to the clock (Android 16 Live Update; a plain notification on 8–15). **Done** ticks off the task shown, **Next** skips to another, **Add** lets you type a new task. Works for 7 days without opening the app |
 | **Reminders** | At a task's time, with **Done** and **Snooze 1 h**, plus an optional end-of-day nudge if tasks are still open. Exact alarms, re-armed after a reboot |
 | **Lists** | Your own lists (Chores, Routine, Study… any name, colour and icon). Smart lists: Today, Scheduled, All, Repeating |
