@@ -1,21 +1,21 @@
 import { AiRequest } from "../components/AiAssistSheet";
-import { Game } from "../hooks/useGame";
-import { Campaign, IrlReward, Quest, QuestKind } from "../types/quests";
+import { TaskDefaults } from "../components/TaskEditor";
+import { TaskHandlers } from "../components/TaskCard";
+import { AppModel } from "../hooks/useApp";
+import { Project, Task } from "../types/quests";
 
 export interface ViewCtx {
-  game: Game;
+  app: AppModel;
   today: string;
-  openMission: (q: Quest | null, defaults?: Partial<{ kind: QuestKind; campaignId: string | null; dueDate: string | null }>) => void;
-  openCampaign: (c: Campaign | null) => void;
-  openReward: (r: IrlReward | null) => void;
+  openTask: (t: Task | null, defaults?: Partial<TaskDefaults>) => void;
+  openProject: (p: Project | null) => void;
   openAi: (r: AiRequest) => void;
   openHelp: () => void;
-  startFocus: (q: Quest | null, minutes?: number) => void;
-  missionHandlers: {
-    onComplete: (id: string) => void;
-    onStep: (id: string, delta: number) => void;
-    onToggleObjective: (questId: string, subId: string) => void;
-    onFocus: (q: Quest) => void;
-    onEdit: (q: Quest) => void;
-  };
+  taskHandlers: TaskHandlers;
+}
+
+/** "Mon 21 Dec" style label for a YYYY-MM-DD day. */
+export function shortDate(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }

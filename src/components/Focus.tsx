@@ -1,5 +1,5 @@
-import { Check, ChevronDown, Pause, Play, Square } from "lucide-react";
-import { FocusSession, Quest } from "../types/quests";
+import { ChevronDown, Pause, Play, Square } from "lucide-react";
+import { FocusSession, Task } from "../types/quests";
 
 export function formatMmSs(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
@@ -14,15 +14,15 @@ export function formatMmSs(totalSeconds: number): string {
 interface OverlayProps {
   session: FocusSession | null;
   open: boolean;
-  quest: Quest | null;
+  task: Task | null;
   onMinimize: () => void;
   onTogglePause: () => void;
   onComplete: () => void;
   onStop: () => void;
-  onToggleObjective: (questId: string, subId: string) => void;
+  onToggleChecklist: (taskId: string, itemId: string) => void;
 }
 
-export function FocusOverlay({ session, open, quest, onMinimize, onTogglePause, onComplete, onStop, onToggleObjective }: OverlayProps) {
+export function FocusOverlay({ session, open, task, onMinimize, onTogglePause, onComplete, onStop, onToggleChecklist }: OverlayProps) {
   if (!session || !open) return null;
   const R = 46;
   const C = 2 * Math.PI * R;
@@ -33,12 +33,12 @@ export function FocusOverlay({ session, open, quest, onMinimize, onTogglePause, 
         <button type="button" className="btn btn--sm btn--quiet" onClick={onMinimize}>
           <ChevronDown size={16} /> Minimize
         </button>
-        <span className="eyebrow">{session.isPaused ? "Paused" : "Focus op in progress"}</span>
+        <span className="label">{session.isPaused ? "Paused" : "Focus"}</span>
       </div>
 
       <div className="focus-ring">
         <svg viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r={R} fill="none" stroke="var(--surface-3)" strokeWidth="3" />
+          <circle cx="50" cy="50" r={R} fill="none" stroke="var(--line)" strokeWidth="3" />
           <circle
             cx="50"
             cy="50"
@@ -49,41 +49,39 @@ export function FocusOverlay({ session, open, quest, onMinimize, onTogglePause, 
             strokeLinecap="round"
             strokeDasharray={C}
             strokeDashoffset={C * (1 - done)}
-            style={{ transition: "stroke-dashoffset 1s linear", filter: "drop-shadow(0 0 6px var(--accent-glow))" }}
+            style={{ transition: "stroke-dashoffset 1s linear" }}
           />
         </svg>
         <div className="focus-ring__label">
           <span className="focus-ring__time" role="timer">
             {formatMmSs(session.remainingSeconds)}
           </span>
-          <span className="faint">of {Math.round(session.totalSeconds / 60)} min</span>
+          <span className="label">of {Math.round(session.totalSeconds / 60)} min</span>
         </div>
       </div>
 
       <div style={{ textAlign: "center" }}>
-        <div className="display" style={{ fontSize: 24 }}>
+        <div className="h2">
           {session.title}
         </div>
       </div>
 
-      {quest && quest.subObjectives.length > 0 && (
-        <div className="card" style={{ marginTop: 18 }}>
-          <div className="objectives" style={{ marginTop: 0 }}>
-            {quest.subObjectives.map((o) => (
-              <button key={o.id} type="button" className="objective" data-on={o.completed} onClick={() => onToggleObjective(quest.id, o.id)}>
-                <span className="objective__box">
-                  <Check size={12} strokeWidth={3.5} />
-                </span>
-                {o.title}
-              </button>
-            ))}
-          </div>
-        </div>
+      {task && task.checklist.length > 0 && (
+        <ul className="checklist card" style={{ marginTop: 18 }}>
+          {task.checklist.map((c) => (
+            <li key={c.id}>
+              <label>
+                <input type="checkbox" checked={c.done} onChange={() => onToggleChecklist(task.id, c.id)} />
+                <span>{c.title}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
       )}
 
       <div style={{ flex: 1 }} />
       <div className="row" style={{ gap: 10 }}>
-        <button type="button" className="btn btn--icon" style={{ width: 54, height: 54 }} onClick={onStop} aria-label="Abort session">
+        <button type="button" className="btn btn--icon" style={{ width: 54, height: 54 }} onClick={onStop} aria-label="Stop timer">
           <Square size={18} />
         </button>
         <button type="button" className="btn" style={{ flex: 1, height: 54 }} onClick={onTogglePause}>
@@ -91,7 +89,7 @@ export function FocusOverlay({ session, open, quest, onMinimize, onTogglePause, 
           {session.isPaused ? "Resume" : "Pause"}
         </button>
         <button type="button" className="btn btn--primary" style={{ flex: 1.3, height: 54 }} onClick={onComplete}>
-          Complete
+          Done
         </button>
       </div>
     </div>
@@ -103,7 +101,7 @@ export function FocusBar({ session, onExpand, onTogglePause }: { session: FocusS
     <div className="focusbar">
       <button type="button" style={{ flex: 1, minWidth: 0, textAlign: "left" }} onClick={onExpand}>
         <div className="focusbar__time">{formatMmSs(session.remainingSeconds)}</div>
-        <div className="faint" style={{ fontSize: 12.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <div className="muted ellipsis" style={{ fontSize: 13 }}>
           {session.isPaused ? "Paused · " : ""}
           {session.title}
         </div>

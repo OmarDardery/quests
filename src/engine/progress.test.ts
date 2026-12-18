@@ -1,47 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { dailyProgress, isBounty, todayPool } from "./progress";
-import { makeQuest, makeState } from "./testUtils";
+import { dailyProgress, overdue, poolFor, undated, weeklyTasks } from "./progress";
+import { makeState, makeTask } from "./testUtils";
 
-const NOW = new Date(2026, 11, 16, 12, 0); // Wed 2026-12-16
+const NOW = new Date(2026, 11, 16, 12, 0); // Wed
+const TODAY = "2026-12-16";
 
-describe("todayPool", () => {
-  it("includes dailies scheduled today and side missions due today only", () => {
+describe("progress", () => {
+  it("weights tasks light/normal/heavy as 10/20/40", () => {
     const s = makeState(NOW, [
-      makeQuest({ id: "a" }),
-      makeQuest({ id: "b", repeat: { type: "weekdays", days: [0] } }),
-      makeQuest({ id: "c", kind: "side", repeat: null, dueDate: "2026-12-16" }),
-      makeQuest({ id: "d", kind: "side", repeat: null, dueDate: "2026-12-10" }),
-      makeQuest({ id: "e", kind: "side", repeat: null, dueDate: null }),
+      makeTask({ id: "a", weight: 1, completedDay: TODAY, completedAt: "x" }),
+      makeTask({ id: "b", weight: 3 }),
     ]);
-    expect(todayPool(s, NOW).map((q) => q.id)).toEqual(["a", "c"]);
+    const p = dailyProgress(s, NOW);
+    expect(p.total).toBe(50);
+    expect(p.earned).toBe(10);
+    expect(p.percent).toBe(20);
+    expect(p.remaining).toBe(1);
   });
-});
-
-describe("dailyProgress", () => {
-  it("weights by activity points", () => {
+  it("counts to-dos due today but not undated or overdue ones", () => {
     const s = makeState(NOW, [
-      makeQuest({ id: "a", activityPoints: 40, completedDay: "2026-12-16", claimedAt: "x", completedAt: "x" }),
-      makeQuest({ id: "b", activityPoints: 20 }),
+      makeTask({ id: "due", kind: "todo", repeat: null, dueDate: TODAY }),
+      makeTask({ id: "none", kind: "todo", repeat: null, dueDate: null }),
+      makeTask({ id: "late", kind: "todo", repeat: null, dueDate: "2026-12-10" }),
     ]);
-    expect(dailyProgress(s, NOW)).toMatchObject({ earned: 40, total: 60, percent: 67, remaining: 1, restDay: false });
+    expect(poolFor(s, TODAY).map((t) => t.id)).toEqual(["due"]);
+    expect(overdue(s, NOW).map((t) => t.id)).toEqual(["late"]);
+    expect(undated(s).map((t) => t.id)).toEqual(["none"]);
   });
   it("is a rest day when nothing is scheduled", () => {
-    const s = makeState(NOW, [makeQuest({ repeat: { type: "weekdays", days: [0] } })]);
-    expect(dailyProgress(s, NOW)).toMatchObject({ total: 0, restDay: true, remaining: 0 });
+    const s = makeState(NOW, [makeTask({ repeat: { type: "weekdays", days: [0] } })]);
+    expect(dailyProgress(s, NOW).restDay).toBe(true);
   });
-  it("adds Reserve percent, capped at 100", () => {
-    const s = makeState(NOW, [makeQuest({ activityPoints: 20 }), makeQuest({ id: "b", activityPoints: 20, completedDay: "2026-12-16", claimedAt: "x", completedAt: "x" })]);
-    s.dailyReservePercent = 25;
-    expect(dailyProgress(s, NOW).percent).toBe(75);
-    s.dailyReservePercent = 75;
-    expect(dailyProgress(s, NOW).percent).toBe(100);
-  });
-});
-
-describe("isBounty", () => {
-  it("marks undone side missions past their due date", () => {
-    expect(isBounty(makeQuest({ kind: "side", dueDate: "2026-12-15" }), NOW, 4)).toBe(true);
-    expect(isBounty(makeQuest({ kind: "side", dueDate: "2026-12-16" }), NOW, 4)).toBe(false);
-    expect(isBounty(makeQuest({ kind: "side", dueDate: "2026-12-15", claimedAt: "x", completedDay: "2026-12-15" }), NOW, 4)).toBe(false);
+  it("keeps weekly tasks out of the daily pool", () => {
+    const s = makeState(NOW, [makeTask({ id: "w", kind: "weekly", repeat: null })]);
+    expect(poolFor(s, TODAY)).toHaveLength(0);
+    expect(weeklyTasks(s).map((t) => t.id)).toEqual(["w"]);
   });
 });

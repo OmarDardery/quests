@@ -1,7 +1,6 @@
 export * as actions from "./actions";
-export type { ActionResult, GameEvent, WarpResult } from "./actions";
+export type { ActionResult, AppEvent } from "./actions";
 export * from "./boot";
-export * from "./catalog";
 export * from "./dates";
 export * from "./progress";
 export * from "./rollover";

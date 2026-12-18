@@ -17,8 +17,7 @@ internal data class CapsuleData(
     val chipText: String,
     val title: String,
     val body: String,
-    val streakDays: Int,
-    val nextChestPercent: Int?
+    val streakDays: Int
 ) {
     companion object {
         fun from(obj: JSONObject?): CapsuleData? {
@@ -30,8 +29,7 @@ internal data class CapsuleData(
                 chipText = obj.optString("chipText", ""),
                 title = obj.optString("title", "Today"),
                 body = obj.optString("body", ""),
-                streakDays = obj.optInt("streakDays", 0),
-                nextChestPercent = if (obj.isNull("nextChestPercent")) null else obj.optInt("nextChestPercent")
+                streakDays = obj.optInt("streakDays", 0)
             )
         }
     }

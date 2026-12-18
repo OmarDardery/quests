@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capsuleApi } from "../lib/bridge";
-import { FocusSession, Quest } from "../types/quests";
+import { FocusSession, Task } from "../types/quests";
 
 interface UseFocusOptions {
   focusCapsuleEnabled: boolean;
@@ -78,16 +78,16 @@ export function useFocusSession({ focusCapsuleEnabled, onFocusComplete }: UseFoc
   }, [finishSession]);
 
   const startFocus = useCallback(
-    async (quest: Quest | null, customMinutes?: number) => {
+    async (quest: Task | null, customMinutes?: number) => {
       const mins = Math.max(1, customMinutes ?? quest?.focusMinutes ?? 25);
       const totalSeconds = mins * 60;
-      const completedSteps = quest?.subObjectives.filter((s) => s.completed).length ?? 0;
-      const totalSteps = quest?.subObjectives.length ?? 0;
+      const completedSteps = quest?.checklist.filter((s) => s.done).length ?? 0;
+      const totalSteps = quest?.checklist.length ?? 0;
 
       const next: FocusSession = {
         questId: quest?.id ?? null,
-        title: quest?.title ?? "Focus Timer",
-        subtitle: quest ? quest.realm.toUpperCase() : "DEEP WORK",
+        title: quest?.title ?? "Focus",
+        subtitle: "Focus",
         totalSeconds,
         remainingSeconds: totalSeconds,
         isPaused: false,

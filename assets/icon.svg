@@ -1,27 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <radialGradient id="bg" cx="30%" cy="20%" r="95%">
-      <stop offset="0" stop-color="#2a1d12"/>
-      <stop offset="0.45" stop-color="#14161d"/>
-      <stop offset="1" stop-color="#0b0d12"/>
-    </radialGradient>
-    <linearGradient id="or" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffb14a"/>
-      <stop offset="1" stop-color="#ff7a0f"/>
-    </linearGradient>
-  </defs>
-  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
-  <g transform="translate(512 512)">
-    <!-- diamond marker -->
-    <path d="M0 -330 L330 0 L0 330 L-330 0 Z" fill="none" stroke="url(#or)" stroke-width="44" stroke-linejoin="round"/>
-    <!-- crosshair ticks -->
-    <g stroke="#ff8a1f" stroke-width="36" stroke-linecap="round" opacity="0.9">
-      <line x1="0" y1="-430" x2="0" y2="-372"/>
-      <line x1="0" y1="372" x2="0" y2="430"/>
-      <line x1="-430" y1="0" x2="-372" y2="0"/>
-      <line x1="372" y1="0" x2="430" y2="0"/>
-    </g>
-    <!-- check -->
-    <path d="M-150 10 L-40 120 L170 -110" fill="none" stroke="#f4f5f8" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  <rect width="1024" height="1024" rx="224" fill="#112940"/>
+  <path d="M300 530 L445 675 L725 365" fill="none" stroke="#F4EEE1" stroke-width="92" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="760" cy="690" r="58" fill="#8EB8FF"/>
 </svg>

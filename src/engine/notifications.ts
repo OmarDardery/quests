@@ -1,6 +1,6 @@
-import { AppState, DailyCapsule, NotificationSchedule, Quest, ScheduledNotice } from "../types/quests";
+import { AppState, DailyCapsule, NotificationSchedule, ScheduledNotice, Task } from "../types/quests";
 import { addDays, cycleDay, formatDuration, nextResetAt, parseDay } from "./dates";
-import { DayProgress, isDone, poolFor, progressFor } from "./progress";
+import { DayProgress, isDone, points, poolFor, progressFor } from "./progress";
 
 const HOUR = 3_600_000;
 const HORIZON = 48 * HOUR;
@@ -22,38 +22,35 @@ function instantInCycle(day: string, hhmm: string, resetHour: number): number | 
   return d.getTime();
 }
 
-function capsuleFor(state: AppState, p: DayProgress, msLeft: number, nextChestPercent: number | null): DailyCapsule {
+const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
+
+function capsuleFor(state: AppState, p: DayProgress, msLeft: number): DailyCapsule {
   const cleared = !p.restDay && p.percent >= 100;
-  const chipText = p.restDay ? "DAY OFF" : cleared ? "CLEARED" : `${p.remaining} left · ${shortLeft(msLeft)}`;
-  const title = p.restDay ? "Day off · no missions scheduled" : cleared ? "Day cleared · 100%" : `Today · ${p.percent}%`;
-  const parts: string[] = [];
-  if (!p.restDay && !cleared) {
-    parts.push(`${p.remaining} mission${p.remaining === 1 ? "" : "s"} left`);
-    if (nextChestPercent !== null) parts.push(`next crate at ${nextChestPercent}%`);
-  }
-  parts.push(`resets in ${formatDuration(msLeft)}`);
-  const body = parts.join(" · ");
+  const chipText = p.restDay ? "DAY OFF" : cleared ? "ALL DONE" : `${p.remaining} left · ${shortLeft(msLeft)}`;
+  const title = p.restDay ? "Day off · nothing scheduled" : cleared ? "All done · 100%" : `Today · ${p.percent}%`;
+  const body = p.restDay || cleared
+    ? `Resets in ${formatDuration(msLeft)}`
+    : `${plural(p.remaining)} left · resets in ${formatDuration(msLeft)}`;
   return {
     percent: p.percent,
     remaining: p.remaining,
     total: p.total,
     chipText,
     title,
-    body: body.charAt(0).toUpperCase() + body.slice(1),
+    body,
     streakDays: state.profile.streakDays,
-    nextChestPercent,
   };
 }
 
-function reminderFor(q: Quest, day: string, resetHour: number): ScheduledNotice | null {
-  if (!q.reminderTime) return null;
-  const at = instantInCycle(day, q.reminderTime, resetHour);
+function reminderFor(t: Task, day: string, resetHour: number): ScheduledNotice | null {
+  if (!t.reminderTime) return null;
+  const at = instantInCycle(day, t.reminderTime, resetHour);
   if (at === null) return null;
   return {
-    id: `${q.id}@${day}`,
+    id: `${t.id}@${day}`,
     atMillis: at,
-    title: q.title,
-    body: q.kind === "side" ? "Job due today · tap to open your board" : `Mission ready · +${q.shardReward} Gems on completion`,
+    title: t.title,
+    body: t.kind === "todo" ? "Due today" : "Scheduled for today",
   };
 }
 
@@ -65,13 +62,12 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
   const msLeft = reset - now.getTime();
   const nowMs = now.getTime();
 
-  const p = progressFor(state, today, state.dailyReservePercent);
-  const nextChest = state.dailyChests.find((c) => !c.claimed && c.threshold > p.percent)?.threshold ?? null;
+  const p = progressFor(state, today);
 
   const tomorrowPool = poolFor(state, tomorrow);
   const tomorrowProgress: DayProgress = {
     earned: 0,
-    total: tomorrowPool.reduce((s, q) => s + Math.max(1, q.activityPoints), 0),
+    total: tomorrowPool.reduce((s, t) => s + points(t), 0),
     percent: 0,
     remaining: tomorrowPool.length,
     restDay: tomorrowPool.length === 0,
@@ -79,14 +75,14 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
 
   let nextDayCapsule: DailyCapsule | null = null;
   if (dailyCapsuleEnabled) {
-    const c = capsuleFor(state, tomorrowProgress, 24 * HOUR, 20);
+    const c = capsuleFor(state, tomorrowProgress, 24 * HOUR);
     nextDayCapsule = {
       ...c,
       chipText: tomorrowProgress.restDay ? "DAY OFF" : `${tomorrowProgress.remaining} left`,
-      title: tomorrowProgress.restDay ? "Day off · no missions scheduled" : "New day · 0%",
+      title: tomorrowProgress.restDay ? "Day off · nothing scheduled" : "New day · 0%",
       body: tomorrowProgress.restDay
-        ? "Enjoy the break. Your streak is safe."
-        : `${tomorrowProgress.remaining} mission${tomorrowProgress.remaining === 1 ? "" : "s"} on today's contract`,
+        ? "Nothing scheduled. Your streak is safe."
+        : `${plural(tomorrowProgress.remaining)} today`,
     };
   }
 
@@ -98,7 +94,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
       if (r && r.atMillis > nowMs) reminders.push(r);
     }
     for (const q of tomorrowPool) {
-      if (q.kind === "daily" || !isDone(q)) {
+      if (q.kind === "routine" || !isDone(q)) {
         const r = reminderFor(q, tomorrow, resetHour);
         if (r && r.atMillis > nowMs && r.atMillis - nowMs <= HORIZON) reminders.push(r);
       }
@@ -113,7 +109,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
         id: `eod@${today}`,
         atMillis: reset - warnMs,
         title: `Day ends in ${eodWarningHours}h`,
-        body: `${p.remaining} mission${p.remaining === 1 ? "" : "s"} left to clear today${state.profile.streakDays > 0 ? ` · ${state.profile.streakDays}-day streak on the line` : ""}`,
+        body: `${plural(p.remaining)} left today${state.profile.streakDays > 0 ? ` · ${state.profile.streakDays}-day streak at stake` : ""}`,
       };
     }
     if (!tomorrowProgress.restDay) {
@@ -121,7 +117,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
         id: `eod@${tomorrow}`,
         atMillis: reset + 24 * HOUR - warnMs,
         title: `Day ends in ${eodWarningHours}h`,
-        body: `${tomorrowProgress.remaining} mission${tomorrowProgress.remaining === 1 ? "" : "s"} left to clear today`,
+        body: `${plural(tomorrowProgress.remaining)} left today`,
       });
     }
   }
@@ -129,7 +125,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
   reminders.sort((a, b) => a.atMillis - b.atMillis);
 
   return {
-    capsule: dailyCapsuleEnabled ? capsuleFor(state, p, msLeft, nextChest) : null,
+    capsule: dailyCapsuleEnabled ? capsuleFor(state, p, msLeft) : null,
     reminders,
     eodWarning,
     resetAtMillis: reset,

@@ -1,8 +1,8 @@
-import { Quest } from "../types/quests";
+import { Task } from "../types/quests";
 import { dayOfWeekMon0, daysBetween, parseDay } from "./dates";
 
-export function isScheduledOn(q: Quest, day: string): boolean {
-  if (q.kind !== "daily") return false;
+export function isScheduledOn(q: Task, day: string): boolean {
+  if (q.kind !== "routine") return false;
   const rule = q.repeat ?? { type: "daily" as const };
   switch (rule.type) {
     case "daily":
@@ -22,8 +22,8 @@ export function isScheduledOn(q: Quest, day: string): boolean {
   }
 }
 
-export function describeRepeat(q: Pick<Quest, "kind" | "repeat">): string {
-  if (q.kind !== "daily") return "";
+export function describeRepeat(q: Pick<Task, "kind" | "repeat">): string {
+  if (q.kind !== "routine") return "";
   const rule = q.repeat ?? { type: "daily" as const };
   const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   switch (rule.type) {

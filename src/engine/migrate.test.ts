@@ -3,75 +3,70 @@ import { migrate } from "./migrate";
 
 const NOW = new Date(2026, 11, 16, 12, 0);
 
-function v1Fixture(theme = "clean-light") {
+function v1Fixture() {
   return {
     schemaVersion: 1,
     profile: {
-      commanderName: "Omar", level: 4, xp: 10, xpToNext: 220, shards: 333, warpTickets: 2,
-      starlightDust: 20, streakDays: 6, bestStreak: 9, streakShields: 1, encounterPoints: 1,
-      maxEncounterPoints: 4, seasonLevel: 2, seasonXp: 0, claimedSeasonLevels: [], pity4: 0, pity5: 0,
-      equippedTheme: theme, equippedTitle: "Daily Planner", equippedFrame: "frame-standard",
-      unlockedCosmetics: ["theme-clean-light"], checkInDay: 0, lastCheckInCycle: null,
-      totalQuestsCompleted: 12, totalFocusMinutes: 0, totalWarps: 0,
+      commanderName: "Omar", level: 4, xp: 10, shards: 333, warpTickets: 2, streakDays: 6, bestStreak: 9,
+      streakShields: 5, equippedTheme: "clean-light", totalQuestsCompleted: 12, totalFocusMinutes: 40,
     },
-    settings: { dailyResetHour: 4, weeklyResetWeekday: 0, dailyCapsuleEnabled: true, focusCapsuleEnabled: true },
+    settings: { dailyResetHour: 5, weeklyResetWeekday: 0, dailyCapsuleEnabled: false, focusCapsuleEnabled: true },
     dailyActivityPoints: 60,
-    weeklyActivityPoints: 0,
     lastDailyCycle: "2026-12-16",
     lastWeeklyCycle: "2026-12-14",
-    dailyChests: [],
-    weeklyChests: [],
-    campaigns: [{ id: "c1", title: "Camp" }],
+    dailyChests: [{ threshold: 20 }],
+    campaigns: [{ id: "c1", title: "Camp", subtitle: "Sub" }],
     quests: [
-      { id: "d1", title: "Daily", kind: "daily", completedAt: new Date(2026, 11, 16, 9).toISOString(), claimedAt: null,
-        subObjectives: [], targetCount: 1, currentCount: 1 },
-      { id: "w1", title: "Weekly", kind: "weekly", completedAt: null, claimedAt: null, subObjectives: [] },
+      { id: "d1", title: "Daily", kind: "daily", activityPoints: 40, completedAt: new Date(2026, 11, 16, 9).toISOString(),
+        claimedAt: new Date(2026, 11, 16, 9).toISOString(), subObjectives: [{ id: "s", title: "Step", completed: true }], targetCount: 1, currentCount: 1 },
+      { id: "w1", title: "Weekly", kind: "weekly", completedAt: null, subObjectives: [] },
+      { id: "st", title: "Story", kind: "story", campaignId: "c1", subObjectives: [] },
+      { id: "sd", title: "Side", kind: "side", dueDate: "2026-12-20", description: "note", subObjectives: [] },
     ],
-    irlRewards: [],
-    history: [],
+    irlRewards: [{ id: "r" }],
+    history: [{ cycleDate: "2026-12-15", activityPoints: 80, questsCompleted: 3, focusMinutes: 10 }],
   };
 }
 
-describe("migrate", () => {
-  it("fills new mission fields for old dailies", () => {
+describe("migrate to v4", () => {
+  it("keeps tasks with their kind, weight, checklist and completion", () => {
     const s = migrate(v1Fixture(), NOW);
-    const d = s.quests.find((q) => q.id === "d1")!;
-    expect(d.repeat).toEqual({ type: "daily" });
-    expect(d.slot).toBe("anytime");
-    expect(d.reminderTime).toBeNull();
-    expect(d.completedDay).toBe("2026-12-16");
-    expect(s.quests.find((q) => q.id === "w1")!.repeat).toBeNull();
+    expect(s.schemaVersion).toBe(4);
+    const d = s.tasks.find((t) => t.id === "d1")!;
+    expect(d).toMatchObject({ kind: "routine", weight: 3, completedDay: "2026-12-16", repeat: { type: "daily" } });
+    expect(d.checklist).toEqual([{ id: "s", title: "Step", done: true }]);
+    expect(s.tasks.find((t) => t.id === "w1")!.kind).toBe("weekly");
+    expect(s.tasks.find((t) => t.id === "st")).toMatchObject({ kind: "todo", projectId: "c1", dueDate: null });
+    expect(s.tasks.find((t) => t.id === "sd")).toMatchObject({ kind: "todo", dueDate: "2026-12-20", notes: "note" });
   });
-  it("fills new settings with defaults and bumps the schema", () => {
-    const s = migrate(v1Fixture(), NOW);
-    expect(s.schemaVersion).toBe(3);
-    expect(s.settings.remindersEnabled).toBe(true);
-    expect(s.settings.eodWarningEnabled).toBe(true);
-    expect(s.settings.eodWarningHours).toBe(3);
-    expect(s.settings.soundsEnabled).toBe(false);
-    expect(s.settings.hapticsEnabled).toBe(true);
-    expect(s.settings.onboarded).toBe(true);
-    expect(s.dailyReservePercent).toBe(0);
-    expect("dailyActivityPoints" in s).toBe(false);
+  it("turns campaigns into projects", () => {
+    expect(migrate(v1Fixture(), NOW).projects).toEqual([
+      { id: "c1", title: "Camp", notes: "Sub", archived: false, createdAt: new Date(0).toISOString() },
+    ]);
   });
-  it("keeps player progress", () => {
-    const s = migrate(v1Fixture(), NOW);
-    expect(s.profile.shards).toBe(333);
-    expect(s.profile.level).toBe(4);
-    expect(s.profile.streakDays).toBe(6);
-    expect(s.campaigns).toHaveLength(1);
-    expect(s.dailyChests).toHaveLength(5);
+  it("keeps streak, caps shields at 3, keeps name and totals", () => {
+    const p = migrate(v1Fixture(), NOW).profile;
+    expect(p).toEqual({ name: "Omar", streakDays: 6, bestStreak: 9, streakShields: 3, totalDone: 12, totalFocusMinutes: 40 });
   });
-  it("moves the old default theme to Night Ops but keeps other choices", () => {
-    expect(migrate(v1Fixture(), NOW).profile.equippedTheme).toBe("night-ops");
-    expect(migrate(v1Fixture("sage-forest"), NOW).profile.equippedTheme).toBe("sage-forest");
-    expect(migrate(v1Fixture(), NOW).profile.unlockedCosmetics).toContain("theme-night-ops");
+  it("keeps settings and adds new ones", () => {
+    const st = migrate(v1Fixture(), NOW).settings;
+    expect(st).toMatchObject({ dailyResetHour: 5, dailyCapsuleEnabled: false, theme: "system", onboarded: true });
   });
-  it("rejects non-objects", () => {
-    expect(() => migrate("nope", NOW)).toThrow();
+  it("drops every reward field", () => {
+    const s = migrate(v1Fixture(), NOW) as unknown as Record<string, unknown>;
+    expect(Object.keys(s).sort()).toEqual(
+      ["history", "lastDailyCycle", "lastWeeklyCycle", "profile", "projects", "schemaVersion", "settings", "tasks"]
+    );
   });
-  it("leaves a current-version state unchanged in shape", () => {
+  it("converts history entries", () => {
+    expect(migrate(v1Fixture(), NOW).history).toEqual([{ cycleDate: "2026-12-15", percent: 80, tasksDone: 3, focusMinutes: 10 }]);
+  });
+  it("leaves a v4 save as it is", () => {
     const once = migrate(v1Fixture(), NOW);
     expect(migrate(JSON.parse(JSON.stringify(once)), NOW)).toEqual(once);
+  });
+  it("rejects data that isn't a save", () => {
+    expect(() => migrate({ hello: 1 }, NOW)).toThrow();
+    expect(() => migrate([], NOW)).toThrow();
   });
 });

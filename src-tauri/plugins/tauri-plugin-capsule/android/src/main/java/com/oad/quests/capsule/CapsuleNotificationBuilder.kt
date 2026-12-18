@@ -16,11 +16,13 @@ internal object CapsuleNotificationBuilder {
     const val NOTIFICATION_ID_FOCUS = 2001
     const val NOTIFICATION_ID_DAILY = 2002
 
-    // Night Ops palette: signal orange progress, green for cleared, steel for the remaining track.
-    private const val COLOR_GOLD = 0xFFFF8A1F.toInt()
-    private const val COLOR_CYAN = 0xFFFFC53D.toInt()
-    private const val COLOR_SLATE = 0xFF5D6676.toInt()
-    private const val COLOR_CLEAR = 0xFF3DDC84.toInt()
+    // Brand palette: blue progress, green when cleared, cream line for the remaining track.
+    // Brand: Blueprint blue accent, muted ink, line, success, warning.
+    private const val COLOR_GOLD = 0xFF285DCB.toInt()
+    private const val COLOR_CYAN = 0xFF4B5A69.toInt()
+    private const val COLOR_SLATE = 0xFFDED3BE.toInt()
+    private const val COLOR_CLEAR = 0xFF2F6B3A.toInt()
+    private const val COLOR_WARNING = 0xFF8A5A00.toInt()
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -42,7 +44,7 @@ internal object CapsuleNotificationBuilder {
             "Today's progress",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Live capsule showing today's missions until reset"
+            description = "Live capsule showing today's tasks until reset"
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -50,10 +52,10 @@ internal object CapsuleNotificationBuilder {
 
         val reminderChannel = NotificationChannel(
             CHANNEL_REMINDERS,
-            "Mission reminders",
+            "Task reminders",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Reminders at a mission's set time and before the day resets"
+            description = "Reminders at a task's set time and before the day resets"
         }
 
         manager.createNotificationChannel(focusChannel)
@@ -232,27 +234,19 @@ internal object CapsuleNotificationBuilder {
         }
 
         if (Build.VERSION.SDK_INT >= 36) {
-            // Five equal segments, one per crate (20/40/60/80/100%).
-            val segments = (0 until 5).map { idx ->
-                val segEnd = (idx + 1) * 20
-                val segStart = idx * 20
-                val color = when {
-                    cleared -> COLOR_CLEAR
-                    percent >= segEnd -> COLOR_GOLD
-                    percent > segStart -> COLOR_CYAN
-                    else -> COLOR_SLATE
-                }
-                NotificationCompat.ProgressStyle.Segment(20).setColor(color)
-            }
-            val points = listOf(20, 40, 60, 80).map { threshold ->
-                NotificationCompat.ProgressStyle.Point(threshold)
-                    .setColor(if (percent >= threshold) COLOR_GOLD else COLOR_SLATE)
+            val fill = if (cleared) COLOR_CLEAR else COLOR_GOLD
+            val segments = if (percent <= 0 || percent >= 100) {
+                listOf(NotificationCompat.ProgressStyle.Segment(100).setColor(if (percent >= 100) fill else COLOR_SLATE))
+            } else {
+                listOf(
+                    NotificationCompat.ProgressStyle.Segment(percent).setColor(fill),
+                    NotificationCompat.ProgressStyle.Segment(100 - percent).setColor(COLOR_SLATE)
+                )
             }
             builder.setStyle(
                 NotificationCompat.ProgressStyle()
                     .setProgress(percent)
                     .setProgressSegments(segments)
-                    .setProgressPoints(points)
             )
         } else {
             builder.setProgress(100, percent, false)
@@ -268,7 +262,7 @@ internal object CapsuleNotificationBuilder {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setColor(if (isWarning) 0xFFFF4D5E.toInt() else COLOR_GOLD)
+            .setColor(if (isWarning) COLOR_WARNING else COLOR_GOLD)
             .setAutoCancel(true)
             .setCategory(if (isWarning) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
             .setContentIntent(createLaunchPendingIntent(context))

@@ -1,12 +1,12 @@
-import { CornerDownLeft, Plus } from "lucide-react";
+import { ArrowUp, Plus } from "lucide-react";
 import { useState } from "react";
 
-export function QuickAdd({ onAdd }: { onAdd: (title: string, kind: "daily" | "side") => boolean }) {
+export function QuickAdd({ onAdd }: { onAdd: (title: string, mode: "today" | "routine") => boolean }) {
   const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<"side" | "daily">("side");
+  const [mode, setMode] = useState<"today" | "routine">("today");
   const submit = () => {
     if (!title.trim()) return;
-    if (onAdd(title, kind)) setTitle("");
+    if (onAdd(title, mode)) setTitle("");
   };
   return (
     <form
@@ -16,26 +16,26 @@ export function QuickAdd({ onAdd }: { onAdd: (title: string, kind: "daily" | "si
         submit();
       }}
     >
-      <Plus size={18} color="var(--text-3)" aria-hidden />
+      <Plus size={18} aria-hidden className="quickadd__icon" />
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder={kind === "side" ? "Add a job for today…" : "Add a daily routine…"}
-        aria-label="Quick add mission"
+        placeholder={mode === "today" ? "Add a task for today" : "Add a daily routine"}
+        aria-label="Quick add"
         enterKeyHint="done"
         maxLength={80}
       />
-      <div className="kindtoggle" role="group" aria-label="Mission type">
-        <button type="button" aria-pressed={kind === "side"} onClick={() => setKind("side")}>
+      <div className="seg seg--sm" role="group" aria-label="Add as">
+        <button type="button" aria-pressed={mode === "today"} onClick={() => setMode("today")}>
           Today
         </button>
-        <button type="button" aria-pressed={kind === "daily"} onClick={() => setKind("daily")}>
+        <button type="button" aria-pressed={mode === "routine"} onClick={() => setMode("routine")}>
           Daily
         </button>
       </div>
       {title.trim() && (
-        <button type="submit" className="btn btn--icon btn--sm btn--primary" aria-label="Add">
-          <CornerDownLeft size={16} />
+        <button type="submit" className="btn btn--icon btn--primary" aria-label="Add">
+          <ArrowUp size={16} />
         </button>
       )}
     </form>

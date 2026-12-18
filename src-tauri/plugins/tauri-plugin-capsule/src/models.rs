@@ -34,7 +34,6 @@ pub struct DailyCapsule {
     pub title: String,
     pub body: String,
     pub streak_days: u32,
-    pub next_chest_percent: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

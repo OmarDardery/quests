@@ -1,231 +1,75 @@
-/*
- * Design tokens. Night Ops is the default kit: near-black steel, one signal accent,
- * rarity colours reserved for rewards. Every theme sets the same variables.
- */
-
+/* Omar El-Dardery design system: cream (light, default) and navy (dark).
+   Build with token names, never raw hex values. */
 :root,
-[data-theme="night-ops"] {
-  color-scheme: dark;
-  --bg: #0b0d12;
-  --bg-raise: #10131a;
-  --surface: #14171f;
-  --surface-2: #1a1e28;
-  --surface-3: #222734;
-  --line: #262b37;
-  --line-strong: #353c4b;
-
-  --text: #eef1f6;
-  --text-2: #a1a9b8;
-  --text-3: #636c7d;
-
-  --accent: #ff8a1f;
-  --accent-ink: #160900;
-  --accent-soft: rgba(255, 138, 31, 0.14);
-  --accent-glow: rgba(255, 138, 31, 0.45);
-
-  --ok: #3ddc84;
-  --ok-soft: rgba(61, 220, 132, 0.14);
-  --danger: #ff4d5e;
-  --danger-soft: rgba(255, 77, 94, 0.14);
-  --gold: #ffc53d;
-  --gold-soft: rgba(255, 197, 61, 0.14);
-  --streak: #ff6a3d;
-
-  --r3: #4da3ff;
-  --r4: #b07cff;
-  --r5: #ffc53d;
-
-  --hero-grad: radial-gradient(120% 90% at 100% 0%, rgba(255, 138, 31, 0.16), transparent 55%),
-    linear-gradient(180deg, #171b24 0%, #11141b 100%);
-  --scrim: rgba(5, 6, 9, 0.72);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
-  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.55);
-}
-
-[data-theme="clean-light"] {
+[data-theme="light"] {
   color-scheme: light;
-  --bg: #eef0f4;
-  --bg-raise: #f6f7f9;
-  --surface: #ffffff;
-  --surface-2: #f4f5f8;
-  --surface-3: #e9ecf1;
-  --line: #e1e4ea;
-  --line-strong: #c9ced8;
-  --text: #10141c;
-  --text-2: #4b5466;
-  --text-3: #8a93a3;
-  --accent: #e8590c;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(232, 89, 12, 0.1);
-  --accent-glow: rgba(232, 89, 12, 0.3);
-  --ok: #12a150;
-  --ok-soft: rgba(18, 161, 80, 0.1);
-  --danger: #e03131;
-  --danger-soft: rgba(224, 49, 49, 0.1);
-  --gold: #c27c00;
-  --gold-soft: rgba(194, 124, 0, 0.12);
-  --streak: #e8590c;
-  --r3: #1c7ed6;
-  --r4: #7048e8;
-  --r5: #c27c00;
-  --hero-grad: radial-gradient(120% 90% at 100% 0%, rgba(232, 89, 12, 0.1), transparent 55%),
-    linear-gradient(180deg, #ffffff 0%, #f7f8fa 100%);
-  --scrim: rgba(16, 20, 28, 0.5);
-  --shadow-1: 0 1px 2px rgba(16, 20, 28, 0.06), 0 6px 18px rgba(16, 20, 28, 0.06);
-  --shadow-2: 0 24px 60px rgba(16, 20, 28, 0.22);
+  --page: #f7f2e8;
+  --surface: #fffcf6;
+  --beige: #eee5d3;
+  --panel: #112940;
+  --panel-dot: #2a4566;
+  --on-panel: #f4eee1;
+  --on-panel-muted: #d3c8b2;
+  --ink: #112940;
+  --muted: #4b5a69;
+  --line: #ded3be;
+  --accent: #285dcb;
+  --on-accent: #fffcf6;
+  --success: #2f6b3a;
+  --warning: #8a5a00;
+  --error: #ce2029;
+  --error-fill: #ce2029;
+  --on-error: #ffffff;
+  /* Accent on the navy panel (blue reads 2.6:1 there, so the panel uses its light value). */
+  --panel-accent: #8eb8ff;
+  --scrim: rgba(17, 41, 64, 0.42);
 }
 
-[data-theme="slate-dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0f19;
-  --bg-raise: #0e1420;
-  --surface: #121a28;
-  --surface-2: #172031;
-  --surface-3: #1e293c;
-  --line: #22304a;
-  --line-strong: #2f405f;
-  --text: #ecf2fb;
-  --text-2: #9eb0c9;
-  --text-3: #5f7090;
-  --accent: #4dabf7;
-  --accent-ink: #04121f;
-  --accent-soft: rgba(77, 171, 247, 0.15);
-  --accent-glow: rgba(77, 171, 247, 0.45);
-  --ok: #38d9a9;
-  --ok-soft: rgba(56, 217, 169, 0.14);
-  --danger: #ff6b6b;
-  --danger-soft: rgba(255, 107, 107, 0.14);
-  --gold: #ffd43b;
-  --gold-soft: rgba(255, 212, 59, 0.14);
-  --streak: #ff922b;
-  --r3: #4dabf7;
-  --r4: #b197fc;
-  --r5: #ffd43b;
-  --hero-grad: radial-gradient(120% 90% at 100% 0%, rgba(77, 171, 247, 0.18), transparent 55%),
-    linear-gradient(180deg, #152034 0%, #0f1625 100%);
-  --scrim: rgba(3, 6, 12, 0.72);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.55);
-}
-
-[data-theme="sage-forest"] {
-  color-scheme: dark;
-  --bg: #0a100d;
-  --bg-raise: #0e1511;
-  --surface: #121b16;
-  --surface-2: #17221c;
-  --surface-3: #1f2c25;
-  --line: #24332b;
-  --line-strong: #31453a;
-  --text: #ecf4ef;
-  --text-2: #9db5a7;
-  --text-3: #5f7568;
-  --accent: #51cf66;
-  --accent-ink: #04140a;
-  --accent-soft: rgba(81, 207, 102, 0.14);
-  --accent-glow: rgba(81, 207, 102, 0.42);
-  --ok: #51cf66;
-  --ok-soft: rgba(81, 207, 102, 0.14);
-  --danger: #ff6b6b;
-  --danger-soft: rgba(255, 107, 107, 0.14);
-  --gold: #fcc419;
-  --gold-soft: rgba(252, 196, 25, 0.14);
-  --streak: #ff922b;
-  --r3: #4dabf7;
-  --r4: #b197fc;
-  --r5: #fcc419;
-  --hero-grad: radial-gradient(120% 90% at 100% 0%, rgba(81, 207, 102, 0.16), transparent 55%),
-    linear-gradient(180deg, #16211b 0%, #101813 100%);
-  --scrim: rgba(3, 8, 5, 0.72);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.55);
-}
-
-[data-theme="sunset-coral"] {
-  color-scheme: dark;
-  --bg: #110a17;
-  --bg-raise: #170e1e;
-  --surface: #1c1225;
-  --surface-2: #24172f;
-  --surface-3: #2d1d3a;
-  --line: #352443;
-  --line-strong: #4a3260;
-  --text: #fbeff7;
-  --text-2: #c7a9c0;
-  --text-3: #806a86;
-  --accent: #ff5d8f;
-  --accent-ink: #1d0510;
-  --accent-soft: rgba(255, 93, 143, 0.16);
-  --accent-glow: rgba(255, 93, 143, 0.5);
-  --ok: #3bf0c5;
-  --ok-soft: rgba(59, 240, 197, 0.14);
-  --danger: #ff6b6b;
-  --danger-soft: rgba(255, 107, 107, 0.14);
-  --gold: #ffd166;
-  --gold-soft: rgba(255, 209, 102, 0.15);
-  --streak: #ff8a5b;
-  --r3: #5ec8ff;
-  --r4: #c084fc;
-  --r5: #ffd166;
-  --hero-grad: radial-gradient(120% 100% at 100% 0%, rgba(255, 93, 143, 0.26), transparent 55%),
-    radial-gradient(90% 80% at 0% 100%, rgba(94, 200, 255, 0.12), transparent 60%),
-    linear-gradient(180deg, #2a1838 0%, #1a1023 100%);
-  --scrim: rgba(10, 4, 14, 0.72);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.6);
-}
-
-[data-theme="lavender-ink"] {
-  color-scheme: dark;
-  --bg: #0b0a14;
-  --bg-raise: #100e1c;
-  --surface: #151324;
-  --surface-2: #1b182e;
-  --surface-3: #241f3b;
-  --line: #2a2543;
-  --line-strong: #3b3460;
-  --text: #f1effc;
-  --text-2: #aaa3cc;
-  --text-3: #6b6490;
-  --accent: #9775fa;
-  --accent-ink: #0c0620;
-  --accent-soft: rgba(151, 117, 250, 0.16);
-  --accent-glow: rgba(151, 117, 250, 0.5);
-  --ok: #63e6be;
-  --ok-soft: rgba(99, 230, 190, 0.14);
-  --danger: #ff6b6b;
-  --danger-soft: rgba(255, 107, 107, 0.14);
-  --gold: #ffd43b;
-  --gold-soft: rgba(255, 212, 59, 0.14);
-  --streak: #ff922b;
-  --r3: #74c0fc;
-  --r4: #b197fc;
-  --r5: #ffd43b;
-  --hero-grad: radial-gradient(120% 90% at 100% 0%, rgba(151, 117, 250, 0.24), transparent 55%),
-    linear-gradient(180deg, #1e1a35 0%, #131124 100%);
-  --scrim: rgba(5, 4, 12, 0.74);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --page: #0b1724;
+  --surface: #112940;
+  --beige: #1b3350;
+  --panel: #1b3350;
+  --panel-dot: #2e4a6b;
+  --on-panel: #f4eee1;
+  --on-panel-muted: #d3c8b2;
+  --ink: #f4eee1;
+  --muted: #d3c8b2;
+  --line: #263f57;
+  --accent: #8eb8ff;
+  --on-accent: #0b1724;
+  --success: #8fd18f;
+  --warning: #f2c66b;
+  --error: #ff6b6b;
+  --error-fill: #ce2029;
+  --on-error: #ffffff;
+  --panel-accent: #8eb8ff;
+  --scrim: rgba(4, 10, 18, 0.62);
 }
 
 :root {
-  --font-display: "Oswald", "Arial Narrow", system-ui, sans-serif;
-  --font-body: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Newsreader Variable", Georgia, serif;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  --radius-lg: 16px;
-  --radius: 12px;
-  --radius-sm: 9px;
-  --radius-xs: 6px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
 
-  --gap: 12px;
-  --pad: 16px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
 
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-fast: 120ms;
+  --dur-fast: 140ms;
   --dur: 220ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  --tabbar-h: 64px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-h: 64px;
 }

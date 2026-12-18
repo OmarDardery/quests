@@ -24,7 +24,7 @@ export function BootRecovery({ error, raw, onStartOver }: Props) {
 
   return (
     <div className="onb" role="alertdialog" aria-labelledby="boot-title">
-      <TriangleAlert size={34} color="var(--danger)" />
+      <TriangleAlert size={34} color="var(--error)" />
       <h1 id="boot-title">
         Save file
         <br />
@@ -32,7 +32,7 @@ export function BootRecovery({ error, raw, onStartOver }: Props) {
       </h1>
       <p className="onb__lead">
         {error}. Your old data is still on this device. Copy it before starting over, so you can restore it later from
-        Profile → Restore backup.
+        Settings → Restore backup.
       </p>
       <div className="onb__content" />
       <div className="stack" style={{ marginTop: 20 }}>

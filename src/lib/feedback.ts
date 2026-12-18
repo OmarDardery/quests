@@ -1,7 +1,7 @@
 import { AppSettings } from "../types/quests";
 
 type Haptic = "light" | "success" | "heavy" | "error";
-type Sound = "pass" | "chest" | "clear";
+type Sound = "done" | "clear";
 
 const PATTERNS: Record<Haptic, number | number[]> = {
   light: 10,
@@ -46,8 +46,7 @@ export const feedback = {
   },
   sound(kind: Sound, settings: Pick<AppSettings, "soundsEnabled">) {
     if (!settings.soundsEnabled) return;
-    if (kind === "pass") tone([523, 659, 784]);
-    if (kind === "chest") tone([392, 523, 659, 1046], 0.06);
-    if (kind === "clear") tone([523, 659, 784, 1046, 1318], 0.09, 0.07);
+    if (kind === "done") tone([660, 880], 0.05, 0.05);
+    if (kind === "clear") tone([523, 659, 784], 0.08, 0.06);
   },
 };

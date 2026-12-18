@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bootState } from "./boot";
-import { makeQuest, makeState } from "./testUtils";
+import { makeState, makeTask } from "./testUtils";
 
 const NOW = new Date(2026, 11, 16, 12, 0);
 
@@ -8,8 +8,8 @@ describe("bootState", () => {
   it("returns null for a fresh install so onboarding can run", () => {
     expect(bootState(null, NOW)).toBeNull();
   });
-  it("migrates and rolls over a saved game", () => {
-    const old = makeState(new Date(2026, 11, 14, 12), [makeQuest()]);
+  it("migrates and rolls over a saved state", () => {
+    const old = makeState(new Date(2026, 11, 14, 12), [makeTask()]);
     old.profile.streakShields = 0;
     old.profile.streakDays = 3;
     const s = bootState(JSON.stringify(old), NOW)!;

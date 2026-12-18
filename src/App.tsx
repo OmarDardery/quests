@@ -1,137 +1,132 @@
 import { useCallback, useMemo, useState } from "react";
 import { AiAssistSheet, AiRequest } from "./components/AiAssistSheet";
-import { CampaignEditor, RewardEditor } from "./components/Editors";
-import { FocusBar, FocusOverlay } from "./components/Focus";
-import { MissionEditor } from "./components/MissionEditor";
 import { BootRecovery } from "./components/BootRecovery";
-import { OnboardingFlow } from "./components/OnboardingFlow";
-import { OverlayHost, WarpReveal } from "./components/Overlays";
+import { FocusBar, FocusOverlay } from "./components/Focus";
+import { ProjectEditor } from "./components/ProjectEditor";
 import { TabBar } from "./components/TabBar";
-import { TopBar } from "./components/TopBar";
-import { actions, cycleDay } from "./engine";
+import { TaskHandlers } from "./components/TaskCard";
+import { TaskDefaults, TaskEditor } from "./components/TaskEditor";
+import { Walkthrough } from "./components/Walkthrough";
+import { ActionResult, actions, cycleDay, overdue } from "./engine";
+import { useApp } from "./hooks/useApp";
 import { useFocusSession } from "./hooks/useFocusSession";
-import { useGame } from "./hooks/useGame";
 import { capsuleApi } from "./lib/bridge";
-import { Campaign, IrlReward, Quest, QuestKind, TabId, UpsertQuestPayload, WarpResultItem } from "./types/quests";
-import { HowItWorks, ProfileView } from "./views/ProfileView";
-import { ShopView } from "./views/ShopView";
-import { StoryView } from "./views/StoryView";
+import { Project, TabId, Task, UpsertTaskPayload } from "./types/quests";
+import { ProjectsView } from "./views/ProjectsView";
+import { SettingsView } from "./views/SettingsView";
 import { TodayView } from "./views/TodayView";
+import { UpcomingView } from "./views/UpcomingView";
 import { ViewCtx } from "./views/shared";
-import { WeekView } from "./views/WeekView";
-
-type MissionDefaults = { kind: QuestKind; campaignId: string | null; dueDate: string | null };
 
 export default function App() {
-  const game = useGame();
+  const app = useApp();
   const [tab, setTab] = useState<TabId>("today");
-  const [mission, setMission] = useState<{ quest: Quest | null; defaults: MissionDefaults } | null>(null);
-  const [campaign, setCampaign] = useState<{ c: Campaign | null } | null>(null);
-  const [reward, setReward] = useState<{ r: IrlReward | null } | null>(null);
+  const [editing, setEditing] = useState<{ task: Task | null; defaults: TaskDefaults } | null>(null);
+  const [project, setProject] = useState<{ p: Project | null } | null>(null);
   const [ai, setAi] = useState<AiRequest | null>(null);
   const [help, setHelp] = useState(false);
-  const [warp, setWarp] = useState<WarpResultItem[] | null>(null);
 
-  const { state, act } = game;
+  const { state, act } = app;
 
   const focus = useFocusSession({
     focusCapsuleEnabled: state?.settings.focusCapsuleEnabled ?? true,
-    onFocusComplete: async (questId, minutes) => {
-      act((s, n) => actions.completeFocusSession(s, n, questId, minutes), { present: "reward" });
+    onFocusComplete: async (taskId, minutes) => {
+      act((s, n) => actions.completeFocusSession(s, n, taskId, minutes), { toast: `${minutes} min of focus logged` });
     },
   });
 
-  const today = state ? cycleDay(game.now, state.settings.dailyResetHour) : "";
+  const today = state ? cycleDay(app.now, state.settings.dailyResetHour) : "";
 
-  const openMission = useCallback(
-    (quest: Quest | null, d: Partial<MissionDefaults> = {}) =>
-      setMission({ quest, defaults: { kind: d.kind ?? "side", campaignId: d.campaignId ?? null, dueDate: d.dueDate === undefined ? today : d.dueDate } }),
+  const openTask = useCallback(
+    (task: Task | null, d: Partial<TaskDefaults> = {}) =>
+      setEditing({
+        task,
+        defaults: { kind: d.kind ?? "todo", projectId: d.projectId ?? null, dueDate: d.dueDate === undefined ? today : d.dueDate },
+      }),
     [today]
   );
 
-  const missionHandlers = useMemo(
+  const taskHandlers: TaskHandlers = useMemo(
     () => ({
-      onComplete: (id: string) => act((s, n) => actions.completeMission(s, n, id)),
-      onStep: (id: string, delta: number) => act((s, n) => actions.stepMission(s, n, id, delta)),
-      onToggleObjective: (q: string, sub: string) => act((s, n) => actions.toggleObjective(s, n, q, sub)),
-      onFocus: (q: Quest) => void focus.startFocus(q),
-      onEdit: (q: Quest) => openMission(q),
+      onToggle: (t: Task) =>
+        t.completedAt
+          ? act((s, n) => actions.uncompleteTask(s, n, t.id))
+          : act((s, n) => actions.completeTask(s, n, t.id), { undoLabel: t.title }),
+      onStep: (id: string, delta: number) => act((s, n) => actions.stepTask(s, n, id, delta)),
+      onToggleChecklist: (taskId: string, itemId: string) => act((s, n) => actions.toggleChecklist(s, n, taskId, itemId)),
+      onFocus: (t: Task) => void focus.startFocus(t),
+      onEdit: (t: Task) => openTask(t),
     }),
-    [act, focus.startFocus, openMission]
+    [act, focus.startFocus, openTask]
   );
 
   const badges = useMemo(() => {
-    if (!state || !game.progress) return {};
-    const pct = game.progress.percent;
-    const p = state.profile;
-    return {
-      today: state.dailyChests.filter((c) => !c.claimed && pct >= c.threshold && !game.progress!.restDay).length,
-      week:
-        state.weeklyChests.filter((c) => !c.claimed && state.weeklyActivityPoints >= c.threshold).length +
-        Array.from({ length: p.seasonLevel }, (_, i) => i + 1).filter((l) => !p.claimedSeasonLevels.includes(l)).length,
-      story: state.campaigns.filter((c) => {
-        const ms = state.quests.filter((q) => q.campaignId === c.id);
-        return !c.arcBonusClaimed && ms.length > 0 && ms.every((q) => q.claimedAt);
-      }).length,
-      profile: p.lastCheckInCycle !== today ? 1 : 0,
-    } satisfies Partial<Record<TabId, number>>;
-  }, [state, game.progress, today]);
+    if (!state) return {};
+    return { today: overdue(state, app.now).length } satisfies Partial<Record<TabId, number>>;
+  }, [state, app.now]);
 
-  if (game.loading) return <div className="loading">QUESTS</div>;
-
-  if (game.bootError) {
-    return <BootRecovery error={game.bootError.message} raw={game.bootError.raw} onStartOver={game.startOver} />;
-  }
-
-  if (game.needsOnboarding || !state) {
+  if (app.loading) {
     return (
-      <OnboardingFlow
-        notificationsSupported={!!game.capsuleStatus?.supported}
-        onRequestNotifications={async () => game.setCapsuleStatus(await capsuleApi.requestPermissions())}
-        onFinish={game.finishOnboarding}
-      />
+      <div className="loading">
+        Quests<span className="dot">.</span>
+      </div>
     );
   }
 
-  const ctx: ViewCtx = {
-    game,
-    today,
-    openMission,
-    openCampaign: (c) => setCampaign({ c }),
-    openReward: (r) => setReward({ r }),
-    openAi: setAi,
-    openHelp: () => setHelp(true),
-    startFocus: (q, m) => void focus.startFocus(q, m),
-    missionHandlers,
+  if (app.bootError) {
+    return <BootRecovery error={app.bootError.message} raw={app.bootError.raw} onStartOver={app.startOver} />;
+  }
+
+  const permissionHandlers = {
+    onRequestNotifications: async () => {
+      app.setCapsuleStatus(await capsuleApi.requestPermissions());
+    },
+    onOpenExactAlarms: async () => {
+      await capsuleApi.openExactAlarmSettings();
+    },
+    onOpenLiveUpdates: async () => {
+      await capsuleApi.openLiveUpdateSettings();
+    },
   };
 
-  const focusQuest = focus.session?.questId ? state.quests.find((q) => q.id === focus.session?.questId) ?? null : null;
+  if (app.needsOnboarding || !state) {
+    return <Walkthrough mode="setup" capsule={app.capsuleStatus} {...permissionHandlers} onFinish={app.finishOnboarding} />;
+  }
+
+  const ctx: ViewCtx = {
+    app,
+    today,
+    openTask,
+    openProject: (p) => setProject({ p }),
+    openAi: setAi,
+    openHelp: () => setHelp(true),
+    taskHandlers,
+  };
+
+  const focusTask = focus.session?.questId ? state.tasks.find((t) => t.id === focus.session?.questId) ?? null : null;
 
   return (
     <div className="app">
-      <TopBar profile={state.profile} onOpenShop={() => setTab("shop")} />
-
       <main className="main" key={tab}>
         {tab === "today" && <TodayView {...ctx} />}
-        {tab === "week" && <WeekView {...ctx} />}
-        {tab === "story" && <StoryView {...ctx} />}
-        {tab === "shop" && <ShopView {...ctx} onWarp={setWarp} />}
-        {tab === "profile" && <ProfileView {...ctx} />}
+        {tab === "upcoming" && <UpcomingView {...ctx} />}
+        {tab === "projects" && <ProjectsView {...ctx} />}
+        {tab === "settings" && <SettingsView {...ctx} />}
       </main>
 
       {focus.session && !focus.overlayOpen && (
         <FocusBar session={focus.session} onExpand={() => focus.setOverlayOpen(true)} onTogglePause={() => void focus.togglePause()} />
       )}
 
-      {game.toast && !focus.session && (
+      {app.toast && !focus.session && (
         <div className="toast" role="status">
-          <span>{game.toast}</span>
+          <span>{app.toast}</span>
         </div>
       )}
-      {game.undo && !game.toast && !focus.session && game.overlays.length === 0 && (
+      {app.undo && !app.toast && !focus.session && (
         <div className="toast" role="status">
-          <span>Passed · {game.undo.label}</span>
-          <button type="button" onClick={game.undoLast}>
+          <span className="ellipsis">Done · {app.undo.label}</span>
+          <button type="button" onClick={app.undoLast}>
             Undo
           </button>
         </div>
@@ -142,58 +137,49 @@ export default function App() {
       <FocusOverlay
         session={focus.session}
         open={focus.overlayOpen}
-        quest={focusQuest}
+        task={focusTask}
         onMinimize={() => focus.setOverlayOpen(false)}
         onTogglePause={() => void focus.togglePause()}
         onComplete={() => void focus.completeNow()}
         onStop={() => void focus.stopFocus()}
-        onToggleObjective={(q, sub) => act((s, n) => actions.toggleObjective(s, n, q, sub))}
+        onToggleChecklist={(t, c) => act((s, n) => actions.toggleChecklist(s, n, t, c))}
       />
 
-      <MissionEditor
-        open={!!mission}
-        initial={mission?.quest ?? null}
-        defaults={mission?.defaults ?? { kind: "side", campaignId: null, dueDate: today }}
-        campaigns={state.campaigns}
+      <TaskEditor
+        open={!!editing}
+        initial={editing?.task ?? null}
+        defaults={editing?.defaults ?? { kind: "todo", projectId: null, dueDate: today }}
+        projects={state.projects}
         today={today}
-        onClose={() => setMission(null)}
-        onSave={(p: UpsertQuestPayload) => !!act((s, n) => actions.upsertQuest(s, n, p), { toast: p.id ? "Mission updated" : "Mission added" })}
-        onDelete={(id) => act((s, n) => actions.deleteQuest(s, n, id), { toast: "Mission deleted" })}
+        onClose={() => setEditing(null)}
+        onSave={(p: UpsertTaskPayload) => !!act((s, n) => actions.upsertTask(s, n, p), { toast: p.id ? "Saved" : "Task added" })}
+        onDelete={(id) => act((s, n) => actions.deleteTask(s, n, id), { toast: "Task deleted" })}
         onBreakdown={(title, notes, apply) => setAi({ mode: "breakdown", title, notes, apply })}
       />
 
-      <CampaignEditor
-        open={!!campaign}
-        initial={campaign?.c ?? null}
-        onClose={() => setCampaign(null)}
-        onSave={(p) => !!act((s, n) => actions.upsertCampaign(s, n, p))}
-        onDelete={(id) => act((s, n) => actions.deleteCampaign(s, n, id), { toast: "Story deleted" })}
-      />
-
-      <RewardEditor
-        open={!!reward}
-        initial={reward?.r ?? null}
-        onClose={() => setReward(null)}
-        onSave={(p) => !!act((s, n) => actions.upsertIrlReward(s, n, p))}
-        onDelete={(id) => act((s, n) => actions.deleteIrlReward(s, n, id))}
+      <ProjectEditor
+        open={!!project}
+        initial={project?.p ?? null}
+        onClose={() => setProject(null)}
+        onSave={(p) => !!act((s, n) => actions.upsertProject(s, n, p), { toast: p.id ? "Saved" : "Project added" })}
+        onDelete={(id) => act((s, n) => actions.deleteProject(s, n, id), { toast: "Project deleted" })}
       />
 
       <AiAssistSheet
         request={ai}
         state={state}
-        now={game.now}
+        now={app.now}
         today={today}
         onClose={() => setAi(null)}
-        onImport={(ms) => {
-          act((s, n) => ms.reduce((acc, m) => actions.upsertQuest(acc.state, n, m), { state: s, rewards: null, events: [] } as ReturnType<typeof actions.upsertQuest>), {
-            toast: `${ms.length} mission${ms.length === 1 ? "" : "s"} added`,
-          });
+        onImport={(list) => {
+          act(
+            (s, n) => list.reduce<ActionResult>((acc, t) => actions.upsertTask(acc.state, n, t), { state: s, events: [] }),
+            { toast: `${list.length} task${list.length === 1 ? "" : "s"} added` }
+          );
         }}
       />
 
-      <HowItWorks open={help} onClose={() => setHelp(false)} />
-      <WarpReveal results={warp} onClose={() => setWarp(null)} />
-      <OverlayHost overlay={game.overlays[0]} onDismiss={game.dismissOverlay} />
+      {help && <Walkthrough mode="replay" capsule={app.capsuleStatus} onFinish={() => setHelp(false)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

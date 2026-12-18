@@ -1,24 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionResult, applyRollover, bootState, COSMETIC_CATALOG, createInitialState, dailyProgress, StarterPack } from "../engine";
+import { ActionResult, applyRollover, bootState, createInitialState, dailyProgress, StarterPack } from "../engine";
 import { buildSchedule } from "../engine/notifications";
 import { capsuleApi } from "../lib/bridge";
 import { feedback } from "../lib/feedback";
 import { loadRaw, saveRaw } from "../lib/persist";
-import { AppState, CapsuleStatus, RewardBundle } from "../types/quests";
-
-export type Overlay =
-  | { kind: "mission"; rewards: RewardBundle; bounty: boolean }
-  | { kind: "day"; streak: number }
-  | { kind: "chest"; rewards: RewardBundle; tier: number }
-  | { kind: "reward"; rewards: RewardBundle }
-  | { kind: "levelup"; level: number };
-
-export interface ActOptions {
-  /** How to present the result's rewards when the action raised no mission event. */
-  present?: "chest" | "reward" | "none";
-  chestTier?: number;
-  toast?: string;
-}
+import { AppState, CapsuleStatus, ThemeChoice } from "../types/quests";
 
 interface Undo {
   prev: AppState;
@@ -28,18 +14,30 @@ interface Undo {
 
 const UNDO_MS = 5000;
 
-export function useGame() {
+function useSystemDark(): boolean {
+  const query = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const [dark, setDark] = useState(() => query?.matches ?? false);
+  useEffect(() => {
+    if (!query) return;
+    const on = (e: MediaQueryListEvent) => setDark(e.matches);
+    query.addEventListener("change", on);
+    return () => query.removeEventListener("change", on);
+  }, [query]);
+  return dark;
+}
+
+export function useApp() {
   const [state, setState] = useState<AppState | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [bootError, setBootError] = useState<{ message: string; raw: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
   const [capsuleStatus, setCapsuleStatus] = useState<CapsuleStatus | null>(null);
-  const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const stateRef = useRef<AppState | null>(null);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const systemDark = useSystemDark();
 
   const commit = useCallback((next: AppState) => {
     stateRef.current = next;
@@ -87,12 +85,18 @@ export function useGame() {
     if (applyRollover(next, t)) commit(next);
   }, [commit]);
 
+  const refreshCapsuleStatus = useCallback(async () => {
+    const s = await capsuleApi.getStatus().catch(() => null);
+    if (s) setCapsuleStatus(s);
+    return s;
+  }, []);
+
   useEffect(() => {
     const id = window.setInterval(tick, 30_000);
     const onVis = () => {
       if (document.visibilityState === "visible") {
         tick();
-        void capsuleApi.getStatus().then(setCapsuleStatus).catch(() => {});
+        void refreshCapsuleStatus();
       }
     };
     document.addEventListener("visibilitychange", onVis);
@@ -100,12 +104,15 @@ export function useGame() {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [tick]);
+  }, [tick, refreshCapsuleStatus]);
 
-  // Theme
+  // Theme: light (cream), dark (navy), or follow the system.
+  const themeChoice: ThemeChoice = state?.settings.theme ?? "system";
+  const theme = themeChoice === "system" ? (systemDark ? "dark" : "light") : themeChoice;
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", state?.profile.equippedTheme ?? "night-ops");
-  }, [state?.profile.equippedTheme]);
+    document.documentElement.setAttribute("data-theme", theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0B1724" : "#F7F2E8");
+  }, [theme]);
 
   // Toast auto-hide
   useEffect(() => {
@@ -132,13 +139,12 @@ export function useGame() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduleKey, capsuleStatus?.supported]);
 
-  const settings = state?.settings;
-
+  /** Runs an engine action. `undoLabel` offers a 5-second undo for it. */
   const act = useCallback(
-    <R extends ActionResult>(fn: (s: AppState, now: Date) => R, opts: ActOptions = {}): R | null => {
+    (fn: (s: AppState, now: Date) => ActionResult, opts: { toast?: string; undoLabel?: string } = {}): ActionResult | null => {
       const cur = stateRef.current;
       if (!cur) return null;
-      let result: R;
+      let result: ActionResult;
       try {
         result = fn(cur, new Date());
       } catch (err) {
@@ -147,30 +153,16 @@ export function useGame() {
         return null;
       }
       commit(result.state);
-
-      const queue: Overlay[] = [];
-      const ev = result.events;
-      if (ev.includes("mission-passed") && result.rewards) {
-        queue.push({ kind: "mission", rewards: result.rewards, bounty: result.rewards.title === "Bounty Collected" });
-        setUndo({ prev: cur, label: result.rewards.claimedLabels[0] ?? "Mission", expiresAt: Date.now() + UNDO_MS });
-        feedback.haptic("success", result.state.settings);
-        feedback.sound("pass", result.state.settings);
-      } else if (result.rewards && opts.present === "chest") {
-        queue.push({ kind: "chest", rewards: result.rewards, tier: opts.chestTier ?? 1 });
-        feedback.haptic("heavy", result.state.settings);
-        feedback.sound("chest", result.state.settings);
-      } else if (result.rewards && opts.present === "reward") {
-        queue.push({ kind: "reward", rewards: result.rewards });
-        feedback.haptic("success", result.state.settings);
-      } else if (!ev.length) {
-        feedback.haptic("light", result.state.settings);
+      const s = result.state.settings;
+      if (result.events.includes("day-cleared")) {
+        feedback.haptic("success", s);
+        feedback.sound("clear", s);
+        setToast("All done for today. Streak +1 at reset.");
+      } else if (result.events.includes("done")) {
+        feedback.haptic("light", s);
+        feedback.sound("done", s);
       }
-      if (ev.includes("day-cleared")) {
-        queue.push({ kind: "day", streak: result.state.profile.streakDays + 1 });
-        feedback.sound("clear", result.state.settings);
-      }
-      if (ev.includes("level-up")) queue.push({ kind: "levelup", level: result.state.profile.level });
-      if (queue.length) setOverlays((o) => [...o, ...queue]);
+      if (opts.undoLabel) setUndo({ prev: cur, label: opts.undoLabel, expiresAt: Date.now() + UNDO_MS });
       if (opts.toast) setToast(opts.toast);
       return result;
     },
@@ -181,8 +173,6 @@ export function useGame() {
     if (!undo) return;
     commit(undo.prev);
     setUndo(null);
-    setOverlays([]);
-    setToast("Undone");
   }, [undo, commit]);
 
   const finishOnboarding = useCallback(
@@ -222,11 +212,10 @@ export function useGame() {
       setNeedsOnboarding(true);
     },
     progress,
-    catalog: COSMETIC_CATALOG,
+    theme,
     capsuleStatus,
     setCapsuleStatus,
-    overlays,
-    dismissOverlay: () => setOverlays((o) => o.slice(1)),
+    refreshCapsuleStatus,
     toast,
     setToast,
     undo,
@@ -234,8 +223,7 @@ export function useGame() {
     act,
     finishOnboarding,
     replaceState,
-    settings,
   };
 }
 
-export type Game = ReturnType<typeof useGame>;
+export type AppModel = ReturnType<typeof useApp>;

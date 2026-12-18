@@ -5,19 +5,19 @@ import { cycleDay } from "./dates";
 const NOW = new Date(2026, 11, 16, 12, 0);
 
 describe("createInitialState", () => {
-  it.each(["student", "work", "home", "fitness"] as const)("gives the %s pack scheduled dailies", (pack) => {
+  it.each(["student", "work", "home", "fitness"] as const)("gives the %s kit scheduled routines", (pack) => {
     const s = createInitialState(NOW, pack, "Ace");
-    const dailies = s.quests.filter((q) => q.kind === "daily");
-    expect(dailies.length).toBeGreaterThanOrEqual(4);
-    expect(dailies.every((q) => q.repeat !== null)).toBe(true);
+    const routines = s.tasks.filter((t) => t.kind === "routine");
+    expect(routines.length).toBeGreaterThanOrEqual(4);
+    expect(routines.every((t) => t.repeat !== null)).toBe(true);
   });
-  it("starts players with 2 shields and Night Ops", () => {
+  it("starts with 2 shields, the given name and no tasks for the blank kit", () => {
     const s = createInitialState(NOW, "blank", "Ace");
-    expect(s.profile.streakShields).toBe(2);
-    expect(s.profile.equippedTheme).toBe("night-ops");
-    expect(s.profile.commanderName).toBe("Ace");
-    expect(s.quests).toHaveLength(0);
+    expect(s.profile).toEqual({ name: "Ace", streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0, totalFocusMinutes: 0 });
+    expect(s.tasks).toHaveLength(0);
+    expect(s.projects).toHaveLength(0);
     expect(s.lastDailyCycle).toBe(cycleDay(NOW, 4));
-    expect(s.schemaVersion).toBe(3);
+    expect(s.schemaVersion).toBe(4);
+    expect(s.settings.theme).toBe("system");
   });
 });

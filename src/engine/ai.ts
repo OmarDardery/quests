@@ -1,35 +1,35 @@
-import { AppState, QuestKind, RepeatRule, Slot, UpsertQuestPayload } from "../types/quests";
-import { dailyProgress } from "./progress";
+import { AppState, RepeatRule, Slot, TaskKind, UpsertTaskPayload, Weight } from "../types/quests";
+import { cycleDay } from "./dates";
+import { dailyProgress, todayPool } from "./progress";
 
 export type Provider = "claude" | "chatgpt";
 
 const MAX_URL_PROMPT = 1800;
 
 const SCHEMA = `{
-  "missions": [
+  "tasks": [
     {
       "title": "short imperative, max 60 chars",
-      "kind": "daily | side | weekly",
+      "kind": "routine | todo | weekly",
       "repeat": { "type": "daily" } | { "type": "weekdays", "days": [0-6, 0 = Monday] } | { "type": "interval", "every": N } | { "type": "monthly", "day": 1-31 },
       "slot": "morning | afternoon | evening | anytime",
-      "dueDate": "YYYY-MM-DD (side only, optional)",
+      "dueDate": "YYYY-MM-DD (todo only, optional)",
       "reminderTime": "HH:MM (optional)",
-      "rarity": 3 | 4 | 5,
       "weight": "light | normal | heavy",
-      "objectives": ["optional short steps"]
+      "checklist": ["optional short steps"]
     }
   ]
 }`;
 
 export function buildBrainDumpPrompt(text: string, today: string): string {
-  return `You are the mission handler for my daily-planner game. Turn my brain dump into missions.
+  return `Turn my brain dump into tasks for my to-do app.
 
 Rules:
-- "daily" = recurring routine or chore. Pick the repeat rule that fits (e.g. laundry twice a week, bills monthly).
-- "side" = one-off task. Set dueDate when I mention a day; today is ${today}.
-- "weekly" = a goal for this week.
-- rarity: 3 = easy, 4 = takes effort, 5 = big or dreaded. weight: how much of the day it should count for.
-- Add 2-5 objectives only for tasks with clear sub-steps.
+- "routine" = a recurring habit or chore. Pick the repeat rule that fits (e.g. laundry twice a week, bills monthly).
+- "todo" = a one-off task. Set dueDate when I mention a day; today is ${today}.
+- "weekly" = something to get done once this week.
+- weight: how much of the day it should count for (light, normal or heavy).
+- Add 2-5 checklist steps only for tasks with clear sub-steps.
 - Keep titles short and action-first.
 
 Reply with ONLY a JSON code block in exactly this shape:
@@ -46,16 +46,17 @@ export function buildBreakdownPrompt(title: string, notes: string): string {
 
 Task: ${title.trim()}${notes.trim() ? `\nContext: ${notes.trim()}` : ""}
 
-Reply with ONLY a JSON code block: {"objectives": ["step 1", "step 2"]}`;
+Reply with ONLY a JSON code block: {"checklist": ["step 1", "step 2"]}`;
 }
 
 export function buildDebriefPrompt(state: AppState, now: Date): string {
   const p = dailyProgress(state, now);
-  const done = state.quests.filter((q) => q.claimedAt && q.completedDay).map((q) => q.title);
-  const open = state.quests.filter((q) => q.kind === "daily" && !q.claimedAt).map((q) => q.title);
-  return `You're a gruff but warm mission handler in a crime-thriller game. Give me a 4-6 sentence end-of-day debrief on my real-life day. Celebrate what I did, call out what's left without guilt-tripping, and give one specific tip for tomorrow.
+  const day = cycleDay(now, state.settings.dailyResetHour);
+  const done = state.tasks.filter((t) => t.completedAt && t.completedDay === day).map((t) => t.title);
+  const open = todayPool(state, now).filter((t) => !t.completedAt).map((t) => t.title);
+  return `Give me a short end-of-day review of my day in 4-6 plain sentences. Note what I got done, name what's left without guilt-tripping, and give one specific tip for tomorrow.
 
-Stats: ${p.restDay ? "rest day" : `${p.percent}% of today's contract`}, streak ${state.profile.streakDays} days, level ${state.profile.level}.
+Stats: ${p.restDay ? "rest day" : `${p.percent}% of today's tasks done`}, streak ${state.profile.streakDays} days.
 Done today: ${done.length ? done.join("; ") : "nothing yet"}.
 Still open: ${open.length ? open.join("; ") : "nothing"}.`;
 }
@@ -91,12 +92,14 @@ function extractJson(reply: string): unknown {
       // try the next candidate
     }
   }
-  throw new Error("Couldn't find mission data in that reply. Copy the whole answer, including the code block.");
+  throw new Error("Couldn't find task data in that reply. Copy the whole answer, including the code block.");
 }
 
-const KINDS: QuestKind[] = ["daily", "side", "weekly"];
+const KIND_ALIASES: Record<string, TaskKind> = {
+  routine: "routine", daily: "routine", todo: "todo", side: "todo", weekly: "weekly",
+};
 const SLOTS: Slot[] = ["morning", "afternoon", "evening", "anytime"];
-const WEIGHTS: Record<string, number> = { light: 10, normal: 20, heavy: 40 };
+const WEIGHTS: Record<string, Weight> = { light: 1, normal: 2, heavy: 3 };
 
 function asRepeat(r: unknown, today: string): RepeatRule {
   if (!r || typeof r !== "object") return { type: "daily" };
@@ -124,14 +127,22 @@ function asRepeat(r: unknown, today: string): RepeatRule {
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const isTime = (v: unknown): v is string => typeof v === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(v);
 
-export function parseMissionsReply(reply: string, today = new Date().toISOString().slice(0, 10)): { missions: UpsertQuestPayload[]; skipped: number } {
+const strings = (v: unknown): string[] =>
+  Array.isArray(v)
+    ? v.filter((o): o is string => typeof o === "string" && o.trim() !== "").map((o) => o.trim().slice(0, 80)).slice(0, 10)
+    : [];
+
+export function parseTasksReply(reply: string, today = new Date().toISOString().slice(0, 10)): { tasks: UpsertTaskPayload[]; skipped: number } {
   const data = extractJson(reply);
+  const obj = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
   const list: unknown[] = Array.isArray(data)
     ? data
-    : data && typeof data === "object" && Array.isArray((data as { missions?: unknown }).missions)
-      ? (data as { missions: unknown[] }).missions
-      : [];
-  const missions: UpsertQuestPayload[] = [];
+    : Array.isArray(obj.tasks)
+      ? obj.tasks
+      : Array.isArray(obj.missions)
+        ? obj.missions
+        : [];
+  const tasks: UpsertTaskPayload[] = [];
   let skipped = 0;
   for (const raw of list) {
     if (!raw || typeof raw !== "object") {
@@ -144,33 +155,31 @@ export function parseMissionsReply(reply: string, today = new Date().toISOString
       skipped++;
       continue;
     }
-    const kind = KINDS.includes(m.kind as QuestKind) ? (m.kind as QuestKind) : "side";
-    const rarity = Math.min(5, Math.max(3, Math.round(Number(m.rarity) || 3)));
-    missions.push({
+    const kind = KIND_ALIASES[String(m.kind)] ?? "todo";
+    tasks.push({
       id: null,
       title,
-      description: typeof m.description === "string" ? m.description.slice(0, 200) : "",
+      notes: typeof m.notes === "string" ? m.notes.slice(0, 200) : typeof m.description === "string" ? m.description.slice(0, 200) : "",
       kind,
-      campaignId: null,
-      realm: "personal",
-      rarity,
-      activityPoints: WEIGHTS[String(m.weight)] ?? (kind === "weekly" ? 150 : 20),
+      projectId: null,
+      weight: WEIGHTS[String(m.weight)] ?? 2,
       targetCount: 1,
-      subObjectives: Array.isArray(m.objectives) ? m.objectives.filter((o): o is string => typeof o === "string" && o.trim() !== "").map((o) => o.trim().slice(0, 80)).slice(0, 10) : [],
+      checklist: strings(m.checklist).length ? strings(m.checklist) : strings(m.objectives),
       focusMinutes: 25,
-      dueDate: kind === "side" && isDate(m.dueDate) ? m.dueDate : null,
-      repeat: kind === "daily" ? asRepeat(m.repeat, today) : null,
+      dueDate: kind === "todo" && isDate(m.dueDate) ? m.dueDate : null,
+      repeat: kind === "routine" ? asRepeat(m.repeat, today) : null,
       slot: SLOTS.includes(m.slot as Slot) ? (m.slot as Slot) : "anytime",
       reminderTime: isTime(m.reminderTime) ? m.reminderTime.padStart(5, "0") : null,
     });
   }
-  return { missions, skipped };
+  return { tasks, skipped };
 }
 
 export function parseObjectivesReply(reply: string): string[] {
   try {
     const data = extractJson(reply);
-    const list = Array.isArray(data) ? data : (data as { objectives?: unknown })?.objectives;
+    const o = data as { checklist?: unknown; objectives?: unknown } | null;
+    const list = Array.isArray(data) ? data : o?.checklist ?? o?.objectives;
     if (Array.isArray(list)) {
       const out = list.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim().slice(0, 80));
       if (out.length) return out.slice(0, 12);
