@@ -1,5 +1,6 @@
 import { addPluginListener, invoke } from "@tauri-apps/api/core";
-import { CapsuleStatus, NotificationSchedule, QueuedAction } from "../types/quests";
+import { AppState, CapsuleStatus, NotificationSchedule } from "../types/quests";
+import type { Drained } from "../engine/islandSync";
 import { isTauriRuntime } from "./persist";
 
 const WEB_STATUS: CapsuleStatus = {
@@ -20,13 +21,19 @@ export const capsuleApi = {
   openLiveUpdateSettings: () => native<void>("open_live_update_settings"),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
   openOverlaySettings: () => native<void>("open_overlay_settings"),
+  /** Asks Android to stop limiting Quests in the background, so the island isn't stopped. */
+  requestBatteryExemption: () => native<void>("request_battery_exemption"),
   /** Android share sheet with the backup as a file ("Save to Drive", Files, email…). */
   shareBackup: (json: string, fileName: string) => native<void>("share_backup", { args: { json, fileName } }),
   /** Android file picker; resolves to the file's text, or null if cancelled. */
   pickBackup: async (): Promise<string | null> => (await native<{ text: string | null }>("pick_backup", undefined, { text: null })).text ?? null,
-  syncSchedule: (args: NotificationSchedule) => native<void>("sync_schedule", { args }),
-  /** What the user did from notifications since last time; cleared by this call. */
-  drainQueue: async (): Promise<QueuedAction[]> => (await native<{ actions: QueuedAction[] }>("drain_queue", undefined, { actions: [] })).actions ?? [],
+  /** Schedule for the capsule and alarms, plus the state the island works on. */
+  syncSchedule: (args: NotificationSchedule & { state: AppState }) => native<void>("sync_schedule", { args }),
+  /** What the user did from notifications and the island since last time; cleared by this call. */
+  drainQueue: async (): Promise<Drained> => {
+    const r = await native<Drained>("drain_queue", undefined, { actions: [], state: null });
+    return { actions: r?.actions ?? [], state: r?.state ?? null };
+  },
   haptic: (kind: string) => native<void>("haptic", { args: { kind } }),
   /** Fires when a notification button was used while the app is running. */
   onQueueChanged: async (handler: () => void): Promise<() => void> => {

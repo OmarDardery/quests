@@ -16,6 +16,7 @@ interface Props {
   onOpenExactAlarms?: () => Promise<void>;
   onOpenLiveUpdates?: () => Promise<void>;
   onOpenOverlay?: () => Promise<void>;
+  onKeepRunning?: () => Promise<void>;
 }
 
 function IslandMock() {
@@ -124,7 +125,7 @@ interface Step {
   lead: string;
 }
 
-export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onOpenOverlay }: Props) {
+export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onOpenOverlay, onKeepRunning }: Props) {
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [starters, setStarters] = useState<StarterList[]>(["chores", "routine", "personal"]);
@@ -251,10 +252,13 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
           )}
           {isPerms && (
             <>
-              <h1>Two quick permissions</h1>
+              <h1>A few quick permissions</h1>
               <p className="wt__lead">So the island can float over other apps and reminders can arrive on time.</p>
               <ul className="group">
                 <PermRow title="Floating island" sub="Allow “Display over other apps”" ok={!!capsule?.overlayAllowed} busy={busy} onClick={() => onOpenOverlay?.() ?? Promise.resolve()} />
+                {capsule?.batteryUnrestricted !== undefined && (
+                  <PermRow title="Keep it running" sub="So Android doesn't pause the island" ok={capsule.batteryUnrestricted} busy={busy} onClick={() => onKeepRunning?.() ?? Promise.resolve()} />
+                )}
                 <PermRow
                   title="Notifications"
                   sub="Counter, buttons and reminders"

@@ -209,23 +209,50 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    /** Receives the engine's 7-day agenda and notices: posts the capsule and arms all alarms. */
+    /**
+     * Receives the engine's 7-day agenda and notices, plus the app state for the island: posts the
+     * capsule and arms all alarms. If the island has edits the app hasn't taken yet, they win: the
+     * app is told to drain, and syncs again with them applied.
+     */
     @Command
     fun syncSchedule(invoke: Invoke) {
-        val schedule = invoke.getArgs()
-        LiveStore.save(activity, JSONObject(schedule.toString()))
-        LiveStore.postCapsule(activity)
-        LiveStore.arm(activity)
+        val payload = JSONObject(invoke.getArgs().toString())
+        if (LiveStore.saveFromApp(activity, payload)) {
+            LiveStore.postCapsule(activity)
+            LiveStore.arm(activity)
+        } else {
+            notifyQueueChanged()
+        }
         invoke.resolve()
     }
 
-    /** Returns everything done from notifications since the last call, and clears it. */
+    /** Everything done from notifications and the island since the last call (and the island's state, if it changed); clears it. */
     @Command
     fun drainQueue(invoke: Invoke) {
-        val actions = LiveStore.drain(activity)
+        val (actions, state) = LiveStore.drainForApp(activity)
         val result = JSObject()
         result.put("actions", org.json.JSONArray(actions.toString()))
+        result.put("state", if (state != null) JSONObject(state) else JSONObject.NULL)
         invoke.resolve(result)
+    }
+
+    /** Asks to run without battery limits, so Android doesn't stop the island. */
+    @Command
+    fun requestBatteryExemption(invoke: Invoke) {
+        if (!batteryUnrestricted()) {
+            val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + activity.packageName))
+            try {
+                activity.startActivity(direct)
+            } catch (_: Throwable) {
+                try { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Throwable) { }
+            }
+        }
+        invoke.resolve()
+    }
+
+    private fun batteryUnrestricted(): Boolean {
+        val pm = activity.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        return try { pm.isIgnoringBatteryOptimizations(activity.packageName) } catch (_: Throwable) { false }
     }
 
     @Command
@@ -277,6 +304,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("promotedNotificationsEnabled", canPostPromoted())
             put("exactAlarmsAllowed", LiveStore.canScheduleExact(activity))
             put("overlayAllowed", IslandService.canDraw(activity))
+            put("batteryUnrestricted", batteryUnrestricted())
             put("platform", "android")
         }
     }

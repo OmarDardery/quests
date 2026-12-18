@@ -9,6 +9,7 @@ permissions = [
   "allow-sync-schedule",
   "allow-open-exact-alarm-settings",
   "allow-open-overlay-settings",
+  "allow-request-battery-exemption",
   "allow-share-backup",
   "allow-pick-backup",
   "allow-drain-queue",

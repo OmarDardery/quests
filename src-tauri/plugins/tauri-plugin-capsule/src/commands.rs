@@ -49,6 +49,11 @@ pub(crate) async fn open_overlay_settings<R: Runtime>(app: AppHandle<R>) -> Resu
 }
 
 #[command]
+pub(crate) async fn request_battery_exemption<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.capsule().request_battery_exemption()
+}
+
+#[command]
 pub(crate) async fn drain_queue<R: Runtime>(app: AppHandle<R>) -> Result<QueueResult> {
     app.capsule().drain_queue()
 }

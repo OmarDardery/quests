@@ -112,6 +112,8 @@ export interface CapsuleStatus {
   exactAlarmsAllowed: boolean;
   /** "Display over other apps" granted, so the floating island can show. */
   overlayAllowed?: boolean;
+  /** Android isn't limiting Quests in the background, so it won't stop the island. */
+  batteryUnrestricted?: boolean;
   platform: string;
 }
 

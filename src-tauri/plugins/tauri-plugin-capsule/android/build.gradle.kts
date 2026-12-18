@@ -40,4 +40,6 @@ dependencies {
     implementation(project(":tauri-android"))
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    // Runs the app's engine (assets/island-engine.js) for the floating island.
+    implementation("androidx.javascriptengine:javascriptengine:1.1.1")
 }

@@ -10,6 +10,7 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
 - `allow-open-overlay-settings`
+- `allow-request-battery-exemption`
 - `allow-share-backup`
 - `allow-pick-backup`
 - `allow-drain-queue`
@@ -202,6 +203,32 @@ Enables the pick_backup command without any pre-configured scope.
 <td>
 
 Denies the pick_backup command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-request-battery-exemption`
+
+</td>
+<td>
+
+Enables the request_battery_exemption command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-request-battery-exemption`
+
+</td>
+<td>
+
+Denies the request_battery_exemption command without any pre-configured scope.
 
 </td>
 </tr>

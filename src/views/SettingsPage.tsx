@@ -1,4 +1,4 @@
-import { Bell, BellRing, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { BatteryCharging, Bell, BellRing, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -85,11 +85,16 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}
-        <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating island" sub="Today over every app. Long-press it to hide for the day">
+        <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating island" sub="Today over every app. Swipe it right to finish, left to skip">
           <Switch checked={s.islandEnabled} onChange={(v) => update({ islandEnabled: v })} label="Floating island" />
         </Row>
         {cap?.supported && s.islandEnabled && cap.overlayAllowed === false && (
           <Row icon={<PanelTop size={16} />} color="var(--orange)" label="Allow the island" sub="Turn on “Display over other apps”" onClick={() => void capsuleApi.openOverlaySettings()}>
+            <ChevronRight size={18} className="cell__chev" />
+          </Row>
+        )}
+        {cap?.supported && s.islandEnabled && cap.overlayAllowed !== false && cap.batteryUnrestricted === false && (
+          <Row icon={<BatteryCharging size={16} />} color="var(--green)" label="Keep the island running" sub="Stop Android pausing it in the background" onClick={() => void capsuleApi.requestBatteryExemption()}>
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}

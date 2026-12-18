@@ -61,6 +61,9 @@ export default function App() {
     onOpenOverlay: async () => {
       await capsuleApi.openOverlaySettings();
     },
+    onKeepRunning: async () => {
+      await capsuleApi.requestBatteryExemption();
+    },
   };
 
   if (app.loading) {

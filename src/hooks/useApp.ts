@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { actions, ActionResult, applyRollover, bootState, createInitialState, cycleDay as cycleDayOf, dailyProgress, StarterList } from "../engine";
+import { ActionResult, applyRollover, bootState, createInitialState, cycleDay as cycleDayOf, dailyProgress, StarterList } from "../engine";
 import { buildSchedule } from "../engine/notifications";
+import { mergeDrained } from "../engine/islandSync";
 import { capsuleApi } from "../lib/bridge";
 import { configureFeedback, doneSound, haptic } from "../lib/haptics";
 import { loadRaw, saveRaw } from "../lib/persist";
@@ -36,8 +37,10 @@ export function useApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const stateRef = useRef<AppState | null>(null);
+  const capsuleStatusRef = useRef<CapsuleStatus | null>(null);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const systemDark = useSystemDark();
+  capsuleStatusRef.current = capsuleStatus;
 
   const commit = useCallback((next: AppState) => {
     stateRef.current = next;
@@ -59,8 +62,8 @@ export function useApp() {
         try {
           let booted = bootState(raw, new Date());
           if (booted) {
-            const queued = await capsuleApi.drainQueue().catch(() => []);
-            if (queued.length) booted = actions.applyQueue(booted, new Date(), queued).state;
+            const drained = await capsuleApi.drainQueue().catch(() => ({ actions: [], state: null }));
+            booted = mergeDrained(booted, new Date(), drained) ?? booted;
             commit(booted);
           } else setNeedsOnboarding(true);
         } catch (err) {
@@ -88,13 +91,13 @@ export function useApp() {
     if (applyRollover(next, t)) commit(next);
   }, [commit]);
 
-  /** Apply anything done from notifications (Done / Add buttons) while the app wasn't looking. */
+  /** Take back what was done in the island and from notification buttons while the app wasn't looking. */
   const drain = useCallback(async () => {
-    const queued = await capsuleApi.drainQueue().catch(() => []);
     const cur = stateRef.current;
-    if (!queued.length || !cur) return;
-    const r = actions.applyQueue(cur, new Date(), queued);
-    commit(r.state);
+    if (!cur) return;
+    const drained = await capsuleApi.drainQueue().catch(() => ({ actions: [], state: null }));
+    const next = mergeDrained(stateRef.current ?? cur, new Date(), drained);
+    if (next) commit(next);
   }, [commit]);
 
   useEffect(() => {
@@ -112,6 +115,10 @@ export function useApp() {
   useEffect(() => {
     const id = window.setInterval(tick, 30_000);
     const onVis = () => {
+      // Leaving the app: hand the island the latest state now, not after the debounce.
+      if (document.visibilityState === "hidden" && stateRef.current && capsuleStatusRef.current?.supported) {
+        void capsuleApi.syncSchedule({ ...buildSchedule(stateRef.current, new Date()), state: stateRef.current }).catch(() => {});
+      }
       if (document.visibilityState === "visible") {
         tick();
         void drain();
@@ -156,7 +163,7 @@ export function useApp() {
   useEffect(() => {
     if (!state || !capsuleStatus?.supported) return;
     const id = window.setTimeout(() => {
-      void capsuleApi.syncSchedule(buildSchedule(state, new Date())).catch(() => {});
+      void capsuleApi.syncSchedule({ ...buildSchedule(state, new Date()), state }).catch(() => {});
     }, 500);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps

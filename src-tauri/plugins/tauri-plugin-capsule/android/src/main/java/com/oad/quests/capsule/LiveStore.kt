@@ -38,20 +38,70 @@ internal object LiveStore {
     private const val KEY_ARMED = "armed_ids"
     private const val KEY_SNOOZED = "snoozed"
     private const val KEY_ISLAND_HIDDEN = "island_hidden_day"
+    private const val KEY_ISLAND_HIDDEN_UNTIL = "island_hidden_until"
+    private const val KEY_STATE = "state"
+    private const val KEY_DIRTY = "state_dirty"
 
     const val ACTION_NOTICE = "com.oad.quests.capsule.ALARM_NOTICE"
     const val ACTION_RESET = "com.oad.quests.capsule.ALARM_RESET"
+    const val ACTION_WATCHDOG = "com.oad.quests.capsule.ALARM_WATCHDOG"
     const val EXTRA_ID = "notice_id"
 
     private const val RESET_REQUEST_CODE = 0x5E5E7
+    private const val WATCHDOG_REQUEST_CODE = 0x5E5E8
     private const val SNOOZE_MS = 60L * 60 * 1000
     private val lock = Any()
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun save(context: Context, schedule: JSONObject) {
-        prefs(context).edit().putString(KEY_SCHEDULE, schedule.toString()).apply()
+        prefs(context).edit().putString(KEY_SCHEDULE, schedule.toString()).commit()
     }
+
+    // ---- The island's copy of the app state ----------------------------------------------
+    //
+    // The app sends its whole state with each schedule. The island edits its copy through the
+    // engine and marks it dirty; while dirty, the copy is newer than the app's, so syncs from the
+    // app are ignored until the app takes the copy back with drainForApp().
+
+    fun islandState(context: Context): String? = prefs(context).getString(KEY_STATE, null)
+    fun isDirty(context: Context): Boolean = prefs(context).getBoolean(KEY_DIRTY, false)
+
+    /** Schedule (and state, if sent) from the app. Returns false if the island holds newer edits. */
+    fun saveFromApp(context: Context, payload: JSONObject): Boolean {
+        synchronized(lock) {
+            if (isDirty(context)) return false
+            val state = payload.opt("state")
+            val schedule = JSONObject(payload.toString()).apply { remove("state") }
+            val edit = prefs(context).edit().putString(KEY_SCHEDULE, schedule.toString())
+            if (state is JSONObject) edit.putString(KEY_STATE, state.toString())
+            edit.commit()
+            return true
+        }
+    }
+
+    /** An edit made in the island: new state and the schedule the engine built from it. */
+    fun saveFromIsland(context: Context, state: JSONObject, schedule: JSONObject) {
+        synchronized(lock) {
+            prefs(context).edit()
+                .putString(KEY_STATE, state.toString())
+                .putString(KEY_SCHEDULE, schedule.toString())
+                .putBoolean(KEY_DIRTY, true)
+                .commit()
+        }
+    }
+
+    /** Queue plus, if the island changed anything, its state. Clears both. */
+    fun drainForApp(context: Context): Pair<JSONArray, String?> {
+        synchronized(lock) {
+            val q = readArray(context, KEY_QUEUE)
+            val state = if (isDirty(context)) islandState(context) else null
+            prefs(context).edit().remove(KEY_QUEUE).putBoolean(KEY_DIRTY, false).commit()
+            return q to state
+        }
+    }
+
+    fun hasQueue(context: Context): Boolean = readArray(context, KEY_QUEUE).length() > 0
 
     fun load(context: Context): JSONObject? {
         val raw = prefs(context).getString(KEY_SCHEDULE, null) ?: return null
@@ -156,6 +206,10 @@ internal object LiveStore {
     /** The day the user long-pressed the island away; it comes back the next day. */
     fun islandHiddenDay(context: Context): String? = prefs(context).getString(KEY_ISLAND_HIDDEN, null)
     fun setIslandHiddenDay(context: Context, day: String?) { prefs(context).edit().putString(KEY_ISLAND_HIDDEN, day).apply() }
+
+    /** Swiped up: hidden until this instant. */
+    fun islandHiddenUntil(context: Context): Long = prefs(context).getLong(KEY_ISLAND_HIDDEN_UNTIL, 0L)
+    fun setIslandHiddenUntil(context: Context, at: Long) { prefs(context).edit().putLong(KEY_ISLAND_HIDDEN_UNTIL, at).apply() }
     fun streakDays(context: Context): Int = load(context)?.optInt("streakDays", 0) ?: 0
 
     // ---- Notices -----------------------------------------------------------------------
@@ -213,6 +267,22 @@ internal object LiveStore {
         val view = dayView(context, now)
         if (view != null) setAlarm(context, am, view.endMillis + 2_000L, resetIntent(context))
         p.edit().putStringSet(KEY_ARMED, armed).apply()
+        armWatchdog(context, am)
+    }
+
+    /** Hourly check that brings the island back if the system stopped it. */
+    private fun armWatchdog(context: Context, am: AlarmManager) {
+        val intent = Intent(context, AlarmReceiver::class.java).apply { action = ACTION_WATCHDOG }
+        val pi = PendingIntent.getBroadcast(
+            context, WATCHDOG_REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (!islandEnabled(context)) { am.cancel(pi); return }
+        am.setInexactRepeating(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            android.os.SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_HOUR,
+            AlarmManager.INTERVAL_HOUR, pi
+        )
     }
 
     /** The capsule if it's on, else nothing. */

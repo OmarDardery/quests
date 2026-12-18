@@ -11,6 +11,8 @@ pub struct CapsuleStatus {
     pub exact_alarms_allowed: bool,
     #[serde(default)]
     pub overlay_allowed: bool,
+    #[serde(default)]
+    pub battery_unrestricted: bool,
     pub platform: String,
 }
 
@@ -33,12 +35,14 @@ pub struct PickedBackup {
     pub text: Option<String>,
 }
 
-/// Actions taken from notifications since the last drain.
+/// Actions taken from notifications since the last drain, and the island's state if it edited it.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueResult {
     #[serde(default)]
     pub actions: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub state: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

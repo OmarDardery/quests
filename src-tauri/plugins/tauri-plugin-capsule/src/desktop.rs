@@ -21,6 +21,7 @@ impl<R: Runtime> Capsule<R> {
             promoted_notifications_enabled: false,
             exact_alarms_allowed: false,
             overlay_allowed: false,
+            battery_unrestricted: false,
             platform: "desktop".to_string(),
         })
     }
@@ -50,6 +51,10 @@ impl<R: Runtime> Capsule<R> {
     }
 
     pub fn open_overlay_settings(&self) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub fn request_battery_exemption(&self) -> crate::Result<()> {
         Ok(())
     }
 

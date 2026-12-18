@@ -27,6 +27,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(id.hashCode(), CapsuleNotificationBuilder.buildReminder(context, notice, body))
             }
+            LiveStore.ACTION_WATCHDOG -> IslandService.sync(context)
             LiveStore.ACTION_RESET -> {
                 LiveStore.setCursor(context, 0)
                 LiveStore.postCapsule(context)
