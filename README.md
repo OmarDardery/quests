@@ -21,7 +21,7 @@ Quests keeps your day in a small "island" under the status bar: what's next, a l
 | **Lists** | Your own lists (Chores, Routine, Study… any name, colour and icon). Smart lists: Today, Scheduled, All, Repeating |
 | **Repeats** | Daily, weekdays, weekends, weekly, monthly, yearly, or custom: every N days / weeks (on chosen weekdays) / months / years |
 | **Quick add** | One line: `Gym every mon and thu at 7pm #routine`. Dates, times, repeats and lists are picked up as you type |
-| **Today** | Overdue, open and completed tasks with a progress ring. Swipe right to complete, left to delete, undo for 5 seconds |
+| **Today** | A dial of your next few hours (tap for the whole day, drag ☀/☾ to move wake and bed), then overdue, open and completed tasks with a progress ring. Swipe right to complete, left to delete, undo for 5 seconds |
 | **Upcoming** | The next 14 days, later tasks and tasks with no date |
 | **Streak** | Grows on days you finish everything. Shields (2 to start, 3 at most, +1 every 7 days) cover a missed day |
 | **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, or pick a palette (Sage, Plum, Graphite, Dusk, or your wallpaper's colours on Android 12+); the island follows it. Newsreader + Geist type, spring animations, native Android haptics |

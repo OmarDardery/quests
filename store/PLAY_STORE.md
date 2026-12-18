@@ -39,6 +39,9 @@ Write everything on your mind, send it to Claude, ChatGPT or Gemini with one tap
 YOUR COLOURS
 Five palettes in light and dark, or your wallpaper's colours on Android 12 and later. The floating island follows along.
 
+YOUR DAY AT A GLANCE
+A dial shows your next few hours, every task a dot at its time. Tap it to see the whole day, sleep and routines included, and drag the sun or moon to move your wake and bed times.
+
 DAY PLANNER
 Tell Quests when you get up and go to bed. A real wake alarm, morning and evening routines, a gentle wind-down, and quiet nights: reminders wait until you're up. Slept in or out all day? Tap Disrupt today and the day adjusts without touching your streak.
 
@@ -128,6 +131,14 @@ Use case: **Alarm**. Quests uses a full-screen intent only for the Day planner's
 1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and add a `CHANGELOG.md` entry.
 2. Merge to `main`, run the release workflow, and download `quests-vX.Y.Z.aab` from the GitHub Release.
 3. Play Console → Testing or Production → Create release → upload the `.aab` → paste the changelog entry as release notes.
+
+### Release notes for 1.8.0 (500 max)
+```
+• New dial on Today: your next few hours at a glance
+• Tap it for your whole day: sleep, routines and every timed task
+• Drag the sun or moon to move today's wake or bed time
+• The floating island shows the dial too
+```
 
 ### Release notes for 1.7.0 (500 max)
 ```

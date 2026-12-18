@@ -97,3 +97,15 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] Sleep warning: type "Call mum 23:30" in the app's quick add, in the task editor, and in the island's quick add and editor → "During sleep (…)" → Move to morning sets wake + 30 min.
 - [ ] Disrupt today (app): Slept in, Late night (+1/+2/+3 h, move tomorrow's alarm), Out all day (quiet until …), Off day → card shows; Undo restores. Streak and shields unchanged next day.
 - [ ] Disrupt today (island): "Disrupt today ›" at the end of Today → each option → label with Undo.
+
+## Dial
+
+- [ ] Today shows the arc under the summary: hours labelled, timed tasks as dots in list colours, done ones filled, the next task named under the arc. Wait a minute → the now tick moves.
+- [ ] Planner off: no sleep or routine bands; tasks and now still drawn.
+- [ ] Two tasks at the same time → two dots, one inside the other, both tappable.
+- [ ] Tap a dot → that task opens. Tap the arc elsewhere, or pull it down → **Your day** sheet.
+- [ ] Your day: 00 at the top; sleep, wind-down, morning and evening bands; now hand; "Next 16:00 · …" and "N untimed" in the centre.
+- [ ] Drag ☾ on a weekday → toast "Bed 23:15", Settings shows the weekday bed changed; on Friday or Saturday the weekend bed changes. Same for ☀ and wake.
+- [ ] TalkBack: each dot reads "16:00 Pay rent, next"; handles are sliders (volume keys/arrows move 15 min).
+- [ ] Light and dark, and two other palettes: bands and dots readable.
+- [ ] Island panel: the arc under the title, matching the app's; dots and the now tick in the right places.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 — 2026-12-19
+
+- **Dial.** Today now shows your next few hours as an arc: two hours back, four ahead, with each timed task as a dot in its list's colour (filled when done) and the next one named underneath. It updates every minute.
+- Tap the arc, or pull it down, for **Your day**: a 24-hour dial with sleep, wind-down and routines shaded, a "now" hand, and how many tasks have no time. Tap any dot to open that task.
+- With the Day planner on, drag ☀ or ☾ on the dial to change today's wake or bed time (weekday or weekend times, in 15-minute steps).
+- The floating island's panel shows the same arc under its title.
+
 ## 1.7.0 — 2026-12-18
 
 - **Day planner** (optional, off until you turn it on in Settings → Day planner). Set when you get up and go to bed, with different times for weekends.
