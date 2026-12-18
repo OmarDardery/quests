@@ -33,6 +33,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 manager.notify(id.hashCode(), CapsuleNotificationBuilder.buildReminder(context, notice, body))
             }
             LiveStore.ACTION_WATCHDOG -> IslandService.sync(context)
+            LiveStore.ACTION_WAKE -> AlarmRingService.start(context)
+            AlarmRingService.ACTION_SNOOZE -> AlarmRingService.snooze(context)
+            AlarmRingService.ACTION_DISMISS -> AlarmRingService.dismiss(context)
             LiveStore.ACTION_RESET -> {
                 LiveStore.setCursor(context, 0)
                 LiveStore.postCapsule(context)
@@ -45,7 +48,15 @@ class AlarmReceiver : BroadcastReceiver() {
      * Morning brief: "3 today · first: 09:00 Gym · 1 overdue". Evening check: "2 left today", or
      * null when nothing is left (no check then). Uses the island's model when it has one, for overdue.
      */
-    private fun summary(context: Context, kind: String, day: String): String? {
+    companion object {
+        /** The morning brief's text for today, for the island after the alarm. */
+        fun morningSummary(context: Context): String? {
+            val day = IslandService.snapshot()?.day ?: LiveStore.dayView(context)?.day ?: return null
+            return AlarmReceiver().summary(context, "brief", day)
+        }
+    }
+
+    internal fun summary(context: Context, kind: String, day: String): String? {
         val m = IslandService.snapshot()?.takeIf { it.day == day }
         val open: List<Pair<String, String?>>
         val overdue: Int

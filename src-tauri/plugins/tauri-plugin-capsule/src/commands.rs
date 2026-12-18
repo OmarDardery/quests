@@ -1,6 +1,6 @@
 use tauri::{command, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs, SendTextArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs};
 use crate::{CapsuleExt, Result};
 
 #[command]
@@ -46,6 +46,16 @@ pub(crate) async fn send_text<R: Runtime>(app: AppHandle<R>, args: SendTextArgs)
 #[command]
 pub(crate) async fn pick_backup<R: Runtime>(app: AppHandle<R>) -> Result<PickedBackup> {
     app.capsule().pick_backup()
+}
+
+#[command]
+pub(crate) async fn pick_alarm_sound<R: Runtime>(app: AppHandle<R>, args: PickAlarmSoundArgs) -> Result<PickedSound> {
+    app.capsule().pick_alarm_sound(args)
+}
+
+#[command]
+pub(crate) async fn open_full_screen_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.capsule().open_full_screen_settings()
 }
 
 #[command]

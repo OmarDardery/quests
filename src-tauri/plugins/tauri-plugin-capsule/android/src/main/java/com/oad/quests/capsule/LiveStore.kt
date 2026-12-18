@@ -47,7 +47,11 @@ internal object LiveStore {
     const val ACTION_NOTICE = "com.oad.quests.capsule.ALARM_NOTICE"
     const val ACTION_RESET = "com.oad.quests.capsule.ALARM_RESET"
     const val ACTION_WATCHDOG = "com.oad.quests.capsule.ALARM_WATCHDOG"
+    const val ACTION_WAKE = "com.oad.quests.capsule.ALARM_WAKE"
     const val EXTRA_ID = "notice_id"
+    private const val KEY_WAKE = "wake_alarm"
+    private const val KEY_WAKE_SNOOZE = "wake_snooze_until"
+    private const val WAKE_REQUEST_CODE = 0x5E5E9
 
     private const val RESET_REQUEST_CODE = 0x5E5E7
     private const val WATCHDOG_REQUEST_CODE = 0x5E5E8
@@ -300,6 +304,73 @@ internal object LiveStore {
         if (view != null) setAlarm(context, am, view.endMillis + 2_000L, resetIntent(context))
         p.edit().putStringSet(KEY_ARMED, armed).apply()
         armWatchdog(context, am)
+        armWakeAlarm(context)
+    }
+
+    /**
+     * The next wake alarm: a pending snooze, else the soonest alarm in the schedule. Stored here with its
+     * settings so it rings even if the schedule can't be read. Uses setAlarmClock (shows the alarm icon,
+     * survives Doze) when exact alarms are allowed, else the closest inexact alarm.
+     */
+    fun armWakeAlarm(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = wakeIntent(context)
+        am.cancel(pi)
+        val p = prefs(context)
+        val now = System.currentTimeMillis()
+        val schedule = load(context)
+        val planner = schedule?.optJSONObject("planner")
+        val settings = planner?.optJSONObject("alarm") ?: JSONObject()
+        val snooze = p.getLong(KEY_WAKE_SNOOZE, 0L)
+        var next: JSONObject? = null
+        if (snooze > now) {
+            next = JSONObject(p.getString(KEY_WAKE, null) ?: "{}").put("atMillis", snooze)
+        } else if (planner?.optBoolean("enabled") == true && settings.optBoolean("enabled", true)) {
+            val alarms = schedule.optJSONArray("alarms") ?: JSONArray()
+            for (i in 0 until alarms.length()) {
+                val a = alarms.optJSONObject(i) ?: continue
+                if (a.optLong("atMillis") > now) { next = JSONObject(a.toString()); break }
+            }
+            next?.put("settings", settings)
+        }
+        if (next == null) {
+            p.edit().remove(KEY_WAKE).apply()
+            return
+        }
+        p.edit().putString(KEY_WAKE, next.toString()).apply()
+        val at = next.optLong("atMillis")
+        try {
+            if (canScheduleExact(context)) {
+                val show = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                    PendingIntent.getActivity(context, WAKE_REQUEST_CODE, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                }
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            }
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    /** The alarm that is ringing or next to ring, with its settings. */
+    fun wakeAlarm(context: Context): JSONObject? = prefs(context).getString(KEY_WAKE, null)?.let { try { JSONObject(it) } catch (_: Throwable) { null } }
+
+    /** Snooze: ring again in [minutes]. */
+    fun snoozeWake(context: Context, minutes: Int) {
+        prefs(context).edit().putLong(KEY_WAKE_SNOOZE, System.currentTimeMillis() + minutes * 60_000L).apply()
+        armWakeAlarm(context)
+    }
+
+    /** Dismissed: clear any snooze and arm the next day's alarm. */
+    fun dismissWake(context: Context) {
+        prefs(context).edit().remove(KEY_WAKE_SNOOZE).apply()
+        armWakeAlarm(context)
+    }
+
+    private fun wakeIntent(context: Context): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply { action = ACTION_WAKE }
+        return PendingIntent.getBroadcast(context, WAKE_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     /** Hourly check that brings the island back if the system stopped it. */

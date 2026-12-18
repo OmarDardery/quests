@@ -40,6 +40,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::sync_schedule,
             commands::open_exact_alarm_settings,
             commands::open_overlay_settings,
+            commands::pick_alarm_sound,
+            commands::open_full_screen_settings,
             commands::request_battery_exemption,
             commands::share_backup,
             commands::send_text,

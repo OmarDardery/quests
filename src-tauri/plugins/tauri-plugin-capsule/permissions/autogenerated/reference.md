@@ -10,6 +10,8 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
 - `allow-open-overlay-settings`
+- `allow-pick-alarm-sound`
+- `allow-open-full-screen-settings`
 - `allow-request-battery-exemption`
 - `allow-share-backup`
 - `allow-send-text`
@@ -133,6 +135,32 @@ Denies the open_exact_alarm_settings command without any pre-configured scope.
 <tr>
 <td>
 
+`capsule:allow-open-full-screen-settings`
+
+</td>
+<td>
+
+Enables the open_full_screen_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-open-full-screen-settings`
+
+</td>
+<td>
+
+Denies the open_full_screen_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `capsule:allow-open-live-update-settings`
 
 </td>
@@ -178,6 +206,32 @@ Enables the open_overlay_settings command without any pre-configured scope.
 <td>
 
 Denies the open_overlay_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-pick-alarm-sound`
+
+</td>
+<td>
+
+Enables the pick_alarm_sound command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-pick-alarm-sound`
+
+</td>
+<td>
+
+Denies the pick_alarm_sound command without any pre-configured scope.
 
 </td>
 </tr>

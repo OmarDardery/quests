@@ -4,7 +4,7 @@ use tauri::{
     AppHandle, Runtime,
 };
 
-use crate::models::{CapsuleStatus, EmptyArgs, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs, SendTextArgs};
+use crate::models::{CapsuleStatus, EmptyArgs, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     _app: &AppHandle<R>,
@@ -47,6 +47,14 @@ impl<R: Runtime> Capsule<R> {
 
     pub fn pick_backup(&self) -> crate::Result<PickedBackup> {
         self.0.run_mobile_plugin("pickBackup", EmptyArgs {}).map_err(Into::into)
+    }
+
+    pub fn pick_alarm_sound(&self, args: PickAlarmSoundArgs) -> crate::Result<PickedSound> {
+        self.0.run_mobile_plugin("pickAlarmSound", args).map_err(Into::into)
+    }
+
+    pub fn open_full_screen_settings(&self) -> crate::Result<()> {
+        self.0.run_mobile_plugin("openFullScreenSettings", EmptyArgs {}).map_err(Into::into)
     }
 
     pub fn open_overlay_settings(&self) -> crate::Result<()> {

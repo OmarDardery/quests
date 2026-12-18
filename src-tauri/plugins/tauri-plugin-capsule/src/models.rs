@@ -19,6 +19,9 @@ pub struct CapsuleStatus {
     /// Wallpaper colours (Android 12+): tonal palettes keyed by tone.
     #[serde(default)]
     pub system_colors: Option<serde_json::Value>,
+    /// Android 14+: full-screen alarm allowed.
+    #[serde(default)]
+    pub full_screen_allowed: Option<bool>,
     pub platform: String,
 }
 
@@ -55,6 +58,26 @@ pub struct SendTextArgs {
 pub struct PickedBackup {
     #[serde(default)]
     pub text: Option<String>,
+}
+
+/// Which alarm sound is selected now (null: the default), for the system picker.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickAlarmSoundArgs {
+    #[serde(default)]
+    pub current: Option<String>,
+}
+
+/// The alarm sound the user picked. `picked` is false when they cancelled; `uri` null = default sound.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedSound {
+    #[serde(default)]
+    pub picked: bool,
+    #[serde(default)]
+    pub uri: Option<String>,
+    #[serde(default)]
+    pub title: String,
 }
 
 /// Actions taken from notifications since the last drain, and the island's state if it edited it.

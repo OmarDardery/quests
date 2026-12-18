@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickedBackup, QueueResult, ShareBackupArgs, SendTextArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -24,6 +24,7 @@ impl<R: Runtime> Capsule<R> {
             battery_unrestricted: false,
             ai_apps: Vec::new(),
             system_colors: None,
+            full_screen_allowed: None,
             platform: "desktop".to_string(),
         })
     }
@@ -54,6 +55,14 @@ impl<R: Runtime> Capsule<R> {
 
     pub fn pick_backup(&self) -> crate::Result<PickedBackup> {
         Ok(PickedBackup::default())
+    }
+
+    pub fn pick_alarm_sound(&self, _args: PickAlarmSoundArgs) -> crate::Result<PickedSound> {
+        Ok(PickedSound::default())
+    }
+
+    pub fn open_full_screen_settings(&self) -> crate::Result<()> {
+        Ok(())
     }
 
     pub fn open_overlay_settings(&self) -> crate::Result<()> {

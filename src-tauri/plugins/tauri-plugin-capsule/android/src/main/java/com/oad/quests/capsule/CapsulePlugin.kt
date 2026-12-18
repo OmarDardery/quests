@@ -13,6 +13,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -44,6 +45,11 @@ class ShareBackupArgs {
     var base64: String? = null
     var mime: String? = null
     var title: String? = null
+}
+
+@InvokeArg
+class PickAlarmSoundArgs {
+    var current: String? = null
 }
 
 @InvokeArg
@@ -191,6 +197,64 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         } catch (e: Throwable) {
             invoke.reject(e.message ?: "Couldn't read that file")
         }
+    }
+
+    /** The system alarm-sound picker. Resolves { picked, uri, title }; uri null = the default alarm sound. */
+    @Command
+    fun pickAlarmSound(invoke: Invoke) {
+        val args = invoke.parseArgs(PickAlarmSoundArgs::class.java)
+        val current = args.current?.let { Uri.parse(it) } ?: Settings.System.DEFAULT_ALARM_ALERT_URI
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Wake alarm sound")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current)
+        }
+        try {
+            startActivityForResult(invoke, intent, "alarmSoundPicked")
+        } catch (e: Throwable) {
+            invoke.reject("No sound picker on this phone")
+        }
+    }
+
+    @ActivityCallback
+    private fun alarmSoundPicked(invoke: Invoke, result: ActivityResult) {
+        val out = JSObject()
+        if (result.resultCode != Activity.RESULT_OK) {
+            out.put("picked", false)
+            invoke.resolve(out)
+            return
+        }
+        val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+        out.put("picked", true)
+        if (uri == null || uri == Settings.System.DEFAULT_ALARM_ALERT_URI) {
+            out.put("uri", JSONObject.NULL)
+            out.put("title", "Default alarm sound")
+        } else {
+            out.put("uri", uri.toString())
+            out.put("title", try { RingtoneManager.getRingtone(activity, uri)?.getTitle(activity) ?: "Alarm sound" } catch (_: Throwable) { "Alarm sound" })
+        }
+        invoke.resolve(out)
+    }
+
+    /** Android 14+: the "Full-screen notifications" switch for Quests, needed for the ring screen. */
+    @Command
+    fun openFullScreenSettings(invoke: Invoke) {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= 34) {
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + activity.packageName))
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName))
+            }
+            activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) { }
+        invoke.resolve()
     }
 
     /** Opens "Display over other apps" for Quests, which the floating island needs. */
@@ -352,6 +416,10 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("batteryUnrestricted", batteryUnrestricted())
             put("aiApps", aiApps())
             systemColors()?.let { put("systemColors", it) }
+            if (Build.VERSION.SDK_INT >= 34) {
+                val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                put("fullScreenAllowed", try { nm.canUseFullScreenIntent() } catch (_: Throwable) { true })
+            }
             put("platform", "android")
         }
     }
