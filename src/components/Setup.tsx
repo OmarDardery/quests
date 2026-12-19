@@ -10,6 +10,7 @@ import { haptic } from "../lib/haptics";
 import { AppSettings, CapsuleStatus, PlannerSettings, SetupDraft, ThemeChoice } from "../types/quests";
 import { Dial } from "./Dial";
 import { Row, TimeSelect } from "./DayPlannerSettings";
+import { EOD_HOURS, minuteOptions, QUICK, ValuePill } from "./Pickers";
 import { ListBadge } from "./icons";
 import { Switch } from "./Sheet";
 
@@ -324,14 +325,14 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                   <>
                     <Row icon={<Sun size={16} />} color="var(--yellow)" label="Weekdays" sub="Wake · bed">
                       <span className="time-pair">
-                        <TimeSelect value={p.wake} onChange={(v) => plan({ wake: v })} label="Weekday wake" />
-                        <TimeSelect value={p.bed} onChange={(v) => plan({ bed: v })} label="Weekday bed" />
+                        <TimeSelect value={p.wake} onChange={(v) => plan({ wake: v })} label="Weekday wake" quick={QUICK.wake} />
+                        <TimeSelect value={p.bed} onChange={(v) => plan({ bed: v })} label="Weekday bed" quick={QUICK.bed} />
                       </span>
                     </Row>
                     <Row icon={<Sun size={16} />} color="var(--orange)" label="Weekends" sub="Wake · bed">
                       <span className="time-pair">
-                        <TimeSelect value={p.weekendWake} onChange={(v) => plan({ weekendWake: v })} label="Weekend wake" />
-                        <TimeSelect value={p.weekendBed} onChange={(v) => plan({ weekendBed: v })} label="Weekend bed" />
+                        <TimeSelect value={p.weekendWake} onChange={(v) => plan({ weekendWake: v })} label="Weekend wake" quick={QUICK.wake} />
+                        <TimeSelect value={p.weekendBed} onChange={(v) => plan({ weekendBed: v })} label="Weekend bed" quick={QUICK.bed} />
                       </span>
                     </Row>
                     <Row icon={<AlarmClock size={16} />} color="var(--red)" label="Wake alarm" sub="Rings at your wake time">
@@ -340,20 +341,16 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                     {draft.mode === "custom" && kind === "first" && (
                       <>
                         <Row icon={<Hourglass size={16} />} color="var(--purple)" label="Wind down" sub="Before bed">
-                          <select className="select-plain" value={p.windDownMinutes} onChange={(e) => plan({ windDownMinutes: Number(e.target.value) })} aria-label="Wind down">
-                            {[15, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}
-                          </select>
+                          <ValuePill value={p.windDownMinutes} options={minuteOptions([10, 15, 20, 30, 45, 60, 90, 120])} quick={[15, 30, 60]} onChange={(v) => plan({ windDownMinutes: v })} label="Wind down" />
                         </Row>
                         <Row icon={<Clock size={16} />} color="var(--gray)" label="New day starts at" sub="Late nights count toward the day before">
-                          <select
-                            className="select-plain"
+                          <ValuePill
                             value={draft.resetHour ?? -1}
-                            onChange={(e) => setDraft({ ...draft, resetHour: Number(e.target.value) < 0 ? null : Number(e.target.value) })}
-                            aria-label="New day starts at"
-                          >
-                            <option value={-1}>Auto · {String(autoReset).padStart(2, "0")}:00</option>
-                            {[0, 1, 2, 3, 4, 5, 6].map((h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
-                          </select>
+                            options={[{ value: -1, label: `Auto · ${String(autoReset).padStart(2, "0")}:00` }, ...[0, 1, 2, 3, 4, 5, 6].map((h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }))]}
+                            quick={[-1, 0, 4]}
+                            onChange={(v) => setDraft({ ...draft, resetHour: v < 0 ? null : v })}
+                            label="New day starts at"
+                          />
                         </Row>
                       </>
                     )}
@@ -402,9 +399,7 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                     <>
                       <Row icon={<Music size={16} />} color="var(--pink)" label="Sound" sub={p.alarm.soundTitle ?? "Default alarm sound"} onClick={android ? () => void pickSound() : undefined} />
                       <Row icon={<Timer size={16} />} color="var(--orange)" label="Snooze">
-                        <select className="select-plain" value={p.alarm.snoozeMinutes} onChange={(e) => alarm({ snoozeMinutes: Number(e.target.value) })} aria-label="Snooze">
-                          {[5, 9, 10, 15].map((m) => <option key={m} value={m}>{m} min</option>)}
-                        </select>
+                        <ValuePill value={p.alarm.snoozeMinutes} options={minuteOptions([3, 5, 7, 9, 10, 15, 20, 30])} quick={[5, 9, 15]} onChange={(v) => alarm({ snoozeMinutes: v })} label="Snooze" />
                       </Row>
                       <Row icon={<Vibrate size={16} />} color="var(--teal)" label="Vibrate">
                         <Switch checked={p.alarm.vibrate} onChange={(v) => alarm({ vibrate: v })} label="Vibrate" />
@@ -458,11 +453,11 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
               <p className="wt__lead">A brief in the morning, a check in the evening, and reminders at the times you set.</p>
               <ul className="group">
                 <Row icon={<Sunrise size={16} />} color="var(--yellow)" label="Morning brief" sub="What's ahead today">
-                  {s.briefEnabled && <TimeSelect value={s.briefTime} onChange={(v) => set({ briefTime: v })} label="Morning brief time" />}
+                  {s.briefEnabled && <TimeSelect value={s.briefTime} onChange={(v) => set({ briefTime: v })} label="Morning brief time" quick={QUICK.morning} />}
                   <Switch checked={s.briefEnabled} onChange={(v) => set({ briefEnabled: v })} label="Morning brief" />
                 </Row>
                 <Row icon={<Sunset size={16} />} color="var(--indigo)" label="Plan tomorrow" sub="End of day: what's left and what's next">
-                  {s.checkEnabled && <TimeSelect value={s.checkTime} onChange={(v) => set({ checkTime: v })} label="Plan tomorrow time" />}
+                  {s.checkEnabled && <TimeSelect value={s.checkTime} onChange={(v) => set({ checkTime: v })} label="Plan tomorrow time" quick={QUICK.evening} />}
                   <Switch checked={s.checkEnabled} onChange={(v) => set({ checkEnabled: v })} label="Plan tomorrow" />
                 </Row>
                 <Row icon={<Bell size={16} />} color="var(--red)" label="Reminders" sub="At a task's time">
@@ -470,9 +465,7 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                 </Row>
                 <Row icon={<Clock size={16} />} color="var(--orange)" label="End-of-day nudge" sub="If tasks are still open">
                   {s.eodWarningEnabled && (
-                    <select className="select-plain" value={s.eodWarningHours} onChange={(e) => set({ eodWarningHours: Number(e.target.value) })} aria-label="Hours before the day ends">
-                      {[1, 2, 3, 4, 6].map((h) => <option key={h} value={h}>{h} h before</option>)}
-                    </select>
+                    <ValuePill value={s.eodWarningHours} options={EOD_HOURS} quick={[1, 2, 3]} onChange={(v) => set({ eodWarningHours: v })} label="Hours before the day ends" />
                   )}
                   <Switch checked={s.eodWarningEnabled} onChange={(v) => set({ eodWarningEnabled: v })} label="End-of-day nudge" />
                 </Row>

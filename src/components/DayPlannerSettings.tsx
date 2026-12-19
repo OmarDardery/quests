@@ -2,10 +2,9 @@ import { AlarmClock, BedDouble, ChevronRight, ListChecks, Moon, Music, Sun, Sunr
 import { ReactNode } from "react";
 import { capsuleApi } from "../lib/bridge";
 import { AppSettings, CapsuleStatus, PlannerSettings } from "../types/quests";
+import { minuteOptions, QUICK, TimePill, ValuePill } from "./Pickers";
 import { Switch } from "./Sheet";
 
-const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
-const withCurrent = (opts: string[], cur: string) => (opts.includes(cur) ? opts : [...opts, cur].sort());
 
 export function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; color: string; label: string; sub?: string; children?: ReactNode; onClick?: () => void }) {
   const inner = (
@@ -21,12 +20,9 @@ export function Row({ icon, color, label, sub, children, onClick }: { icon: Reac
   return <li>{onClick ? <button type="button" className="cell" onClick={onClick}>{inner}</button> : <div className="cell">{inner}</div>}</li>;
 }
 
-export function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  return (
-    <select className="select-plain" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-      {withCurrent(TIMES, value).map((t) => <option key={t} value={t}>{t}</option>)}
-    </select>
-  );
+/** A required time (never empty). */
+export function TimeSelect({ value, onChange, label, quick }: { value: string; onChange: (v: string) => void; label: string; quick?: string[] }) {
+  return <TimePill value={value} onChange={(v) => v && onChange(v)} label={label} quick={quick} />;
 }
 
 interface Props {
@@ -65,20 +61,18 @@ export function DayPlannerSettings({ s, cap, update, onEditRoutine, onToast, ste
           <>
             <Row icon={<Sun size={16} />} color="var(--yellow)" label="Weekdays" sub="Wake · bed">
               <span className="time-pair">
-                <TimeSelect value={p.wake} onChange={(v) => set({ wake: v })} label="Weekday wake" />
-                <TimeSelect value={p.bed} onChange={(v) => set({ bed: v })} label="Weekday bed" />
+                <TimeSelect value={p.wake} onChange={(v) => set({ wake: v })} label="Weekday wake" quick={QUICK.wake} />
+                <TimeSelect value={p.bed} onChange={(v) => set({ bed: v })} label="Weekday bed" quick={QUICK.bed} />
               </span>
             </Row>
             <Row icon={<Sun size={16} />} color="var(--orange)" label="Weekends" sub="Saturday and Sunday · Friday and Saturday nights">
               <span className="time-pair">
-                <TimeSelect value={p.weekendWake} onChange={(v) => set({ weekendWake: v })} label="Weekend wake" />
-                <TimeSelect value={p.weekendBed} onChange={(v) => set({ weekendBed: v })} label="Weekend bed" />
+                <TimeSelect value={p.weekendWake} onChange={(v) => set({ weekendWake: v })} label="Weekend wake" quick={QUICK.wake} />
+                <TimeSelect value={p.weekendBed} onChange={(v) => set({ weekendBed: v })} label="Weekend bed" quick={QUICK.bed} />
               </span>
             </Row>
             <Row icon={<Sunset size={16} />} color="var(--purple)" label="Wind down" sub="Before bed">
-              <select className="select-plain" value={p.windDownMinutes} onChange={(e) => set({ windDownMinutes: Number(e.target.value) })} aria-label="Wind down">
-                {[15, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}
-              </select>
+              <ValuePill value={p.windDownMinutes} options={minuteOptions([10, 15, 20, 30, 45, 60, 90, 120])} quick={[15, 30, 60]} onChange={(v) => set({ windDownMinutes: v })} label="Wind down" />
             </Row>
             <Row icon={<Sunrise size={16} />} color="var(--yellow)" label="Morning routine" sub="After waking">
               <Switch checked={p.morningRoutine} onChange={(v) => set({ morningRoutine: v })} label="Morning routine" />
@@ -100,10 +94,7 @@ export function DayPlannerSettings({ s, cap, update, onEditRoutine, onToast, ste
               <Switch checked={p.quietAtNight} onChange={(v) => set({ quietAtNight: v })} label="Quiet at night" />
             </Row>
             {s.islandEnabled && <Row icon={<BedDouble size={16} />} color="var(--indigo)" label="Bubble while asleep">
-              <select className="select-plain" value={p.sleepIsland} onChange={(e) => set({ sleepIsland: e.target.value as PlannerSettings["sleepIsland"] })} aria-label="Bubble while asleep">
-                <option value="moon">Dim moon</option>
-                <option value="hidden">Hidden</option>
-              </select>
+              <ValuePill value={p.sleepIsland} options={[{ value: "moon" as const, label: "Dim moon" }, { value: "hidden" as const, label: "Hidden" }]} onChange={(v) => set({ sleepIsland: v })} label="Bubble while asleep" />
             </Row>}
           </>
         )}
@@ -122,9 +113,7 @@ export function DayPlannerSettings({ s, cap, update, onEditRoutine, onToast, ste
                   {android && <ChevronRight size={18} className="cell__chev" />}
                 </Row>
                 <Row icon={<Timer size={16} />} color="var(--teal)" label="Snooze">
-                  <select className="select-plain" value={p.alarm.snoozeMinutes} onChange={(e) => alarm({ snoozeMinutes: Number(e.target.value) })} aria-label="Snooze">
-                    {[5, 9, 10, 15].map((m) => <option key={m} value={m}>{m} min</option>)}
-                  </select>
+                  <ValuePill value={p.alarm.snoozeMinutes} options={minuteOptions([3, 5, 7, 9, 10, 15, 20, 30])} quick={[5, 9, 15]} onChange={(v) => alarm({ snoozeMinutes: v })} label="Snooze" />
                 </Row>
                 <Row icon={<Vibrate size={16} />} color="var(--pink)" label="Vibrate">
                   <Switch checked={p.alarm.vibrate} onChange={(v) => alarm({ vibrate: v })} label="Vibrate" />

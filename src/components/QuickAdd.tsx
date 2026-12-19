@@ -1,3 +1,4 @@
+import { TimePill } from "./Pickers";
 import { ArrowUp, Bell, CalendarDays, Repeat as RepeatIcon, SlidersHorizontal, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
@@ -204,10 +205,7 @@ export function QuickAdd({ open, defaults, lists, today, onClose, onAdd, onMore,
                       <span>{t}</span>
                     </button>
                   ))}
-                  <label className="option option--input">
-                    <span>Other</span>
-                    <input type="time" value={time ?? ""} onChange={(e) => set({ time: e.target.value || null })} />
-                  </label>
+                  <TimePill value={time && !QUICK_TIMES.includes(time) ? time : null} empty="Other…" onChange={(v) => (set({ time: v }), setPanel(null))} label="Time" quick={QUICK_TIMES} />
                   <button type="button" className="option" aria-pressed={time === null} onClick={() => (set({ time: null }), setPanel(null))}>
                     <span>No time</span>
                   </button>

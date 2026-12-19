@@ -5,6 +5,7 @@ import { AppModel } from "../hooks/useApp";
 import { dayLabel } from "../lib/format";
 import { haptic } from "../lib/haptics";
 import { Task } from "../types/quests";
+import { TimePill } from "./Pickers";
 import { Sheet } from "./Sheet";
 
 /** The evening look ahead: what's left, what's on tomorrow, and what has been waiting. */
@@ -50,12 +51,13 @@ export function PlanSheet({ open, app, onClose }: { open: boolean; app: AppModel
         {plan.planned.map((t) => (
           <li key={t.id} className="cell">
             <span className="cell__label ellipsis">{t.title}</span>
-            <input
-              type="time"
-              className="plan-time"
-              value={t.time ?? ""}
-              onChange={(e) => app.act((s, now) => setTaskTime(s, now, t.id, e.target.value || null))}
-              aria-label={`Time for ${t.title}`}
+            <TimePill
+              value={t.time}
+              empty="Add time"
+              clearable
+              quick={["08:00", "09:00", "12:00", "18:00"]}
+              label={`Time for ${t.title}`}
+              onChange={(v) => app.act((s, now) => setTaskTime(s, now, t.id, v))}
             />
           </li>
         ))}

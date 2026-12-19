@@ -8,6 +8,7 @@ import { FocusMode, Note, Repeat, Task, TaskFocus, TaskList, UpsertTaskPayload }
 import { ListBadge } from "./icons";
 import { NoteBody } from "./NoteBody";
 import { NotePicker } from "./NotePicker";
+import { minuteOptions, QUICK, TimePill, ValuePill } from "./Pickers";
 import { RepeatPicker } from "./RepeatPicker";
 import { Sheet, Switch } from "./Sheet";
 import { SleepConflict, SleepWarning } from "./SleepWarning";
@@ -34,8 +35,9 @@ interface Props {
   onAllowDnd?: () => void;
 }
 
-const STEP_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
-const FOCUS_MINUTES = [10, 15, 20, 25, 30, 45, 60, 90, 120];
+const STEP_OPTIONS = [{ value: null as number | null, label: "No timer" }, ...minuteOptions([1, 2, 3, 5, 10, 15, 20, 30, 45, 60])];
+const FOCUS_OPTIONS = [{ value: null as number | null, label: "Off" }, ...minuteOptions([10, 15, 20, 25, 30, 45, 60, 90, 120])];
+const TASK_TIMES = ["09:00", "12:00", "18:00", "20:00"];
 export const FOCUS_MODES: { id: FocusMode; label: string }[] = [
   { id: "none", label: "None" },
   { id: "dnd", label: "Do Not Disturb" },
@@ -45,7 +47,7 @@ export const FOCUS_MODES: { id: FocusMode; label: string }[] = [
   { id: "drive", label: "Driving" },
 ];
 
-type Open = "date" | "time" | "repeat" | "list" | null;
+type Open = "date" | "repeat" | "list" | null;
 
 function Expand({ open, children }: { open: boolean; children: ReactNode }) {
   return (
@@ -168,24 +170,13 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
         <li>
           <div className="cell">
             <span className="tile-icon" style={{ background: "var(--blue)" }}><Clock size={16} /></span>
-            <button type="button" className="cell__main" onClick={() => time && toggleExpand("time")}>
+            <span className="cell__main">
               <span className="cell__label">Time</span>
-              {time && <span className="cell__sub tint">{time} · reminder</span>}
-            </button>
-            <Switch
-              checked={!!time}
-              label="Time"
-              onChange={(on) => {
-                setTime(on ? "09:00" : null);
-                setExpanded(on ? "time" : null);
-              }}
-            />
+              {time && <span className="cell__sub">Reminder at this time</span>}
+            </span>
+            {time && <TimePill value={time} onChange={(v) => v && setTime(v)} label="Time" quick={TASK_TIMES} />}
+            <Switch checked={!!time} label="Time" onChange={(on) => setTime(on ? "09:00" : null)} />
           </div>
-          <Expand open={expanded === "time" && !!time}>
-            <div className="cell cell--input">
-              <input type="time" className="input-plain" value={time ?? ""} onChange={(e) => setTime(e.target.value || null)} aria-label="Time" />
-            </div>
-          </Expand>
           <SleepWarning conflict={time && sleepCheck ? sleepCheck(date ?? today, time) : null} onMove={(x) => (setDate(x.date), setTime(x.time))} />
         </li>
         <li>
@@ -228,13 +219,9 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
                 <div className="cell">
                   <span className="tile-icon" style={{ background: "var(--orange)" }}><BellRing size={16} /></span>
                   <span className="cell__label">Nudge me daily</span>
+                  {haunt.nudge && <TimePill value={haunt.nudge} onChange={(v) => v && setHaunt({ nudge: v })} label="Nudge time" quick={QUICK.morning} />}
                   <Switch checked={!!haunt.nudge} label="Nudge me daily" onChange={(on) => setHaunt({ nudge: on ? "09:00" : null })} />
                 </div>
-                {haunt.nudge && (
-                  <div className="cell cell--input">
-                    <input type="time" className="input-plain" value={haunt.nudge} onChange={(e) => e.target.value && setHaunt({ nudge: e.target.value })} aria-label="Nudge time" />
-                  </div>
-                )}
               </li>
             )}
           </ul>
@@ -282,15 +269,13 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
                 aria-label={`Subtask ${i + 1}`}
               />
               {task?.routine && (
-                <select
-                  className="select-plain"
-                  value={stepMinutes[i] ?? ""}
-                  aria-label={`Minutes for step ${i + 1}`}
-                  onChange={(e) => setStepMinutes((m) => subtasks.map((_, j) => (j === i ? (e.target.value ? Number(e.target.value) : null) : m[j] ?? null)))}
-                >
-                  <option value="">No timer</option>
-                  {STEP_MINUTES.map((n) => <option key={n} value={n}>{n} min</option>)}
-                </select>
+                <ValuePill
+                  value={stepMinutes[i] ?? null}
+                  options={STEP_OPTIONS}
+                  quick={[null, 2, 5, 10]}
+                  label={`Minutes for step ${i + 1}`}
+                  onChange={(v) => setStepMinutes((m) => subtasks.map((_, j) => (j === i ? v : m[j] ?? null)))}
+                />
               )}
               <button
                 type="button"
@@ -347,15 +332,13 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
                 <span className="cell__label">Length</span>
                 <span className="cell__sub">A timer in the Live Update and on Today</span>
               </span>
-              <select
-                className="select-plain"
-                value={focus?.minutes ?? ""}
-                aria-label="Focus length"
-                onChange={(e) => (haptic("selection"), setFocus(e.target.value ? { minutes: Number(e.target.value), mode: focus?.mode ?? "none" } : null))}
-              >
-                <option value="">Off</option>
-                {FOCUS_MINUTES.map((n) => <option key={n} value={n}>{n} min</option>)}
-              </select>
+              <ValuePill
+                value={focus?.minutes ?? null}
+                options={FOCUS_OPTIONS}
+                quick={[null, 25, 45, 60]}
+                label="Focus length"
+                onChange={(v) => setFocus(v ? { minutes: v, mode: focus?.mode ?? "none" } : null)}
+              />
             </li>
             {focus && (
               <li className="cell">
@@ -364,14 +347,12 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
                   <span className="cell__label">Phone mode</span>
                   <span className="cell__sub">On while the timer runs</span>
                 </span>
-                <select
-                  className="select-plain"
+                <ValuePill
                   value={focus.mode}
-                  aria-label="Phone mode"
-                  onChange={(e) => (haptic("selection"), setFocus({ ...focus, mode: e.target.value as FocusMode }))}
-                >
-                  {FOCUS_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                </select>
+                  options={FOCUS_MODES.map((m) => ({ value: m.id, label: m.label }))}
+                  label="Phone mode"
+                  onChange={(v: FocusMode) => setFocus({ ...focus, mode: v })}
+                />
               </li>
             )}
             {focus && focus.mode !== "none" && !dndAllowed && onAllowDnd && (

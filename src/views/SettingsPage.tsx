@@ -13,9 +13,7 @@ import { AppSettings, KeepFinished, LiveSettings, ThemeChoice } from "../types/q
 import { HistoryPage, keepLabel } from "./HistoryPage";
 import { ViewCtx } from "./shared";
 import { DayPlannerSettings } from "../components/DayPlannerSettings";
-
-/** Preset times, plus the saved one if it isn't a preset. */
-const withCurrent = (presets: string[], current: string) => (presets.includes(current) ? presets : [...presets, current].sort());
+import { EOD_HOURS, QUICK, TimePill, ValuePill } from "../components/Pickers";
 
 function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; color: string; label: string; sub?: string; children?: ReactNode; onClick?: () => void }) {
   const inner = (
@@ -148,24 +146,14 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         {s.dailyCapsuleEnabled && (
           <>
             <Row icon={<Radio size={16} />} color="var(--teal)" label="Status-bar chip" sub={s.live.promote === "always" ? "Always next to the clock" : "Countdowns, late tasks, routines, focus, meetings"}>
-              <select className="select-plain" value={s.live.promote} onChange={(e) => setLive({ promote: e.target.value as LiveSettings["promote"] })} aria-label="Status-bar chip">
-                <option value="matters">When it matters</option>
-                <option value="always">Always</option>
-              </select>
+              <ValuePill value={s.live.promote} options={[{ value: "matters" as const, label: "When it matters" }, { value: "always" as const, label: "Always" }]} onChange={(v) => setLive({ promote: v })} label="Status-bar chip" />
             </Row>
             <Row icon={<Lock size={16} />} color="var(--gray)" label="Lock screen" sub={LOCK_SUB[s.live.lockScreen]}>
-              <select className="select-plain" value={s.live.lockScreen} onChange={(e) => setLive({ lockScreen: e.target.value as LiveSettings["lockScreen"] })} aria-label="Lock screen">
-                <option value="full">Everything</option>
-                <option value="count">Count only</option>
-                <option value="hidden">Hidden</option>
-              </select>
+              <ValuePill value={s.live.lockScreen} options={[{ value: "full" as const, label: "Everything" }, { value: "count" as const, label: "Count only" }, { value: "hidden" as const, label: "Hidden" }]} onChange={(v) => setLive({ lockScreen: v })} label="Lock screen" />
             </Row>
             {(cap?.sdkInt ?? 0) >= 37 && (
               <Row icon={<Gauge size={16} />} color="var(--purple)" label="Style" sub={s.live.style === "numbers" ? "Big numbers, easy to read on the always-on display" : "A timeline of your day"}>
-                <select className="select-plain" value={s.live.style} onChange={(e) => setLive({ style: e.target.value as LiveSettings["style"] })} aria-label="Style">
-                  <option value="timeline">Timeline</option>
-                  <option value="numbers">Numbers</option>
-                </select>
+                <ValuePill value={s.live.style} options={[{ value: "timeline" as const, label: "Timeline" }, { value: "numbers" as const, label: "Numbers" }]} onChange={(v) => setLive({ style: v })} label="Style" />
               </Row>
             )}
             <Row icon={<CalendarDays size={16} />} color="var(--red)" label="Calendar on the timeline" sub="Today's events as blocks, and a countdown to the next one. Read on your phone, never saved">
@@ -193,42 +181,16 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           <Switch checked={s.remindersEnabled} onChange={(v) => update({ remindersEnabled: v })} label="Reminders" />
         </Row>
         <Row icon={<Clock size={16} />} color="var(--orange)" label="End-of-day nudge" sub="If tasks are still open">
-          <select
-            className="select-plain"
-            value={s.eodWarningEnabled ? s.eodWarningHours : 0}
-            onChange={(e) => {
-              const h = Number(e.target.value);
-              update(h ? { eodWarningEnabled: true, eodWarningHours: h } : { eodWarningEnabled: false });
-            }}
-            aria-label="End-of-day nudge"
-          >
-            <option value={0}>Off</option>
-            {[1, 2, 3, 4, 6].map((h) => (
-              <option key={h} value={h}>{h} h before</option>
-            ))}
-          </select>
+          {s.eodWarningEnabled && <ValuePill value={s.eodWarningHours} options={EOD_HOURS} quick={[1, 2, 3]} onChange={(v) => update({ eodWarningHours: v })} label="Hours before the day ends" />}
+          <Switch checked={s.eodWarningEnabled} onChange={(v) => update({ eodWarningEnabled: v })} label="End-of-day nudge" />
         </Row>
         <Row icon={<Sunrise size={16} />} color="var(--yellow)" label="Morning brief" sub="What today holds">
-          <select
-            className="select-plain"
-            value={s.briefEnabled ? s.briefTime : "off"}
-            onChange={(e) => update(e.target.value === "off" ? { briefEnabled: false } : { briefEnabled: true, briefTime: e.target.value })}
-            aria-label="Morning brief"
-          >
-            <option value="off">Off</option>
-            {withCurrent(["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "10:00"], s.briefTime).map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          {s.briefEnabled && <TimePill value={s.briefTime} onChange={(v) => v && update({ briefTime: v })} label="Morning brief time" quick={QUICK.morning} />}
+          <Switch checked={s.briefEnabled} onChange={(v) => update({ briefEnabled: v })} label="Morning brief" />
         </Row>
         <Row icon={<Moon size={16} />} color="var(--indigo)" label="Plan tomorrow" sub="End of day: what's left and what's next">
-          <select
-            className="select-plain"
-            value={s.checkEnabled ? s.checkTime : "off"}
-            onChange={(e) => update(e.target.value === "off" ? { checkEnabled: false } : { checkEnabled: true, checkTime: e.target.value })}
-            aria-label="Plan tomorrow"
-          >
-            <option value="off">Off</option>
-            {withCurrent(["19:00", "20:00", "21:00", "22:00", "23:00"], s.checkTime).map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          {s.checkEnabled && <TimePill value={s.checkTime} onChange={(v) => v && update({ checkTime: v })} label="Plan tomorrow time" quick={QUICK.evening} />}
+          <Switch checked={s.checkEnabled} onChange={(v) => update({ checkEnabled: v })} label="Plan tomorrow" />
         </Row>
         {cap?.supported && (
           <Row icon={<Bell size={16} />} color="var(--gray)" label="Android notification settings" sub={(cap.sdkInt ?? 0) >= 36 ? (cap.promotedNotificationsEnabled ? "Live updates on" : "Turn on Live updates") : undefined} onClick={() => void capsuleApi.openLiveUpdateSettings()}>
@@ -280,11 +242,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           </div>
         </li>
         <Row icon={<Clock size={16} />} color="var(--gray)" label="New day starts at" sub="Late nights count toward the day before">
-          <select className="select-plain" value={s.dailyResetHour} onChange={(e) => update({ dailyResetHour: Number(e.target.value) })} aria-label="New day starts at">
-            {[0, 1, 2, 3, 4, 5, 6].map((h) => (
-              <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>
-            ))}
-          </select>
+          <ValuePill value={s.dailyResetHour} options={[0, 1, 2, 3, 4, 5, 6].map((h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }))} quick={[0, 3, 4]} onChange={(v) => update({ dailyResetHour: v })} label="New day starts at" />
         </Row>
         <Row icon={<Vibrate size={16} />} color="var(--pink)" label="Haptics">
           <Switch checked={s.hapticsEnabled} onChange={(v) => update({ hapticsEnabled: v })} label="Haptics" />
@@ -310,11 +268,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           <ChevronRight size={18} className="cell__chev" />
         </Row>
         <Row icon={<Archive size={16} />} color="var(--gray)" label="Keep finished tasks">
-          <select className="select-plain" value={String(s.keepFinishedDays)} onChange={(e) => setKeep(e.target.value === "null" ? null : (Number(e.target.value) as KeepFinished))} aria-label="Keep finished tasks">
-            {([0, 30, 90, 365, null] as KeepFinished[]).map((k) => (
-              <option key={String(k)} value={String(k)}>{keepLabel(k)}</option>
-            ))}
-          </select>
+          <ValuePill value={s.keepFinishedDays} options={([0, 30, 90, 365, null] as KeepFinished[]).map((k) => ({ value: k, label: keepLabel(k) }))} onChange={setKeep} label="Keep finished tasks" />
         </Row>
         <Row icon={<Upload size={16} />} color="var(--green)" label="Export backup" sub={android ? "Save to Drive, Files or anywhere" : undefined} onClick={() => void exportBackup()}>
           <ChevronRight size={18} className="cell__chev" />
