@@ -62,3 +62,22 @@ describe("2.3 focus per task", () => {
     expect(f).toMatchObject({ minutes: 25, mode: "none" });
   });
 });
+
+describe("2.3 panel data", () => {
+  it("tasks carry their focus, and the view the running session", () => {
+    let s = makeState(new Date(NOON), [today("a", "Gym"), today("b", "Dishes")]);
+    s = upsertTask(s, new Date(NOON), { id: "a", title: "Gym", listId: null, date: "2026-12-16", time: null, repeat: null, subtasks: [], focus: { minutes: 60, mode: "workout" } }).state;
+    const v = view(s, NOON);
+    expect(v.open.find((t) => t.id === "a")?.focus).toEqual({ minutes: 60, mode: "workout" });
+    expect(v.open.find((t) => t.id === "b")?.focus).toBeNull();
+    expect(v.focus).toBeNull();
+    const f = view(act(s, NOON, { type: "focus", id: "a" }).state, NOON + MIN).focus;
+    expect(f).toMatchObject({ taskId: "a", title: "Gym", minutes: 60, mode: "workout", endsAt: NOON + 60 * MIN, pausedLeft: null });
+  });
+
+  it("'Out till' is two hours after the next full hour", () => {
+    expect(view(makeState(new Date(NOON)), at(9, 41)).outUntil).toBe("12:00");
+    expect(view(makeState(new Date(NOON)), at(14)).outUntil).toBe("16:00");
+    expect(view(makeState(new Date(NOON)), at(22, 30)).outUntil).toBe("23:59");
+  });
+});

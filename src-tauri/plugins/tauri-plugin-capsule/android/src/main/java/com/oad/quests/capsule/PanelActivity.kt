@@ -7,12 +7,13 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 
 /**
- * The Live Update's panel: today, upcoming, lists, search, quick add and the editor, as a sheet over
- * whatever app you're in. No "Display over other apps" needed. The island service draws into it.
+ * The Live Update's panel: today, upcoming, lists, search, quick add and the editor, as a bottom
+ * sheet over whatever app you're in. No "Display over other apps" needed. The island service draws into it.
  */
 class PanelActivity : Activity() {
     internal lateinit var container: FrameLayout
@@ -29,7 +30,24 @@ class PanelActivity : Activity() {
         }
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.setDecorFitsSystemWindows(false)
         container = FrameLayout(this).apply { setOnClickListener { close() } }
+        // Edge to edge: keep the sheet above the navigation bar and the keyboard, so the add bar
+        // stays pinned on top of the keyboard.
+        container.setOnApplyWindowInsetsListener { v, insets ->
+            val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(WindowInsets.Type.ime() or WindowInsets.Type.navigationBars()).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetBottom
+            }
+            val top = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) insets.getInsets(WindowInsets.Type.statusBars()).top else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetTop
+            }
+            v.setPadding(0, top, 0, bottom)
+            insets
+        }
         setContentView(container)
         IslandService.attachHost(this)
     }

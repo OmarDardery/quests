@@ -3,7 +3,7 @@
  * Android plugin in a JavaScript sandbox, so the island and the app share one set of rules.
  * Everything here is plain data in, plain data out.
  */
-import { AppState, DayPhase, DialModel, DisruptionKind, IslandSettings, NotificationSchedule, QueuedAction, Repeat, UpsertTaskPayload } from "../types/quests";
+import { AppState, DayPhase, Focus, DialModel, DisruptionKind, IslandSettings, NotificationSchedule, QueuedAction, Repeat, TaskFocus, UpsertTaskPayload } from "../types/quests";
 import {
   addShared, applyQueue, completeTask, deleteTask, disrupt, toggleSubtask, uncompleteTask, undoDisruption, upsertTask, type ActionResult,
 } from "../engine/actions";
@@ -46,6 +46,8 @@ export interface IslandTask {
   notes: { id: string; title: string; body: string }[];
   /** Days it has been haunting and how loud that is; null if it isn't. */
   haunt: { age: number; tier: HauntTier } | null;
+  /** The task's focus length and phone mode, if set. */
+  focus: TaskFocus | null;
   done: boolean;
 }
 
@@ -75,6 +77,10 @@ export interface IslandView {
   dial: DialModel;
   /** Disrupt today for today, if any, with its card text. */
   disruption: { kind: DisruptionKind; label: string } | null;
+  /** The running or paused focus session. */
+  focus: Focus | null;
+  /** "Out till" for Disrupt today: two hours after the next full hour, "23:59" at the latest. */
+  outUntil: string;
   /** What the Live Update shows. */
   live: LiveView;
 }
@@ -136,6 +142,11 @@ function relativeDay(day: string | null, from: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+function outUntil(now: Date): string {
+  const h = now.getHours() + (now.getMinutes() || now.getSeconds() ? 1 : 0) + 2;
+  return h > 23 ? "23:59" : `${String(h).padStart(2, "0")}:00`;
+}
+
 export function view(state: AppState, nowMs: number, cursor = 0, events: CalEvent[] = []): IslandView {
   const s = structuredClone(state);
   const now = new Date(nowMs);
@@ -160,6 +171,7 @@ export function view(state: AppState, nowMs: number, cursor = 0, events: CalEven
       subtasks: t.subtasks.map((c) => ({ id: c.id, title: c.title, done: c.done })),
       notes: t.noteIds.flatMap((id) => notes.get(id) ?? []),
       haunt: t.haunt && !t.date && !t.repeat ? { age: hauntAge(t, day), tier: hauntTier(hauntAge(t, day)) } : null,
+      focus: t.focus ?? null,
       done: isDoneOn(t, doneOn),
     };
   };
@@ -197,6 +209,8 @@ export function view(state: AppState, nowMs: number, cursor = 0, events: CalEven
       const d = disruptionOn(s, day);
       return d ? { kind: d.kind, label: disruptionLabel(d) } : null;
     })(),
+    focus: s.focus ?? null,
+    outUntil: outUntil(now),
   };
   return { ...v, live: liveFor(s, nowMs, { ...v, events }, cursor) };
 }

@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
@@ -43,6 +44,7 @@ import android.view.inputmethod.InputMethodManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.widget.Chronometer
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -112,6 +114,10 @@ class IslandService : Service() {
 
         private const val HOUR = 60L * 60 * 1000
         private const val NOTE_LINES = 12
+        private const val DEFAULT_FOCUS_MIN = 25
+        private val FOCUS_MODE_LABELS = mapOf(
+            "dnd" to "Do Not Disturb", "study" to "Study", "work" to "Work", "workout" to "Workout", "drive" to "Driving",
+        )
         private val CHECK_LINE = Regex("""^- \[( |x|X)\] ?(.*)$""")
         private const val SNACK_MS = 5000L
         /** Bubble (46 dp) plus its 6 dp margin on each side. */
@@ -233,6 +239,8 @@ class IslandService : Service() {
     /** Reload through the engine when the day planner's phase ends (wake, wind-down, bed). */
     private val phaseReload = Runnable { load() }
     private var disruptOpen = false
+    /** The task whose long-press actions are showing. */
+    private var actionsFor: String? = null
     private var sleepSeq = 0
 
     // Full-screen detection
@@ -249,6 +257,7 @@ class IslandService : Service() {
     private var panelChips: LinearLayout? = null
     private var panelTabs: LinearLayout? = null
     private var panelSearch: View? = null
+    private var panelSearchIcon: View? = null
     private var panelAdd: View? = null
     private var editorMsg: TextView? = null
 
@@ -519,11 +528,13 @@ class IslandService : Service() {
         root?.removeAllViews()
         clearPanelRefs()
         if (model == null) postRefresh() else render()
+        actionsFor = null
         root?.getChildAt(0)?.let { panel ->
             panel.alpha = 0f
             panel.post {
-                panel.translationY = panel.height.toFloat() / 2
-                panel.animate().translationY(0f).alpha(1f).setInterpolator(DecelerateInterpolator(2f)).setDuration(260).start()
+                panel.translationY = panel.height.toFloat()
+                panel.alpha = 1f
+                panel.animate().translationY(0f).setInterpolator(DecelerateInterpolator(2.2f)).setDuration(300).start()
             }
         }
     }
@@ -548,9 +559,7 @@ class IslandService : Service() {
         root?.let { return it }
         hostActivity?.let { a ->
             val r = IslandRoot(this)
-            a.container.addView(r, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
-                bottomMargin = dp(8f)
-            })
+            a.container.addView(r, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
             root = r
             hosted = true
             return r
@@ -604,6 +613,7 @@ class IslandService : Service() {
         panelChips = null
         panelTabs = null
         panelSearch = null
+        panelSearchIcon = null
         panelAdd = null
         editorMsg = null
     }
@@ -716,6 +726,7 @@ class IslandService : Service() {
         showDone = false
         tab = Tab.TODAY
         selectedList = null
+        actionsFor = null
         alertNotice = null
         main.removeCallbacks(endAlert)
         mode = Mode.PANEL
@@ -738,7 +749,7 @@ class IslandService : Service() {
     private fun collapse() {
         if (!isOpen(mode)) return
         if (hosted) {
-            closeHost()
+            dismissSheet()
             return
         }
         val r = root ?: return
@@ -1146,19 +1157,105 @@ class IslandService : Service() {
 
     // ---- Panel -------------------------------------------------------------------------------
 
+    /** Shown in the panel activity: a full-width bottom sheet. Otherwise a card over other apps (bubble). */
+    private val sheet: Boolean get() = hostActivity != null
+
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
-        background = rounded(navy, dp(28f).toFloat())
+        if (sheet) {
+            setPadding(dp(18f), dp(4f), dp(18f), dp(12f))
+            val r = dp(28f).toFloat()
+            background = GradientDrawable().apply {
+                setColor(navy)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            addView(grip(this))
+        } else {
+            setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+            background = rounded(navy, dp(28f).toFloat())
+        }
         elevation = dp(12f).toFloat()
         isClickable = true // swallow taps so they don't count as outside
     }
 
     private fun frame(card: View): View = FrameLayout(this).apply {
+        if (sheet) {
+            val w = minOf(resources.displayMetrics.widthPixels, dp(640f))
+            addView(card, FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM))
+            return@apply
+        }
         setPadding(dp(10f), dp(4f), dp(10f), dp(16f))
         clipToPadding = false
         val w = minOf(resources.displayMetrics.widthPixels - dp(20f), dp(480f))
         addView(card, FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+    }
+
+    /** The sheet's drag handle. Dragging it (or the header) down closes the sheet. */
+    private fun grip(card: View): View = FrameLayout(this).apply {
+        setPadding(0, dp(8f), 0, dp(10f))
+        addView(View(this@IslandService).apply {
+            background = rounded(ColorUtils.setAlphaComponent(cream, 70), dp(2f).toFloat())
+        }, FrameLayout.LayoutParams(dp(36f), dp(4f), Gravity.CENTER_HORIZONTAL))
+        contentDescription = "Drag down to close"
+        setOnTouchListener(SheetDrag(card))
+    }
+
+    /** Drag a sheet down; let go past a third of its height (or flick) to close, else it springs back. */
+    @SuppressLint("ClickableViewAccessibility")
+    private inner class SheetDrag(private val card: View) : View.OnTouchListener {
+        private var y0 = 0f
+        private var t0 = 0L
+        private var dragging = false
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    y0 = e.rawY
+                    t0 = e.eventTime
+                    dragging = false
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = (e.rawY - y0).coerceAtLeast(0f)
+                    if (!dragging && dy > ViewConfiguration.get(this@IslandService).scaledTouchSlop) {
+                        dragging = true
+                        Haptics.perform(v, "drag")
+                    }
+                    if (dragging) card.translationY = dy
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dy = (e.rawY - y0).coerceAtLeast(0f)
+                    val speed = dy / ((e.eventTime - t0).coerceAtLeast(1L))
+                    if (dragging && (dy > card.height / 3f || speed > 1.2f)) {
+                        dismissSheet()
+                    } else {
+                        card.animate().translationY(0f).setInterpolator(OvershootInterpolator(1.2f)).setDuration(240).start()
+                        if (!dragging && e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                    }
+                    dragging = false
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
+    /** Slide the sheet down, then close the panel activity. */
+    private fun dismissSheet() {
+        val r = root
+        val card = (r?.getChildAt(0) as? ViewGroup)?.getChildAt(0)
+        if (r == null || card == null || busy) {
+            closeHost()
+            return
+        }
+        hideKeyboard(r)
+        busy = true
+        card.animate().translationY(card.height.toFloat() + dp(24f)).setInterpolator(AccelerateInterpolator(1.4f)).setDuration(200)
+            .withEndAction {
+                busy = false
+                closeHost()
+            }.start()
     }
 
     private fun buildPanel(m: IslandModel): View {
@@ -1176,8 +1273,16 @@ class IslandService : Service() {
         titles.addView(title)
         titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(iconButton(R.drawable.ic_island_open, "Open Quests") { openApp() })
-        head.addView(iconButton(R.drawable.ic_island_up, "Close") { collapse() }, LinearLayout.LayoutParams(dp(36f), dp(36f)).apply { marginStart = dp(6f) })
+        val searchIcon = iconButton(R.drawable.ic_island_search, "Search") {
+            tab = if (tab == Tab.SEARCH) Tab.TODAY else Tab.SEARCH
+            selectedList = null
+            actionsFor = null
+            model?.let { mm -> fillTabs(); fillList(mm) }
+            if (tab == Tab.SEARCH) panelSearch?.let { s -> s.requestFocus(); showKeyboard(s) } else root?.let { r -> hideKeyboard(r) }
+        }
+        if (m.full) head.addView(searchIcon)
+        head.addView(iconButton(R.drawable.ic_island_open, "Open Quests") { openApp() }, LinearLayout.LayoutParams(dp(36f), dp(36f)).apply { marginStart = dp(6f) })
+        if (sheet) head.setOnTouchListener(SheetDrag(card))
         card.addView(head)
 
         val dial = DialView(this, palette)
@@ -1201,7 +1306,9 @@ class IslandService : Service() {
         card.addView(search, fullWidth(top = 10f))
 
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = MaxHeightScrollView(this, (resources.displayMetrics.heightPixels * 0.42f).toInt()).apply {
+        val h = resources.displayMetrics.heightPixels
+        val maxList = if (sheet) (h * 0.85f).toInt() - dp(250f) else (h * 0.42f).toInt()
+        val scroll = MaxHeightScrollView(this, maxList.coerceAtLeast(dp(160f))).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(list)
@@ -1230,6 +1337,7 @@ class IslandService : Service() {
         panelChips = chipsRow
         panelTabs = tabs
         panelSearch = search
+        panelSearchIcon = searchIcon
         panelAdd = add
         fillPanel(m)
         fillChips()
@@ -1257,7 +1365,7 @@ class IslandService : Service() {
     private fun fillTabs() {
         val tabs = panelTabs ?: return
         tabs.removeAllViews()
-        Tab.values().forEach { t ->
+        Tab.values().filter { it != Tab.SEARCH }.forEach { t ->
             val on = t == tab
             tabs.addView(text(t.label, 13f, if (on) navy else cream, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -1269,12 +1377,18 @@ class IslandService : Service() {
                     Haptics.perform(it, "selection")
                     tab = t
                     selectedList = null
+                    actionsFor = null
                     model?.let { mm -> fillTabs(); fillList(mm) }
-                    if (t == Tab.SEARCH) panelSearch?.let { s -> s.requestFocus(); showKeyboard(s) } else root?.let { r -> hideKeyboard(r) }
+                    root?.let { r -> hideKeyboard(r) }
                 }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         val search = tab == Tab.SEARCH
+        (panelSearchIcon as? ImageView)?.let { icon ->
+            (icon.background as? GradientDrawable)?.setColor(if (search) accent else ColorUtils.setAlphaComponent(cream, 26))
+            icon.imageTintList = ColorStateList.valueOf(if (search) navy else cream)
+            icon.contentDescription = if (search) "Close search" else "Search"
+        }
         panelSearch?.visibility = if (search) View.VISIBLE else View.GONE
         panelAdd?.visibility = if (search) View.GONE else View.VISIBLE
         if (search) panelChips?.visibility = View.GONE else fillChips()
@@ -1380,6 +1494,7 @@ class IslandService : Service() {
 
     private fun fillToday(m: IslandModel, list: LinearLayout) {
         val allDone = m.open.isEmpty() && m.total > 0
+        m.focus?.let { list.addView(focusCard(m, it), fullWidth(top = 6f)) }
         if (m.overdue.isNotEmpty()) {
             list.addView(sectionLabel("Overdue", late))
             m.overdue.forEach { list.addView(taskRow(m, it)) }
@@ -1391,7 +1506,7 @@ class IslandService : Service() {
         if (m.open.isNotEmpty() && (m.overdue.isNotEmpty() || m.haunting.isNotEmpty())) list.addView(sectionLabel("Today", creamMuted))
         m.open.forEach { list.addView(taskRow(m, it)) }
         if (allDone && m.overdue.isEmpty()) {
-            list.addView(text("Everything due today is done. Nice.", 14f, creamMuted).apply { setPadding(0, dp(12f), 0, dp(4f)) })
+            list.addView(text("All clear for today.", 14f, creamMuted).apply { setPadding(0, dp(12f), 0, dp(4f)) })
         }
         if (m.finished.isNotEmpty()) {
             list.addView(text(if (showDone) "Hide done · ${m.finished.size}" else "Done · ${m.finished.size}", 13f, creamMuted, bold = true).apply {
@@ -1439,8 +1554,83 @@ class IslandService : Service() {
         }
         row.addView(chip("Slept in") { go(JSONObject().put("kind", "slept-in")) })
         row.addView(chip("Late night +2 h") { go(JSONObject().put("kind", "late-night").put("lateBy", 2)) })
-        row.addView(chip("Out till 18:00") { go(JSONObject().put("kind", "out").put("at", "18:00")) })
+        row.addView(chip("Out till ${m.outUntil}") { go(JSONObject().put("kind", "out").put("at", m.outUntil)) })
         row.addView(chip("Off day") { go(JSONObject().put("kind", "off")) })
+    }
+
+    /** The running or paused focus session: countdown, Pause/Resume, Done, Stop. */
+    private fun focusCard(m: IslandModel, f: IslandFocus): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14f), dp(12f), dp(14f), dp(10f))
+        background = rounded(ColorUtils.setAlphaComponent(accent, 44), dp(18f).toFloat())
+        val mode = FOCUS_MODE_LABELS[f.mode]
+        addView(text(listOfNotNull(if (f.paused) "Paused" else "Focus", mode).joinToString(" · ").uppercase(Locale.getDefault()), 11f, accent, bold = true).apply {
+            letterSpacing = 0.08f
+        })
+        val row = LinearLayout(this@IslandService).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2f), 0, dp(6f))
+        }
+        row.addView(text(f.title, 16f, cream, bold = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val clock = Chronometer(this@IslandService).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            setTextColor(cream)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            fontFeatureSettings = "tnum"
+        }
+        val left = f.endsAt?.let { it - System.currentTimeMillis() } ?: (f.pausedLeft ?: 0L)
+        clock.base = SystemClock.elapsedRealtime() + left.coerceAtLeast(0L)
+        clock.isCountDown = true
+        if (f.paused || left <= 0) {
+            val s = (left.coerceAtLeast(0L) / 1000).toInt()
+            clock.text = String.format(Locale.getDefault(), "%d:%02d", s / 60, s % 60)
+        } else {
+            clock.setOnChronometerTickListener { c -> if (c.base <= SystemClock.elapsedRealtime()) { c.stop(); c.text = "0:00" } }
+            clock.start()
+        }
+        row.addView(clock)
+        addView(row)
+        val buttons = LinearLayout(this@IslandService).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(chip(if (f.paused) "Resume" else "Pause") { perform(JSONObject().put("type", if (f.paused) "focusResume" else "focusPause")) })
+        buttons.addView(chip("Done", selected = true) {
+            perform(JSONObject().put("type", "complete").put("id", f.taskId), undoable = true)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8f) })
+        buttons.addView(chip("Stop") { perform(JSONObject().put("type", "focusStop")) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8f) })
+        addView(buttons)
+        contentDescription = "Focus on ${f.title}"
+    }
+
+    /** Long-press actions under a task: focus, snooze, tomorrow, edit. */
+    private fun taskActions(m: IslandModel, task: IslandTask): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(38f), 0, 0, dp(8f))
+        }
+        val row = chipRow(wrap)
+        fun go(action: JSONObject) {
+            actionsFor = null
+            perform(action)
+        }
+        val minutes = task.focusMinutes.takeIf { it > 0 } ?: DEFAULT_FOCUS_MIN
+        val mode = FOCUS_MODE_LABELS[task.focusMode]
+        if (m.focus?.taskId != task.id) row.addView(chip("Focus $minutes min" + (mode?.let { " · $it" } ?: ""), selected = true) {
+            go(JSONObject().put("type", "focus").put("id", task.id).put("minutes", minutes))
+        })
+        if (task.time != null || task.date != null) row.addView(chip("Snooze 15 min") { go(JSONObject().put("type", "snooze").put("id", task.id).put("minutes", 15)) })
+        if (task.repeat == null) row.addView(chip("Tomorrow") { go(JSONObject().put("type", "tomorrow").put("id", task.id)) })
+        row.addView(chip("Edit") {
+            actionsFor = null
+            if (m.full) openEditor(EditDraft.of(task)) else openApp()
+        })
+        wrap.alpha = 0f
+        wrap.translationY = -dp(4f).toFloat()
+        wrap.post { wrap.animate().alpha(1f).translationY(0f).setDuration(160).start() }
+        return wrap
     }
 
     private fun sectionLabel(value: String, color: Int) = text(value.uppercase(Locale.getDefault()), 11f, color, bold = true).apply {
@@ -1551,12 +1741,21 @@ class IslandService : Service() {
             }
             check.contentDescription = "Complete ${task.title}"
             if (subtasks) task.subtasks.take(8).forEach { s -> outer.addView(subRow(task, s)) }
+            if (m.full) {
+                if (actionsFor == task.id) outer.addView(taskActions(m, task))
+                row.setOnLongClickListener {
+                    Haptics.perform(it, "heavy")
+                    actionsFor = if (actionsFor == task.id) null else task.id
+                    model?.let { mm -> fillList(mm) }
+                    true
+                }
+            }
         }
         row.setOnClickListener {
             Haptics.perform(it, "selection")
             if (m.full) openEditor(EditDraft.of(task)) else openApp()
         }
-        row.contentDescription = if (m.full) "${task.title}. Tap to edit" else task.title
+        row.contentDescription = if (m.full) "${task.title}. Tap to edit, long-press for more" else task.title
         return outer
     }
 

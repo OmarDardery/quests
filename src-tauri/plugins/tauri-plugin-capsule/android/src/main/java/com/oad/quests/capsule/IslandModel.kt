@@ -30,7 +30,35 @@ internal data class IslandTask(
     val haunt: IslandHaunt?,
     val done: Boolean,
     val overdue: Boolean,
+    /** Focus length set on the task (minutes), 0 if none, and its phone mode. */
+    val focusMinutes: Int = 0,
+    val focusMode: String = "none",
 )
+
+/** The running or paused focus session. [endsAt] null = paused with [pausedLeft] ms left. */
+internal data class IslandFocus(
+    val taskId: String,
+    val title: String,
+    val minutes: Int,
+    val mode: String,
+    val endsAt: Long?,
+    val pausedLeft: Long?,
+) {
+    val paused: Boolean get() = endsAt == null
+
+    companion object {
+        fun from(o: JSONObject?): IslandFocus? = o?.let {
+            IslandFocus(
+                taskId = it.optString("taskId"),
+                title = it.optString("title"),
+                minutes = it.optInt("minutes"),
+                mode = it.optString("mode", "none"),
+                endsAt = if (it.isNull("endsAt")) null else it.optLong("endsAt"),
+                pausedLeft = if (it.isNull("pausedLeft")) null else it.optLong("pausedLeft"),
+            )
+        }
+    }
+}
 
 /** Where the day is, from the day planner: "day", "routine", "winddown" or "sleep". */
 internal data class IslandPhase(
@@ -139,6 +167,9 @@ internal data class IslandModel(
     val haunting: List<IslandTask> = emptyList(),
     /** The engine's pill order (ids); null when the model didn't come from the engine. */
     val queueIds: List<String>? = null,
+    val focus: IslandFocus? = null,
+    /** "Out till" time for Disrupt today. */
+    val outUntil: String = "18:00",
 ) {
     /** Can be ticked off now: one-offs any time, repeating tasks only when due today. */
     fun checkable(t: IslandTask): Boolean = !t.done && (t.repeat == null || open.any { it.id == t.id } || overdue.any { it.id == t.id })
@@ -184,6 +215,8 @@ internal data class IslandModel(
                     haunt = o.optJSONObject("haunt")?.let { IslandHaunt(it.optInt("age"), it.optString("tier")) },
                     done = o.optBoolean("done"),
                     overdue = overdue,
+                    focusMinutes = o.optJSONObject("focus")?.optInt("minutes") ?: 0,
+                    focusMode = o.optJSONObject("focus")?.optString("mode", "none") ?: "none",
                 )
             }
         }
@@ -214,6 +247,8 @@ internal data class IslandModel(
                 disruption = v.optJSONObject("disruption")?.let { IslandDisruption(it.optString("kind"), it.optString("label")) },
                 haunting = tasks(v.optJSONArray("haunting"), false),
                 queueIds = v.optJSONArray("queue")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
+                focus = IslandFocus.from(v.optJSONObject("focus")),
+                outUntil = v.optString("outUntil", "18:00"),
             )
         }
 
