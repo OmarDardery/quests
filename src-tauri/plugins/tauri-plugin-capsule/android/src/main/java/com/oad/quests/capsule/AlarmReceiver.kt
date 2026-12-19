@@ -15,6 +15,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val day = notice.optString("day")
                 var body = notice.optString("body")
                 val kind = notice.optString("kind")
+                if (kind == "check" && LiveStore.plannedOn(context, day)) return
                 if (kind == "brief" || kind == "check") {
                     body = summary(context, kind, day) ?: return
                 } else if (kind == "eod") {

@@ -351,7 +351,7 @@ internal object LiveUpdate {
             else -> return null
         }
         if (type == "plan") {
-            return NotificationCompat.Action.Builder(0, label, appIntent(context, "plan")).build()
+            return NotificationCompat.Action.Builder(0, label, PanelActivity.planIntent(context)).build()
         }
         val intent = Intent(context, CapsuleActionReceiver::class.java).apply {
             action = ACTION_LIVE
@@ -373,13 +373,6 @@ internal object LiveUpdate {
     fun openIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(context, 12, PanelActivity.intent(context), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    private fun appIntent(context: Context, open: String?): PendingIntent {
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (open != null) putExtra(LiveStore.EXTRA_OPEN, open)
-        } ?: Intent()
-        return PendingIntent.getActivity(context, if (open != null) 11 else 10, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
 
     // ---- Buttons -----------------------------------------------------------------------------
 

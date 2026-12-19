@@ -35,6 +35,16 @@ internal data class IslandTask(
     val focusMode: String = "none",
 )
 
+/** Plan tomorrow for the panel. [due] once the evening check time has come and it isn't planned yet. */
+internal data class IslandPlan(
+    val tomorrow: String,
+    val label: String,
+    val due: Boolean,
+    val planned: List<IslandTask>,
+    val leftover: List<IslandTask>,
+    val haunting: List<IslandTask>,
+)
+
 /** The running or paused focus session. [endsAt] null = paused with [pausedLeft] ms left. */
 internal data class IslandFocus(
     val taskId: String,
@@ -170,6 +180,7 @@ internal data class IslandModel(
     val focus: IslandFocus? = null,
     /** "Out till" time for Disrupt today. */
     val outUntil: String = "18:00",
+    val plan: IslandPlan? = null,
 ) {
     /** Can be ticked off now: one-offs any time, repeating tasks only when due today. */
     fun checkable(t: IslandTask): Boolean = !t.done && (t.repeat == null || open.any { it.id == t.id } || overdue.any { it.id == t.id })
@@ -249,6 +260,16 @@ internal data class IslandModel(
                 queueIds = v.optJSONArray("queue")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
                 focus = IslandFocus.from(v.optJSONObject("focus")),
                 outUntil = v.optString("outUntil", "18:00"),
+                plan = v.optJSONObject("plan")?.let {
+                    IslandPlan(
+                        tomorrow = it.optString("tomorrow"),
+                        label = it.optString("label"),
+                        due = it.optBoolean("due"),
+                        planned = tasks(it.optJSONArray("planned"), false),
+                        leftover = tasks(it.optJSONArray("leftover"), false),
+                        haunting = tasks(it.optJSONArray("haunting"), false),
+                    )
+                },
             )
         }
 

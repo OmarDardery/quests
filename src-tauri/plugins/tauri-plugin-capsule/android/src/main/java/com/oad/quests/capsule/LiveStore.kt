@@ -438,9 +438,18 @@ internal object LiveStore {
      * Post, refresh or clear the Live Update, then bring the floating bubble in line. With the app's state
      * saved, the engine draws it ([LiveUpdate]); otherwise the agenda-based capsule.
      */
+    /** Tomorrow was planned today (cycle day [day]): the evening check is done for tonight. */
+    fun plannedOn(context: Context, day: String): Boolean = try {
+        islandState(context)?.let { JSONObject(it).optString("plannedOn") == day } ?: false
+    } catch (_: Throwable) { false }
+
     fun postCapsule(context: Context) {
         // A task's phone mode follows its focus even with the Live Update off.
         FocusModes.sync(context, islandState(context))
+        // Planned already: take tonight's "Plan tomorrow" notification away.
+        dayView(context)?.day?.let { d ->
+            if (plannedOn(context, d)) (context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager)?.cancel("check@$d".hashCode())
+        }
         if (Permissions.canPost(context) && capsuleEnabled(context) && islandState(context) != null) {
             LiveUpdate.refresh(context)
             IslandService.sync(context)

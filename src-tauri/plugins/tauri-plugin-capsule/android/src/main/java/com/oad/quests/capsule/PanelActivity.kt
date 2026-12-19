@@ -54,6 +54,7 @@ class PanelActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         IslandService.attachHost(this)
     }
 
@@ -70,7 +71,14 @@ class PanelActivity : Activity() {
     }
 
     companion object {
-        fun intent(context: Context): Intent = Intent(context, PanelActivity::class.java)
+        fun intent(context: Context, open: String? = null): Intent = Intent(context, PanelActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply { if (open != null) putExtra(LiveStore.EXTRA_OPEN, open) }
+
+        /** Opens the panel on Plan tomorrow. */
+        fun planIntent(context: Context): android.app.PendingIntent = android.app.PendingIntent.getActivity(
+            context, 13, intent(context, "plan"),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }

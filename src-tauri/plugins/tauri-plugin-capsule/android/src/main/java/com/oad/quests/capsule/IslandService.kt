@@ -93,8 +93,13 @@ class IslandService : Service() {
         @Volatile
         private var host: WeakReference<PanelActivity>? = null
 
+        /** "plan": open the panel on Plan tomorrow (the Live Update's Plan button, the evening check). */
+        @Volatile
+        private var pendingOpen: String? = null
+
         fun attachHost(activity: PanelActivity) {
             host = WeakReference(activity)
+            pendingOpen = activity.intent?.getStringExtra(LiveStore.EXTRA_OPEN)
             val svc = instance?.get()
             if (svc == null) {
                 try {
@@ -180,7 +185,10 @@ class IslandService : Service() {
     }
 
     private enum class Mode { PILL, PANEL, EDITOR, ALERT }
-    private enum class Tab(val label: String) { TODAY("Today"), UPCOMING("Upcoming"), LISTS("Lists"), SEARCH("Search") }
+    private enum class Tab(val label: String) { TODAY("Today"), UPCOMING("Upcoming"), LISTS("Lists"), SEARCH("Search"), PLAN("Plan tomorrow") }
+
+    /** Views reached from the header or a card, not from the tab bar. */
+    private val Tab.inBar: Boolean get() = this != Tab.SEARCH && this != Tab.PLAN
 
     private fun isOpen(m: Mode) = m == Mode.PANEL || m == Mode.EDITOR
 
@@ -615,6 +623,7 @@ class IslandService : Service() {
         panelSearch = null
         panelSearchIcon = null
         panelAdd = null
+        picker = null
         editorMsg = null
     }
 
@@ -817,7 +826,9 @@ class IslandService : Service() {
         if (!alive) return
         val value = text.trim()
         if (value.isEmpty()) return
-        perform(JSONObject().put("type", "add").put("text", value), undoable = true)
+        val add = JSONObject().put("type", "add").put("text", value)
+        if (tab == Tab.PLAN) model?.plan?.let { add.put("date", it.tomorrow) }
+        perform(add, undoable = true)
         if (model?.full != true) showSnack("Added", withUndo = false)
     }
 
@@ -1091,7 +1102,10 @@ class IslandService : Service() {
             })
         }
         if (kind == "check") {
-            buttons.addView(chip("Plan", selected = true, big = true) { openApp("plan") })
+            buttons.addView(chip("Plan", selected = true, big = true) {
+                pendingOpen = "plan"
+                switchMode(Mode.PANEL)
+            })
             if (m.full && (m.open.isNotEmpty() || m.overdue.isNotEmpty())) buttons.addView(chip("Move all to tomorrow", big = true) {
                 switchMode(Mode.PILL)
                 root?.let { Haptics.perform(it, "success") }
@@ -1259,6 +1273,8 @@ class IslandService : Service() {
     }
 
     private fun buildPanel(m: IslandModel): View {
+        if (pendingOpen == "plan" && m.full) tab = Tab.PLAN
+        pendingOpen = null
         val card = card()
 
         val head = LinearLayout(this).apply {
@@ -1365,7 +1381,13 @@ class IslandService : Service() {
     private fun fillTabs() {
         val tabs = panelTabs ?: return
         tabs.removeAllViews()
-        Tab.values().filter { it != Tab.SEARCH }.forEach { t ->
+        tabs.visibility = if (tab == Tab.PLAN || model?.full != true) View.GONE else View.VISIBLE
+        addInput()?.hint = when {
+            tab == Tab.PLAN -> "Add for tomorrow · “Gym 7am”"
+            model?.full == true -> "Add · “Call mum tomorrow 6pm”"
+            else -> "Add a task for today"
+        }
+        Tab.values().filter { it.inBar }.forEach { t ->
             val on = t == tab
             tabs.addView(text(t.label, 13f, if (on) navy else cream, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -1402,6 +1424,7 @@ class IslandService : Service() {
             Tab.UPCOMING -> fillUpcoming(m, list)
             Tab.LISTS -> fillLists(m, list)
             Tab.SEARCH -> fillSearch(m, list)
+            Tab.PLAN -> fillPlan(m, list)
         }
     }
 
@@ -1413,6 +1436,7 @@ class IslandService : Service() {
     }
 
     private fun fillUpcoming(m: IslandModel, list: LinearLayout) {
+        if (m.plan != null) chipRow(list).addView(chip("Plan tomorrow ›", selected = true) { openPlan() })
         var any = false
         m.upcoming.forEach { d ->
             val open = d.tasks.filter { !it.done }
@@ -1495,6 +1519,13 @@ class IslandService : Service() {
     private fun fillToday(m: IslandModel, list: LinearLayout) {
         val allDone = m.open.isEmpty() && m.total > 0
         m.focus?.let { list.addView(focusCard(m, it), fullWidth(top = 6f)) }
+        m.plan?.takeIf { it.due }?.let { p ->
+            val left = m.open.size + m.overdue.size
+            list.addView(linkCard(
+                "Plan tomorrow",
+                listOf(if (left > 0) "$left left today" else "Today's done", if (p.planned.isEmpty()) "nothing on tomorrow yet" else "${p.planned.size} on tomorrow").joinToString(" · "),
+            ) { openPlan() }, fullWidth(top = 6f))
+        }
         if (m.overdue.isNotEmpty()) {
             list.addView(sectionLabel("Overdue", late))
             m.overdue.forEach { list.addView(taskRow(m, it)) }
@@ -1631,6 +1662,234 @@ class IslandService : Service() {
         wrap.translationY = -dp(4f).toFloat()
         wrap.post { wrap.animate().alpha(1f).translationY(0f).setDuration(160).start() }
         return wrap
+    }
+
+    private fun openPlan() {
+        Haptics.perform(root ?: return, "selection")
+        tab = Tab.PLAN
+        actionsFor = null
+        root?.let { hideKeyboard(it) }
+        model?.let { fillTabs(); fillList(it) }
+    }
+
+    /** Looked over tomorrow: tell the engine (the prompt stops for tonight) and go back to Today. */
+    private fun finishPlan() {
+        root?.let { Haptics.perform(it, "success") }
+        tab = Tab.TODAY
+        model?.let { fillTabs(); fillList(it) }
+        perform(JSONObject().put("type", "planned"))
+    }
+
+    /** A raised row with a title, a line under it and a chevron. */
+    private fun linkCard(title: String, sub: String, onTap: () -> Unit): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(14f), dp(10f), dp(12f), dp(10f))
+        background = rounded(navyRaised, dp(16f).toFloat())
+        val col = LinearLayout(this@IslandService).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(text(title, 15f, cream, bold = true))
+        col.addView(text(sub, 12f, creamMuted))
+        addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(text("›", 22f, creamMuted))
+        contentDescription = "$title. $sub"
+        setOnClickListener { onTap() }
+    }
+
+    /** One line of Plan tomorrow: title (and a note under it), then its controls. */
+    private fun planRow(title: String, sub: String?, subColor: Int, vararg controls: View): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(8f), 0, dp(8f))
+        val col = LinearLayout(this@IslandService).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(text(title, 15f, cream).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, subColor))
+        addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        controls.forEach { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6f) }) }
+    }
+
+    /** Plan tomorrow, like the app's sheet: tomorrow with times, what's left today, what's haunting. */
+    private fun fillPlan(m: IslandModel, list: LinearLayout) {
+        val p = m.plan ?: run { empty(list, "Open Quests to plan tomorrow."); return }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6f), 0, dp(2f))
+        }
+        head.addView(chip("‹ Today") {
+            tab = Tab.TODAY
+            model?.let { mm -> fillTabs(); fillList(mm) }
+        })
+        head.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), 0, 0, 0)
+            addView(text("Plan tomorrow", 17f, cream, bold = true, serif = true))
+            addView(text(p.label, 12f, creamMuted))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(chip("Done", selected = true) { finishPlan() })
+        list.addView(head)
+
+        list.addView(sectionLabel("Tomorrow", creamMuted))
+        if (p.planned.isEmpty()) empty(list, "Nothing on tomorrow yet. Add something below.")
+        p.planned.forEach { t ->
+            val time = chip(t.time ?: "Add time", selected = t.time != null) {
+                pickTime("Time for ${t.title}", t.time, listOf("08:00", "09:00", "12:00", "18:00"), clearable = true) { v ->
+                    perform(JSONObject().put("type", "setTime").put("id", t.id).put("time", v ?: JSONObject.NULL))
+                }
+            }
+            list.addView(planRow(t.title, t.listName.takeIf { it.isNotEmpty() }, creamMuted, time))
+        }
+
+        if (p.leftover.isNotEmpty()) {
+            list.addView(sectionLabel("Left from today", creamMuted))
+            p.leftover.forEach { t ->
+                val lateDay = t.dateLabel != "Today"
+                list.addView(planRow(
+                    t.title, t.dateLabel, if (lateDay) late else creamMuted,
+                    chip("Later") { perform(JSONObject().put("type", "later").put("id", t.id)) },
+                    chip("Tomorrow", selected = true) { perform(JSONObject().put("type", "tomorrow").put("id", t.id)) },
+                ))
+            }
+            list.addView(text("Later keeps it with no date. Repeating tasks come back on their own.", 12f, creamMuted).apply { setPadding(0, dp(4f), 0, dp(4f)) })
+        }
+
+        if (p.haunting.isNotEmpty()) {
+            list.addView(sectionLabel("Haunting", creamMuted))
+            p.haunting.forEach { t ->
+                list.addView(planRow(
+                    t.title, t.haunt?.let { "${it.age} d" }, t.haunt?.let { hauntColor(it) } ?: creamMuted,
+                    chip("Tomorrow", selected = true) { perform(JSONObject().put("type", "tomorrow").put("id", t.id)) },
+                ))
+            }
+        }
+    }
+
+    /** The open time wheel, if any (Back closes it first). */
+    private var picker: View? = null
+
+    private fun closePicker() {
+        val v = picker ?: return
+        picker = null
+        val card = (v as? ViewGroup)?.getChildAt(0)
+        v.animate().alpha(0f).setDuration(160).withEndAction { (v.parent as? ViewGroup)?.removeView(v) }.start()
+        card?.animate()?.translationY(card.height.toFloat())?.setDuration(180)?.start()
+    }
+
+    /**
+     * The panel's time wheel, matching the app's: quick picks over an hour and a minute wheel
+     * (every 5 minutes, plus the saved minute), Cancel and Done. [onPick] gets null for "No time".
+     */
+    private fun pickTime(title: String, current: String?, quick: List<String>, clearable: Boolean = false, onPick: (String?) -> Unit) {
+        val r = root ?: return
+        hideKeyboard(r)
+        closePicker()
+        val parts = (current ?: "09:00").split(":")
+        val h0 = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 9
+        val m0 = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+        val minutes = ((0..55 step 5).toList() + m0).distinct().sorted()
+
+        val scrim = FrameLayout(this).apply {
+            setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, 110))
+            isClickable = true
+            setOnClickListener { closePicker() }
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18f), dp(12f), dp(18f), dp(16f))
+            val rad = dp(24f).toFloat()
+            background = GradientDrawable().apply {
+                setColor(navyRaised)
+                cornerRadii = floatArrayOf(rad, rad, rad, rad, 0f, 0f, 0f, 0f)
+            }
+            isClickable = true
+        }
+        fun wheel(values: List<Int>, start: Int, label: String) = android.widget.NumberPicker(this).apply {
+            minValue = 0
+            maxValue = values.size - 1
+            displayedValues = values.map { String.format(Locale.getDefault(), "%02d", it) }.toTypedArray()
+            value = values.indexOf(start).coerceAtLeast(0)
+            wrapSelectorWheel = true
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            contentDescription = label
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setTextColor(cream)
+                textSize = dp(24f).toFloat()
+                selectionDividerHeight = 0
+            }
+            setOnValueChangedListener { v, _, _ -> Haptics.perform(v, "selection") }
+        }
+        val hours = wheel((0..23).toList(), h0, "Hour")
+        val mins = wheel(minutes, m0, "Minute")
+        fun chosen() = String.format(Locale.getDefault(), "%02d:%02d", hours.value, minutes[mins.value])
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(chip("Cancel") { closePicker() })
+        top.addView(text(title, 15f, cream, bold = true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(chip("Done", selected = true) {
+            Haptics.perform(card, "success")
+            val v = chosen()
+            closePicker()
+            onPick(v)
+        })
+        card.addView(top)
+
+        if (quick.isNotEmpty()) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12f), 0, dp(4f))
+            }
+            quick.take(4).forEach { q ->
+                row.addView(chip(q) {
+                    val (qh, qm) = q.split(":").map { it.toInt() }
+                    hours.value = qh
+                    mins.value = minutes.indexOf(qm).coerceAtLeast(0)
+                    Haptics.perform(row, "selection")
+                })
+            }
+            card.addView(row, fullWidth())
+        }
+
+        val wheels = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = null
+        }
+        wheels.addView(hours, LinearLayout.LayoutParams(dp(84f), ViewGroup.LayoutParams.WRAP_CONTENT))
+        wheels.addView(text(":", 24f, cream, bold = true).apply { setPadding(dp(8f), 0, dp(8f), 0) })
+        wheels.addView(mins, LinearLayout.LayoutParams(dp(84f), ViewGroup.LayoutParams.WRAP_CONTENT))
+        card.addView(wheels, fullWidth(top = 6f))
+
+        if (clearable && current != null) {
+            card.addView(text("No time", 15f, late, bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10f), 0, 0)
+                setOnClickListener {
+                    closePicker()
+                    onPick(null)
+                }
+            }, fullWidth())
+        }
+
+        scrim.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        r.addView(scrim, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        picker = scrim
+        Haptics.perform(r, "light")
+        scrim.alpha = 0f
+        scrim.animate().alpha(1f).setDuration(160).start()
+        card.post {
+            card.translationY = card.height.toFloat()
+            card.animate().translationY(0f).setInterpolator(DecelerateInterpolator(2f)).setDuration(240).start()
+        }
     }
 
     private fun sectionLabel(value: String, color: Int) = text(value.uppercase(Locale.getDefault()), 11f, color, bold = true).apply {
@@ -2068,28 +2327,19 @@ class IslandService : Service() {
                 d.time = null
                 fillTime()
             })
-            if (current != null && current !in presets) row.addView(chip(current, selected = true) { })
             presets.forEach { t ->
                 row.addView(chip(t, selected = current == t) {
                     d.time = t
                     fillTime()
                 })
             }
-            if (current == null) return
-            val step = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            fun nudge(minutes: Int) {
-                d.time = shiftTime(current, minutes)
-                fillTime()
-            }
-            step.addView(chip("−1h") { nudge(-60) })
-            step.addView(chip("−15") { nudge(-15) })
-            step.addView(text(current, 18f, cream, bold = true).apply { setPadding(dp(10f), 0, dp(16f), 0) })
-            step.addView(chip("+15") { nudge(15) })
-            step.addView(chip("+1h") { nudge(60) })
-            timeBox.addView(step, fullWidth(top = 6f))
+            // Any other time: the wheel, same as in the app.
+            row.addView(chip(if (current != null && current !in presets) current else "Other…", selected = current != null && current !in presets) {
+                pickTime("Time", current, presets) { v ->
+                    d.time = v
+                    fillTime()
+                }
+            })
         }
         fillTime()
         body.addView(sleepWarn)
@@ -2249,11 +2499,6 @@ class IslandService : Service() {
         return a.optString("unit") == b.optString("unit") && a.optInt("every", 1) == b.optInt("every", 1) && days(a) == days(b)
     }
 
-    private fun shiftTime(t: String, minutes: Int): String {
-        val parts = t.split(":")
-        val total = ((parts.getOrNull(0)?.toIntOrNull() ?: 9) * 60 + (parts.getOrNull(1)?.toIntOrNull() ?: 0) + minutes).mod(24 * 60)
-        return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
-    }
 
     private fun prettyDate(day: String): String = try {
         LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
@@ -2388,7 +2633,9 @@ class IslandService : Service() {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             if (isOpen(mode) && event.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (event.action == KeyEvent.ACTION_UP) {
-                    if (mode == Mode.EDITOR) switchMode(Mode.PANEL) else collapse()
+                    if (picker != null) closePicker()
+                    else if (tab == Tab.PLAN && mode == Mode.PANEL) { tab = Tab.TODAY; model?.let { fillTabs(); fillList(it) } }
+                    else if (mode == Mode.EDITOR) switchMode(Mode.PANEL) else collapse()
                 }
                 return true
             }

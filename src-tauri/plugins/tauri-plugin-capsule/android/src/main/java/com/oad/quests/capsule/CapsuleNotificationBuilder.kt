@@ -180,7 +180,7 @@ internal object CapsuleNotificationBuilder {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(launchIntent(context, if (kind == "check") "plan" else null))
+            .setContentIntent(if (kind == "check") PanelActivity.planIntent(context) else launchIntent(context, null))
         val code = id.hashCode()
         if (summary) return builder.build() // tap opens the app
         if (!isEod) {
