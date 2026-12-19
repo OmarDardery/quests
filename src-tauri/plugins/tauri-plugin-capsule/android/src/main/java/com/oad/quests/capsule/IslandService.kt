@@ -87,6 +87,29 @@ class IslandService : Service() {
         @Volatile
         private var appVisible = false
 
+        /** The Live Update's panel activity, when open: the island draws its panel into it. */
+        @Volatile
+        private var host: WeakReference<PanelActivity>? = null
+
+        fun attachHost(activity: PanelActivity) {
+            host = WeakReference(activity)
+            val svc = instance?.get()
+            if (svc == null) {
+                try {
+                    ContextCompat.startForegroundService(activity, Intent(activity, IslandService::class.java))
+                } catch (_: Throwable) {
+                    activity.close()
+                }
+                return
+            }
+            Handler(Looper.getMainLooper()).post { svc.showInHost() }
+        }
+
+        fun detachHost(activity: PanelActivity) {
+            if (host?.get() === activity) host = null
+            instance?.get()?.let { svc -> Handler(Looper.getMainLooper()).post { svc.hostGone() } }
+        }
+
         private const val HOUR = 60L * 60 * 1000
         private const val NOTE_LINES = 12
         private val CHECK_LINE = Regex("""^- \[( |x|X)\] ?(.*)$""")
@@ -101,7 +124,7 @@ class IslandService : Service() {
         /** Start, stop or refresh the island to match settings. Safe from any thread. */
         fun sync(context: Context) {
             val app = context.applicationContext
-            val want = LiveStore.islandEnabled(app) && canDraw(app) && LiveStore.load(app) != null
+            val want = (LiveStore.islandEnabled(app) && canDraw(app) && LiveStore.load(app) != null) || host?.get() != null
             val svc = instance?.get()
             when {
                 want && svc == null -> try {
@@ -244,6 +267,8 @@ class IslandService : Service() {
         }
         addProbe()
         postRefresh()
+        // The foreground notification above is the plain capsule: put the engine's Live Update back.
+        LiveStore.postCapsule(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -418,7 +443,7 @@ class IslandService : Service() {
         if (open != null) launch.putExtra(LiveStore.EXTRA_OPEN, open)
         root?.let { hideKeyboard(it) }
         try { startActivity(launch) } catch (_: Throwable) { }
-        switchMode(Mode.PILL)
+        if (hosted) closeHost() else switchMode(Mode.PILL)
     }
 
     // ---- Window ------------------------------------------------------------------------------
@@ -477,8 +502,59 @@ class IslandService : Service() {
         }
     }
 
+    /** The panel activity, if the panel is shown there instead of over other apps. */
+    private val hostActivity: PanelActivity? get() = host?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+    private var hosted = false
+
+    /** Open the panel in the panel activity (Live Update tap, Quick Settings tile). */
+    private fun showInHost() {
+        if (!alive || hostActivity == null) return
+        if (!hosted) removeWindow()
+        showDone = false
+        tab = Tab.TODAY
+        selectedList = null
+        alertNotice = null
+        main.removeCallbacks(endAlert)
+        mode = Mode.PANEL
+        root?.removeAllViews()
+        clearPanelRefs()
+        if (model == null) postRefresh() else render()
+        root?.getChildAt(0)?.let { panel ->
+            panel.alpha = 0f
+            panel.post {
+                panel.translationY = panel.height.toFloat() / 2
+                panel.animate().translationY(0f).alpha(1f).setInterpolator(DecelerateInterpolator(2f)).setDuration(260).start()
+            }
+        }
+    }
+
+    /** The panel activity closed: back to the bubble, or stop. */
+    private fun hostGone() {
+        if (!hosted) return
+        root = null
+        hosted = false
+        clearPanelRefs()
+        mode = Mode.PILL
+        editor = null
+        if (LiveStore.islandEnabled(this)) render() else stopSelf()
+    }
+
+    private fun closeHost() {
+        root?.let { hideKeyboard(it) }
+        hostActivity?.close()
+    }
+
     private fun ensureWindow(): IslandRoot? {
         root?.let { return it }
+        hostActivity?.let { a ->
+            val r = IslandRoot(this)
+            a.container.addView(r, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+                bottomMargin = dp(8f)
+            })
+            root = r
+            hosted = true
+            return r
+        }
         val r = IslandRoot(this)
         try {
             wm.addView(r, params(isOpen(mode)))
@@ -494,14 +570,17 @@ class IslandService : Service() {
     private fun removeWindow() {
         root?.let { r ->
             hideKeyboard(r)
-            try { wm.removeViewImmediate(r) } catch (_: Throwable) { }
+            if (hosted) (r.parent as? ViewGroup)?.removeView(r)
+            else try { wm.removeViewImmediate(r) } catch (_: Throwable) { }
         }
         root = null
+        hosted = false
         clearPanelRefs()
     }
 
     /** Move the window when the mode changes where it sits (bubble on the edge, alert at the top). */
     private fun syncParams(r: View) {
+        if (hosted) return
         val cur = r.layoutParams as? WindowManager.LayoutParams ?: return
         val want = params(isOpen(mode))
         if (cur.gravity != want.gravity || cur.x != want.x || cur.y != want.y || cur.width != want.width || cur.flags != want.flags) {
@@ -510,6 +589,7 @@ class IslandService : Service() {
     }
 
     private fun setWindowOpen(open: Boolean) {
+        if (hosted) return
         val r = root ?: return
         try { wm.updateViewLayout(r, params(open)) } catch (_: Throwable) { }
     }
@@ -563,12 +643,15 @@ class IslandService : Service() {
                 (m.prefs.hideFullscreen && fullscreen) ||
                 (m.prefs.hideWhenDone && m.clear && snack == null)
             )
-        if (appVisible || m == null || hidden || !canDraw(this)) {
+        val hosting = hostActivity != null
+        if (!hosting && (appVisible || m == null || hidden || !canDraw(this))) {
             mode = Mode.PILL
             editor = null
             removeWindow()
             return
         }
+        if (m == null) return
+        if (hosting && !isOpen(mode)) mode = Mode.PANEL
         val r = ensureWindow() ?: return
         syncParams(r)
         when (mode) {
@@ -654,6 +737,10 @@ class IslandService : Service() {
 
     private fun collapse() {
         if (!isOpen(mode)) return
+        if (hosted) {
+            closeHost()
+            return
+        }
         val r = root ?: return
         hideKeyboard(r)
         val panel = r.getChildAt(0)
@@ -894,7 +981,7 @@ class IslandService : Service() {
     fun canAlert(): Boolean {
         val m = model
         val prefs = m?.prefs ?: LiveStore.islandPrefs(this)
-        if (!alive || appVisible || !prefs.alerts || !canDraw(this)) return false
+        if (!alive || appVisible || hosted || !prefs.alerts || !canDraw(this)) return false
         if (prefs.hideFullscreen && fullscreen) return false
         if (m != null && LiveStore.islandHiddenDay(this) == m.day) return false
         if (m?.phase?.asleep() == true) return false // quiet while asleep; the alarm has its own screen

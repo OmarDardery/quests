@@ -221,8 +221,9 @@ internal object LiveUpdate {
         return b.setShowsUserInterface(false).build()
     }
 
-    /** Tapping the Live Update. */
-    fun openIntent(context: Context): PendingIntent? = appIntent(context, null)
+    /** Tapping the Live Update opens the panel over the current app. */
+    fun openIntent(context: Context): PendingIntent =
+        PendingIntent.getActivity(context, 12, PanelActivity.intent(context), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun appIntent(context: Context, open: String?): PendingIntent {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
