@@ -1431,7 +1431,86 @@ input[type="time"].input-plain {
   letter-spacing: 0.08em;
 }
 
-/* ───────── Walkthrough: floating island demo ───────── */
+/* ───────── Walkthrough: Live Update demo ───────── */
+.mock-phone--island {
+  position: relative;
+  overflow: hidden;
+}
+.mock-phone--island .mock-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mock-chip[data-done="true"] {
+  background: var(--green);
+}
+.mock-notif {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+.mock-notif__app {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--label-2);
+}
+.mock-notif b {
+  font-size: 14px;
+}
+.mock-notif span {
+  font-size: 11px;
+  color: var(--label-2);
+}
+.mock-notif__bar {
+  display: flex;
+  gap: 3px;
+  margin: 6px 0 2px;
+}
+.mock-notif__bar i {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  transition: opacity 0.25s;
+}
+.mock-notif__actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+}
+.mock-notif__actions button {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tint);
+}
+.mock-sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+}
 .mock-phone--island {
   min-height: 300px;
   display: flex;

@@ -99,12 +99,12 @@ export function DayPlannerSettings({ s, cap, update, onEditRoutine, onToast, ste
             <Row icon={<VolumeX size={16} />} color="var(--gray)" label="Quiet at night" sub="Reminders during sleep wait for morning. The alarm always rings">
               <Switch checked={p.quietAtNight} onChange={(v) => set({ quietAtNight: v })} label="Quiet at night" />
             </Row>
-            <Row icon={<BedDouble size={16} />} color="var(--indigo)" label="Island while asleep">
-              <select className="select-plain" value={p.sleepIsland} onChange={(e) => set({ sleepIsland: e.target.value as PlannerSettings["sleepIsland"] })} aria-label="Island while asleep">
+            {s.islandEnabled && <Row icon={<BedDouble size={16} />} color="var(--indigo)" label="Bubble while asleep">
+              <select className="select-plain" value={p.sleepIsland} onChange={(e) => set({ sleepIsland: e.target.value as PlannerSettings["sleepIsland"] })} aria-label="Bubble while asleep">
                 <option value="moon">Dim moon</option>
                 <option value="hidden">Hidden</option>
               </select>
-            </Row>
+            </Row>}
           </>
         )}
       </ul>

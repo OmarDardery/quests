@@ -27,7 +27,7 @@ describe("finishSetup", () => {
     d.examples = false;
     d.settings.palette = "sage";
     d.settings.theme = "dark";
-    d.settings.islandStyle = "bubble";
+    d.settings.islandEnabled = true;
     d.settings.briefTime = "07:30";
     d.settings.soundsEnabled = true;
     d.settings.planner.wake = "06:30";
@@ -35,7 +35,7 @@ describe("finishSetup", () => {
     expect(s.profile.name).toBe("Sam");
     expect(s.lists.map((l) => l.name)).toEqual(["Work"]);
     expect(s.tasks.filter((t) => !t.routine)).toEqual([]);
-    expect(s.settings).toMatchObject({ palette: "sage", theme: "dark", islandStyle: "bubble", briefTime: "07:30", soundsEnabled: true, onboarded: true, plannerCard: "done", dailyResetHour: 4 });
+    expect(s.settings).toMatchObject({ palette: "sage", theme: "dark", islandEnabled: true, briefTime: "07:30", soundsEnabled: true, onboarded: true, plannerCard: "done", dailyResetHour: 4 });
     expect(s.settings.planner.wake).toBe("06:30");
   });
 

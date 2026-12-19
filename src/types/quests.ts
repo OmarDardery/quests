@@ -132,7 +132,7 @@ export interface AppSettings {
   /** Last wallpaper colours the phone reported, so the island can use them with the app closed. */
   systemColors: SystemColors | null;
   dailyCapsuleEnabled: boolean;
-  /** Floating island over other apps (Android, needs "Display over other apps"). */
+  /** Floating bubble on the screen edge (Android, needs "Display over other apps"). Off: the Live Update only. */
   islandEnabled: boolean;
   /** Reminders open the island as an alert instead of a notification, when it can show. */
   islandAlerts: boolean;
@@ -140,8 +140,6 @@ export interface AppSettings {
   islandHideFullscreen: boolean;
   /** Hide the island once everything due today is done. */
   islandHideWhenDone: boolean;
-  /** Pill under the status bar, or a small bubble on the screen edge. */
-  islandStyle: IslandStyle;
   /** Morning brief: what today holds, at briefTime (HH:MM). */
   briefEnabled: boolean;
   briefTime: string;
@@ -260,13 +258,11 @@ export interface ScheduledNotice {
   body: string;
 }
 
-export type IslandStyle = "pill" | "bubble";
 
 export interface IslandSettings {
   alerts: boolean;
   hideFullscreen: boolean;
   hideWhenDone: boolean;
-  style: IslandStyle;
   colors: IslandColors;
   /** How the island looks while asleep (day planner). */
   sleepIsland: "moon" | "hidden";

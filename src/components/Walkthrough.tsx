@@ -9,88 +9,75 @@ interface Props {
   onClose: () => void;
 }
 
-function IslandMock() {
+function LiveMock() {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<string[]>([]);
   const tasks = [
-    { t: "Dishes", c: LIST_COLORS.orange, l: "Chores", time: "20:00" },
+    { t: "Call mum", c: LIST_COLORS.green, l: "Personal", time: "12:30" },
+    { t: "Dishes", c: LIST_COLORS.orange, l: "Chores", time: null },
     { t: "Flashcards", c: LIST_COLORS.blue, l: "Study", time: null },
-    { t: "Call the dentist", c: LIST_COLORS.green, l: "Personal", time: null },
   ];
   const left = tasks.filter((x) => !done.includes(x.t));
-  const pct = (tasks.length - left.length) / tasks.length;
-  const ring = (size: number) => {
-    const r = size / 2 - size * 0.08;
-    const c = 2 * Math.PI * r;
-    return (
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="mock-ring">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(244,238,225,.18)" strokeWidth={size * 0.15} />
-        <motion.circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={left.length ? "#8EB8FF" : "#8FD18F"}
-          strokeWidth={size * 0.15}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          animate={{ strokeDashoffset: c * (1 - pct) }}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-      </svg>
-    );
-  };
+  const cur = left[0];
+  const tick = (t: string) => setDone((d) => (d.includes(t) ? d.filter((x) => x !== t) : [...d, t]));
   return (
     <div className="mock-phone mock-phone--island">
-      <div className="mock-status"><span>9:41</span></div>
+      <div className="mock-status">
+        <span>12:05</span>
+        <motion.span layout className="mock-chip" data-done={!cur}>
+          {cur ? <Clock size={11} strokeWidth={2.6} /> : <Check size={11} strokeWidth={3} />}
+          {cur ? (cur.time ? "24:59" : `${left.length} left`) : "Done"}
+        </motion.span>
+      </div>
       <div className="mock-island-wrap">
-        <motion.div
-          layout
-          className={open ? "mock-island mock-island--open" : "mock-island"}
-          transition={{ type: "spring", stiffness: 420, damping: 32 }}
-          onClick={() => !open && (haptic("light"), setOpen(true))}
-        >
-          {!open ? (
-            <motion.div layout="position" className="mock-pill">
-              {ring(16)}
-              <b>{left.length ? `${left.length} left` : "All done"}</b>
-              {left[0] && <span>· {left[0].t}</span>}
-            </motion.div>
-          ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mock-panel">
+        <motion.div layout className="mock-notif" onClick={() => (haptic("light"), setOpen(true))}>
+          <div className="mock-notif__app"><Check size={10} strokeWidth={3} /> Quests</div>
+          <b>{cur ? cur.t : "All done"}</b>
+          <span>{cur ? [cur.time, cur.l].filter(Boolean).join(" · ") : `${tasks.length} of ${tasks.length} done`}</span>
+          <div className="mock-notif__bar">
+            {tasks.map((x) => <i key={x.t} style={{ background: x.c, opacity: done.includes(x.t) ? 1 : 0.3 }} />)}
+          </div>
+          {cur && (
+            <div className="mock-notif__actions">
+              <button type="button" onClick={(e) => (e.stopPropagation(), haptic("success"), tick(cur.t))}>Done</button>
+              <button type="button" onClick={(e) => e.stopPropagation()}>{cur.time ? "Snooze" : "Next"}</button>
+              <button type="button" onClick={(e) => e.stopPropagation()}>Add</button>
+            </div>
+          )}
+        </motion.div>
+      </div>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="mock-island mock-island--open mock-sheet"
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          >
+            <div className="mock-panel">
               <div className="mock-panel__head">
-                {ring(28)}
                 <div>
                   <b>{left.length ? `${left.length} left today` : "All done"}</b>
                   <span>{tasks.length - left.length} of {tasks.length} done</span>
                 </div>
-                <button type="button" aria-label="Close" onClick={(e) => (e.stopPropagation(), haptic("light"), setOpen(false))}>⌃</button>
+                <button type="button" aria-label="Close" onClick={() => (haptic("light"), setOpen(false))}>⌄</button>
               </div>
               {tasks.map((x) => {
                 const d = done.includes(x.t);
                 return (
-                  <button
-                    type="button"
-                    key={x.t}
-                    className="mock-task"
-                    data-done={d}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      haptic(d ? "selection" : "success");
-                      setDone((cur) => (d ? cur.filter((t) => t !== x.t) : [...cur, x.t]));
-                    }}
-                  >
+                  <button type="button" key={x.t} className="mock-task" data-done={d} onClick={() => (haptic(d ? "selection" : "success"), tick(x.t))}>
                     <i style={{ borderColor: x.c }}>{d && <Check size={11} strokeWidth={3.5} />}</i>
                     <span>{x.t}<small>{x.time ? `${x.time} · ` : ""}{x.l}</small></span>
                   </button>
                 );
               })}
               <div className="mock-add">Add a task for today</div>
-            </motion.div>
-          )}
-        </motion.div>
-      </div>
-      <p className="mock-caption">{open ? "Tick a task off" : "Tap the island"}</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <p className="mock-caption">{open ? "Tick a task off" : "Tap Done, or tap the card"}</p>
     </div>
   );
 }
@@ -148,13 +135,13 @@ const STEPS: Step[] = [
     key: "welcome",
     art: <img src="/icon.svg" alt="" className="wt-icon" onError={(e) => (e.currentTarget.style.display = "none")} />,
     title: "Quests",
-    lead: "A simple to-do list that floats over your phone. Open the app to plan. Tick things off from anywhere.",
+    lead: "A simple to-do list that lives in your status bar. Open the app to plan. Tick things off from anywhere.",
   },
   {
     key: "capsule",
-    art: <IslandMock />,
-    title: "Today, over every app",
-    lead: "The island floats under the status bar wherever you are. Swipe it right to finish what it shows, left for the next. Tap it to see today, add or edit anything, without opening the app.",
+    art: <LiveMock />,
+    title: "Today, in your status bar",
+    lead: "The Live Update shows what's next in the status bar and on the lock screen, counting down to timed tasks. Tick it off from there, or tap it to see today, add or edit anything, without opening the app.",
   },
   {
     key: "add",
@@ -172,7 +159,7 @@ const STEPS: Step[] = [
     key: "notes",
     art: <NoteMock />,
     title: "Notes",
-    lead: "Keep what a task needs in a note: exercises for Gym, lunch options, who to pay and why. Link it from the task and tick its checklist from the island.",
+    lead: "Keep what a task needs in a note: exercises for Gym, lunch options, who to pay and why. Link it from the task and tick its checklist without opening the app.",
   },
 ];
 

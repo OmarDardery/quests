@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BellRing, BedDouble, Check, ChevronLeft, Clock, Hourglass, Maximize, Moon, Music, Plus, Sliders, Sparkles, Sun, Sunrise, Sunset, Timer, Vibrate, Volume2, X } from "lucide-react";
+import { AlarmClock, Bell, BellRing, BedDouble, Check, ChevronLeft, Clock, Hourglass, Maximize, Moon, Music, Plus, Radio, Sliders, Sparkles, Sun, Sunrise, Sunset, Timer, Vibrate, Volume2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { dialFor, finishSetup, fullWindow, resetHourFor, setupDraft } from "../engine";
@@ -242,7 +242,7 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                   <span className="tile-icon" style={{ background: "var(--indigo)" }}><Sliders size={18} /></span>
                   <span className="setup-mode__text">
                     <b>Custom</b>
-                    <span>Choose everything: lists, routines, alarm, island and notifications.</span>
+                    <span>Choose everything: lists, routines, alarm, Live Update and notifications.</span>
                   </span>
                 </motion.button>
               </div>
@@ -366,7 +366,7 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
           {draft && p && step === "routines" && (
             <>
               <h1>Routines</h1>
-              <p className="wt__lead">A short list to tick through after waking and before bed. The island walks you through it, step by step.</p>
+              <p className="wt__lead">A short list to tick through after waking and before bed. The Live Update walks you through it, step by step.</p>
               {!p.enabled && <p className="footnote">Turn on the Day planner on the previous step to use routines.</p>}
               {p.enabled && (
                 <>
@@ -421,19 +421,19 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
 
           {draft && s && step === "island" && (
             <>
-              <h1>The floating island</h1>
-              <p className="wt__lead">Today, over every app. Swipe it to finish tasks, tap it to see and add anything.</p>
+              <h1>The Live Update</h1>
+              <p className="wt__lead">What's next, in your status bar and on the lock screen: a countdown to timed tasks, Done in one tap, and today a tap away.</p>
               <ul className="group">
-                <Row icon={<Maximize size={16} />} color="var(--tint)" label="Floating island">
-                  <Switch checked={s.islandEnabled} onChange={(v) => set({ islandEnabled: v })} label="Floating island" />
+                <Row icon={<Radio size={16} />} color="var(--tint)" label="Live Update">
+                  <Switch checked={s.dailyCapsuleEnabled} onChange={(v) => set({ dailyCapsuleEnabled: v })} label="Live Update" />
+                </Row>
+                <Row icon={<Maximize size={16} />} color="var(--indigo)" label="Floating bubble" sub="Optional: a bubble on the screen edge">
+                  <Switch checked={s.islandEnabled} onChange={(v) => set({ islandEnabled: v })} label="Floating bubble" />
                 </Row>
                 {s.islandEnabled && (
                   <>
-                    <Row icon={<Sparkles size={16} />} color="var(--purple)" label="Style">
-                      <Segmented id="island" value={s.islandStyle} options={[{ id: "pill", label: "Pill" }, { id: "bubble", label: "Bubble" }]} onChange={(v) => set({ islandStyle: v })} />
-                    </Row>
-                    <Row icon={<BellRing size={16} />} color="var(--orange)" label="Reminders in the island" sub="Drops open with Done and Snooze">
-                      <Switch checked={s.islandAlerts} onChange={(v) => set({ islandAlerts: v })} label="Reminders in the island" />
+                    <Row icon={<BellRing size={16} />} color="var(--orange)" label="Reminders in the bubble" sub="Opens with Done and Snooze">
+                      <Switch checked={s.islandAlerts} onChange={(v) => set({ islandAlerts: v })} label="Reminders in the bubble" />
                     </Row>
                     <Row icon={<Maximize size={16} />} color="var(--gray)" label="Hide in full-screen apps">
                       <Switch checked={s.islandHideFullscreen} onChange={(v) => set({ islandHideFullscreen: v })} label="Hide in full-screen apps" />
@@ -488,7 +488,7 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
           {draft && s && (step === "palette" || step === "feel") && (
             <>
               <h1>Your colours</h1>
-              <p className="wt__lead">Pick a palette. The floating island follows it too.</p>
+              <p className="wt__lead">Pick a palette. The Live Update panel follows it too.</p>
               <ul className="group">
                 <Row icon={<Moon size={16} />} color="var(--indigo)" label="Theme">
                   <Segmented id="theme" value={s.theme} options={THEMES} onChange={(v) => set({ theme: v })} />
@@ -527,16 +527,19 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
           {draft && p && step === "perms" && (
             <>
               <h1>A few permissions</h1>
-              <p className="wt__lead">{android ? "So the island can float over other apps and reminders and alarms arrive on time." : "On Android, Quests asks for a few permissions here. Nothing to do in the browser."}</p>
+              <p className="wt__lead">{android ? "So the Live Update shows in your status bar and reminders and alarms arrive on time." : "On Android, Quests asks for a few permissions here. Nothing to do in the browser."}</p>
               {android && (
                 <ul className="group">
-                  {kind === "first" && (
-                    <PermRow title="Floating island" sub="Allow “Display over other apps”" ok={!!capsule?.overlayAllowed} onClick={() => onOpenOverlay?.()} />
+                  {s?.islandEnabled && (
+                    <PermRow title="Floating bubble" sub="Allow “Display over other apps”" ok={!!capsule?.overlayAllowed} onClick={() => onOpenOverlay?.()} />
                   )}
                   {kind === "first" && capsule?.batteryUnrestricted !== undefined && (
                     <PermRow title="Keep it running" sub="App info → Battery → Unrestricted" ok={capsule.batteryUnrestricted} onClick={() => onKeepRunning?.()} />
                   )}
-                  <PermRow title="Notifications" sub="Counter, buttons and reminders" ok={!!capsule?.notificationsEnabled} onClick={() => onRequestNotifications?.()} />
+                  <PermRow title="Notifications" sub="The Live Update and reminders" ok={!!capsule?.notificationsEnabled} onClick={() => onRequestNotifications?.()} />
+                  {sdk >= 36 && (
+                    <PermRow title="Live Updates" sub="What's next, next to the clock" ok={!!capsule?.promotedNotificationsEnabled} onClick={() => onOpenLiveUpdates?.()} />
+                  )}
                   {sdk >= 31 && (
                     <PermRow
                       title="Alarms & reminders"
@@ -547,9 +550,6 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                   )}
                   {p.enabled && p.alarm.enabled && sdk >= 34 && capsule?.fullScreenAllowed !== undefined && (
                     <PermRow title="Full-screen alarm" sub="Shows the alarm over the lock screen" ok={!!capsule.fullScreenAllowed} onClick={() => capsuleApi.openFullScreenSettings()} />
-                  )}
-                  {kind === "first" && sdk >= 36 && (
-                    <PermRow title="Live updates" sub="Puts the counter next to the clock" ok={!!capsule?.promotedNotificationsEnabled} onClick={() => onOpenLiveUpdates?.()} />
                   )}
                 </ul>
               )}

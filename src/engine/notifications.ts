@@ -20,7 +20,7 @@ const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
 
 export function islandSettings(state: AppState): IslandSettings {
   const s = state.settings;
-  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone, style: s.islandStyle, colors: islandColors(s.palette, s.systemColors), sleepIsland: s.planner.sleepIsland, planner: s.planner.enabled };
+  return { alerts: s.islandAlerts, hideFullscreen: s.islandHideFullscreen, hideWhenDone: s.islandHideWhenDone, colors: islandColors(s.palette, s.systemColors), sleepIsland: s.planner.sleepIsland, planner: s.planner.enabled };
 }
 
 export function buildSchedule(state: AppState, now: Date): NotificationSchedule {

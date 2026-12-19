@@ -59,19 +59,19 @@ describe("end-of-day warning", () => {
 });
 
 describe("floating island", () => {
-  it("passes the island setting to the native side", () => {
+  it("passes the bubble setting to the native side, off by default", () => {
     const s = makeState(NOON);
-    expect(buildSchedule(s, NOON).islandEnabled).toBe(true);
-    const off = { ...s, settings: { ...s.settings, islandEnabled: false } };
-    expect(buildSchedule(off, NOON).islandEnabled).toBe(false);
+    expect(buildSchedule(s, NOON).islandEnabled).toBe(false);
+    const on = { ...s, settings: { ...s.settings, islandEnabled: true } };
+    expect(buildSchedule(on, NOON).islandEnabled).toBe(true);
   });
-  it("passes the island's alert, auto-hide and style choices", () => {
+  it("passes the bubble's alert and auto-hide choices, with no style", () => {
     const s = makeState(NOON);
-    expect(buildSchedule(s, NOON).island).toMatchObject({ alerts: true, hideFullscreen: true, hideWhenDone: false, style: "pill" });
+    expect(buildSchedule(s, NOON).island).toMatchObject({ alerts: true, hideFullscreen: true, hideWhenDone: false });
     s.settings.islandAlerts = false;
     s.settings.islandHideWhenDone = true;
-    s.settings.islandStyle = "bubble";
-    expect(buildSchedule(s, NOON).island).toMatchObject({ alerts: false, hideFullscreen: true, hideWhenDone: true, style: "bubble" });
+    expect(buildSchedule(s, NOON).island).toMatchObject({ alerts: false, hideFullscreen: true, hideWhenDone: true });
+    expect("style" in buildSchedule(s, NOON).island).toBe(false);
   });
 });
 

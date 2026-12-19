@@ -107,16 +107,25 @@ describe("migrate to v6", () => {
 });
 
 describe("v5 settings", () => {
-  it("turns the floating island on for saves made before it existed", () => {
+  it("moves top-pill users to the Live Update (no floating bubble)", () => {
     const now = new Date("2026-12-18T12:00:00");
-    const v5 = { schemaVersion: 5, profile: { name: "", streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0 }, settings: { dailyResetHour: 4 }, lastDailyCycle: "2026-12-18", tasks: [], lists: [], history: [] };
-    expect(migrate(v5, now).settings.islandEnabled).toBe(true);
+    const v5 = { schemaVersion: 5, profile: { name: "", streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0 }, settings: { dailyResetHour: 4, islandEnabled: true }, lastDailyCycle: "2026-12-18", tasks: [], lists: [], history: [] };
+    expect(migrate(v5, now).settings.islandEnabled).toBe(false);
+  });
+  it("keeps the bubble for bubble users, and drops the style", () => {
+    const now = new Date("2026-12-18T12:00:00");
+    const v6 = migrate({ schemaVersion: 5, profile: { name: "" }, settings: { dailyResetHour: 4 }, lastDailyCycle: "2026-12-18", tasks: [], lists: [], history: [] }, now) as unknown as Record<string, unknown>;
+    const bubble = { ...v6, settings: { ...(v6.settings as object), islandEnabled: true, islandStyle: "bubble" } };
+    const pill = { ...v6, settings: { ...(v6.settings as object), islandEnabled: true, islandStyle: "pill" } };
+    expect(migrate(bubble, now).settings.islandEnabled).toBe(true);
+    expect(migrate(pill, now).settings.islandEnabled).toBe(false);
+    expect("islandStyle" in migrate(bubble, now).settings).toBe(false);
   });
   it("defaults the island's alerts and auto-hide for older saves", () => {
     const now = new Date("2026-12-18T12:00:00");
     const v5 = { schemaVersion: 5, profile: { name: "", streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0 }, settings: { dailyResetHour: 4 }, lastDailyCycle: "2026-12-18", tasks: [], lists: [], history: [] };
     expect(migrate(v5, now).settings).toMatchObject({
-      islandAlerts: true, islandHideFullscreen: true, islandHideWhenDone: false, islandStyle: "pill",
+      islandAlerts: true, islandHideFullscreen: true, islandHideWhenDone: false,
       briefEnabled: true, briefTime: "08:00", checkEnabled: true, checkTime: "21:00",
     });
   });

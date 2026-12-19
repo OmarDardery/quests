@@ -96,7 +96,7 @@ internal data class IslandPalette(
 
 /** The island's own settings, from the app. */
 internal data class IslandPrefs(
-    val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean, val bubble: Boolean,
+    val alerts: Boolean, val hideFullscreen: Boolean, val hideWhenDone: Boolean,
     val colors: IslandPalette = IslandPalette.DEFAULT,
     /** Hide the island while asleep instead of showing the dim moon. */
     val sleepHidden: Boolean = false,
@@ -108,7 +108,6 @@ internal data class IslandPrefs(
             alerts = o?.optBoolean("alerts", true) ?: true,
             hideFullscreen = o?.optBoolean("hideFullscreen", true) ?: true,
             hideWhenDone = o?.optBoolean("hideWhenDone", false) ?: false,
-            bubble = o?.optString("style") == "bubble",
             colors = IslandPalette.from(o?.optJSONObject("colors")),
             sleepHidden = o?.optString("sleepIsland") == "hidden",
             planner = o?.optBoolean("planner", false) ?: false,
@@ -153,8 +152,6 @@ internal data class IslandModel(
         val byId = (open + overdue + haunting).associateBy { it.id }
         ids.mapNotNull { byId[it] }
     }
-
-    fun current(cursor: Int): IslandTask? = queue.takeIf { it.isNotEmpty() }?.let { it[Math.floorMod(cursor, it.size)] }
 
     fun find(id: String): IslandTask? = (open + overdue + finished).firstOrNull { it.id == id }
 

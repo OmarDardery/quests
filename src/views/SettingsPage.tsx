@@ -89,19 +89,21 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}
-        <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating island" sub="Today over every app. Swipe it right to finish, left to skip">
-          <Switch checked={s.islandEnabled} onChange={(v) => update({ islandEnabled: v })} label="Floating island" />
+        <Row icon={<Radio size={16} />} color="var(--blue)" label="Live Update" sub="What's next in the status bar and on the lock screen. Tap it for today">
+          <Switch checked={s.dailyCapsuleEnabled} onChange={(v) => update({ dailyCapsuleEnabled: v })} label="Live Update" />
+        </Row>
+        {cap?.supported && s.dailyCapsuleEnabled && cap.promotedNotificationsEnabled === false && (
+          <Row icon={<Radio size={16} />} color="var(--orange)" label="Allow Live Updates" sub="Android 16 shows it in the status bar only when allowed" onClick={() => void capsuleApi.openLiveUpdateSettings()}>
+            <ChevronRight size={18} className="cell__chev" />
+          </Row>
+        )}
+        <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating bubble" sub="Optional: a bubble on the screen edge you can drag. Tap it for today">
+          <Switch checked={s.islandEnabled} onChange={(v) => update({ islandEnabled: v })} label="Floating bubble" />
         </Row>
         {s.islandEnabled && (
           <>
-            <Row icon={<PanelTop size={16} />} color="var(--teal)" label="Island style" sub="A pill under the status bar, or a bubble on the edge you can drag">
-              <select className="select-plain" value={s.islandStyle} onChange={(e) => update({ islandStyle: e.target.value as AppSettings["islandStyle"] })} aria-label="Island style">
-                <option value="pill">Top pill</option>
-                <option value="bubble">Edge bubble</option>
-              </select>
-            </Row>
-            <Row icon={<BellRing size={16} />} color="var(--purple)" label="Reminders in the island" sub="The island opens for a reminder instead of a notification">
-              <Switch checked={s.islandAlerts} onChange={(v) => update({ islandAlerts: v })} label="Reminders in the island" />
+            <Row icon={<BellRing size={16} />} color="var(--purple)" label="Reminders in the bubble" sub="The bubble opens for a reminder instead of a notification">
+              <Switch checked={s.islandAlerts} onChange={(v) => update({ islandAlerts: v })} label="Reminders in the bubble" />
             </Row>
             <Row icon={<Maximize size={16} />} color="var(--gray)" label="Hide in full-screen apps" sub="Videos, games and photos">
               <Switch checked={s.islandHideFullscreen} onChange={(v) => update({ islandHideFullscreen: v })} label="Hide in full-screen apps" />
@@ -112,18 +114,15 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           </>
         )}
         {cap?.supported && s.islandEnabled && cap.overlayAllowed === false && (
-          <Row icon={<PanelTop size={16} />} color="var(--orange)" label="Allow the island" sub="Turn on “Display over other apps”" onClick={() => void capsuleApi.openOverlaySettings()}>
+          <Row icon={<PanelTop size={16} />} color="var(--orange)" label="Allow the bubble" sub="Turn on “Display over other apps”" onClick={() => void capsuleApi.openOverlaySettings()}>
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}
-        {cap?.supported && s.islandEnabled && cap.overlayAllowed !== false && cap.batteryUnrestricted === false && (
-          <Row icon={<BatteryCharging size={16} />} color="var(--green)" label="Keep the island running" sub="In App info, set Battery to Unrestricted" onClick={() => void capsuleApi.requestBatteryExemption()}>
+        {cap?.supported && cap.batteryUnrestricted === false && (
+          <Row icon={<BatteryCharging size={16} />} color="var(--green)" label="Keep Quests running" sub="In App info, set Battery to Unrestricted" onClick={() => void capsuleApi.requestBatteryExemption()}>
             <ChevronRight size={18} className="cell__chev" />
           </Row>
         )}
-        <Row icon={<Radio size={16} />} color="var(--blue)" label="Status-bar counter" sub="What's left today, with Done, Next and Add">
-          <Switch checked={s.dailyCapsuleEnabled} onChange={(v) => update({ dailyCapsuleEnabled: v })} label="Status-bar counter" />
-        </Row>
         <Row icon={<Bell size={16} />} color="var(--red)" label="Reminders" sub="At a task's time">
           <Switch checked={s.remindersEnabled} onChange={(v) => update({ remindersEnabled: v })} label="Reminders" />
         </Row>

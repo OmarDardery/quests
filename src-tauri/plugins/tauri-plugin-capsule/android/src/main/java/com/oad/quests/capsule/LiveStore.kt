@@ -243,7 +243,11 @@ internal object LiveStore {
     fun islandPrefs(context: Context): IslandPrefs = IslandPrefs.from(load(context)?.optJSONObject("island"))
 
     fun capsuleEnabled(context: Context): Boolean = load(context)?.optBoolean("capsuleEnabled", true) ?: false
-    fun islandEnabled(context: Context): Boolean = load(context)?.optBoolean("islandEnabled", true) ?: false
+    /** The floating bubble. A save from before 2.1 with the top pill counts as off (the pill is gone). */
+    fun islandEnabled(context: Context): Boolean {
+        val s = load(context) ?: return false
+        return s.optBoolean("islandEnabled", false) && s.optJSONObject("island")?.optString("style", "bubble") != "pill"
+    }
 
     /** The day the user long-pressed the island away; it comes back the next day. */
     fun islandHiddenDay(context: Context): String? = prefs(context).getString(KEY_ISLAND_HIDDEN, null)

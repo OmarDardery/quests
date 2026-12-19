@@ -157,7 +157,7 @@ function fromV4(s: Loose, now: Date): Loose {
       islandAlerts: settingsIn.islandAlerts ?? d.islandAlerts,
       islandHideFullscreen: settingsIn.islandHideFullscreen ?? d.islandHideFullscreen,
       islandHideWhenDone: settingsIn.islandHideWhenDone ?? d.islandHideWhenDone,
-      islandStyle: settingsIn.islandStyle ?? d.islandStyle,
+      islandStyle: settingsIn.islandStyle,
       briefEnabled: settingsIn.briefEnabled ?? d.briefEnabled,
       briefTime: settingsIn.briefTime ?? d.briefTime,
       checkEnabled: settingsIn.checkEnabled ?? d.checkEnabled,
@@ -203,6 +203,12 @@ function toV6(s: Loose): AppState {
   const { history: _h, ...state } = s;
   const settings = { ...state.settings };
   if (!("keepFinishedDays" in settings)) settings.keepFinishedDays = defaultSettings(true).keepFinishedDays;
+  // 2.1: the top pill is gone. Pill users get the Live Update only; bubble users keep the bubble.
+  // Saves older than 2.0 never stored a style: their island was the pill.
+  if ("islandStyle" in settings || s.schemaVersion !== 6) {
+    if (settings.islandStyle !== "bubble") settings.islandEnabled = false;
+    delete settings.islandStyle;
+  }
   return {
     ...state,
     schemaVersion: 6,
