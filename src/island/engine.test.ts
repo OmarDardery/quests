@@ -230,3 +230,23 @@ describe("day planner", () => {
     expect(u.message).toBe("Back to normal");
   });
 });
+
+describe("notes on the island", () => {
+  const withNote = () => {
+    const s = demo();
+    s.notes = [{ id: "n1", title: "Exercises", body: "- [ ] Squats\n- [x] Bench", createdAt: "", updatedAt: "" }];
+    s.tasks.find((t) => t.id === "a")!.noteIds = ["n1"];
+    return s;
+  };
+  it("view includes linked notes", () => {
+    const v = view(withNote(), NOON);
+    expect(v.open.find((t) => t.id === "a")!.notes).toEqual([{ id: "n1", title: "Exercises", body: "- [ ] Squats\n- [x] Bench" }]);
+    expect(v.open.find((t) => t.id === "b")!.notes).toEqual([]);
+  });
+  it("noteTick toggles a line", () => {
+    const r = act(withNote(), NOON, { type: "noteTick", noteId: "n1", line: 0 });
+    expect(r.error).toBeUndefined();
+    expect(r.message).toBeUndefined();
+    expect(r.state.notes[0].body).toBe("- [x] Squats\n- [x] Bench");
+  });
+});

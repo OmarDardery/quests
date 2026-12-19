@@ -6,6 +6,9 @@ import org.json.JSONObject
 
 internal data class IslandSub(val id: String, val title: String, val done: Boolean)
 
+/** A note linked to a task; "- [ ]" lines are checklist items. */
+internal data class IslandNote(val id: String, val title: String, val body: String)
+
 internal data class IslandTask(
     val id: String,
     val title: String,
@@ -20,6 +23,7 @@ internal data class IslandTask(
     val repeat: JSONObject?,
     val repeatLabel: String,
     val subtasks: List<IslandSub>,
+    val notes: List<IslandNote>,
     val done: Boolean,
     val overdue: Boolean,
 )
@@ -152,6 +156,7 @@ internal data class IslandModel(
             if (arr == null) return emptyList()
             return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { o ->
                 val subs = o.optJSONArray("subtasks") ?: JSONArray()
+                val notes = o.optJSONArray("notes") ?: JSONArray()
                 IslandTask(
                     id = o.optString("id"),
                     title = o.optString("title"),
@@ -166,6 +171,8 @@ internal data class IslandModel(
                     repeatLabel = o.optString("repeatLabel"),
                     subtasks = (0 until subs.length()).mapNotNull { subs.optJSONObject(it) }
                         .map { IslandSub(it.optString("id"), it.optString("title"), it.optBoolean("done")) },
+                    notes = (0 until notes.length()).mapNotNull { notes.optJSONObject(it) }
+                        .map { IslandNote(it.optString("id"), it.optString("title"), it.optString("body")) },
                     done = o.optBoolean("done"),
                     overdue = overdue,
                 )
@@ -201,7 +208,7 @@ internal data class IslandModel(
 
         fun fromAgenda(view: DayView, dateLabel: String, prefs: IslandPrefs): IslandModel {
             fun shape(t: AgendaTask) = IslandTask(
-                t.id, t.title, null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), t.done, false
+                t.id, t.title, null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), emptyList(), t.done, false
             )
             return IslandModel(
                 day = view.day,

@@ -87,6 +87,8 @@ class IslandService : Service() {
         private var appVisible = false
 
         private const val HOUR = 60L * 60 * 1000
+        private const val NOTE_LINES = 12
+        private val CHECK_LINE = Regex("""^- \[( |x|X)\] ?(.*)$""")
         private const val SNACK_MS = 5000L
         /** Bubble (46 dp) plus its 6 dp margin on each side. */
         private const val BUBBLE_BOX = 58f
@@ -1515,12 +1517,13 @@ class IslandService : Service() {
     private fun fillSearch(m: IslandModel, list: LinearLayout) {
         val q = query.trim().lowercase(Locale.getDefault())
         if (q.isEmpty()) {
-            empty(list, "Search titles and lists.")
+            empty(list, "Search titles, lists and notes.")
             return
         }
         val hits = m.all.filter {
             it.title.lowercase(Locale.getDefault()).contains(q) ||
-                it.listName.lowercase(Locale.getDefault()).contains(q)
+                it.listName.lowercase(Locale.getDefault()).contains(q) ||
+                it.notes.any { n -> n.title.lowercase(Locale.getDefault()).contains(q) || n.body.lowercase(Locale.getDefault()).contains(q) }
         }.sortedBy { it.done }.take(40)
         if (hits.isEmpty()) empty(list, "No tasks match “${query.trim()}”.")
         hits.forEach { list.addView(taskRow(m, it, checkable = m.checkable(it), showDate = true, subtasks = false)) }
@@ -1695,6 +1698,45 @@ class IslandService : Service() {
         }
         row.contentDescription = if (m.full) "${task.title}. Tap to edit" else task.title
         return outer
+    }
+
+    private fun noteCard(n: IslandNote): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+        background = rounded(navyRaised, dp(16f).toFloat())
+        addView(text(n.title, 15f, cream, bold = true).apply { setPadding(0, 0, 0, dp(4f)) })
+        val lines = n.body.split("\n")
+        lines.withIndex().filter { it.value.isNotBlank() }.take(NOTE_LINES).forEach { (i, line) ->
+            val m = CHECK_LINE.matchEntire(line)
+            if (m == null) {
+                addView(text(line, 14f, cream).apply { setPadding(0, dp(2f), 0, dp(2f)) })
+                return@forEach
+            }
+            val done = m.groupValues[1] != " "
+            addView(LinearLayout(this@IslandService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4f), 0, dp(4f))
+                val box = CheckView(this@IslandService, ColorUtils.setAlphaComponent(cream, 120), accent, navy, done)
+                addView(box, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(10f) })
+                val label = text(m.groupValues[2], 14f, if (done) creamMuted else cream).apply {
+                    if (done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                }
+                addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                contentDescription = "${m.groupValues[2]}, ${if (done) "done" else "not done"}"
+                setOnClickListener {
+                    Haptics.perform(it, "selection")
+                    if (!done) box.animateChecked { }
+                    perform(JSONObject().put("type", "noteTick").put("noteId", n.id).put("line", i))
+                }
+            })
+        }
+        if (lines.count { it.isNotBlank() } > NOTE_LINES) {
+            addView(text("Open in Quests", 13f, accent, bold = true).apply {
+                setPadding(0, dp(8f), 0, 0)
+                setOnClickListener { openApp() }
+            })
+        }
     }
 
     private fun subRow(task: IslandTask, s: IslandSub): View = LinearLayout(this).apply {
@@ -2078,6 +2120,13 @@ class IslandService : Service() {
             true
         }
         body.addView(subInput, fullWidth(top = 4f))
+
+        // Linked notes: read and tick here, edit in the app.
+        val notes = d.id?.let { tid -> m.all.firstOrNull { it.id == tid }?.notes }.orEmpty()
+        if (notes.isNotEmpty()) {
+            body.addView(sectionLabel("Notes", creamMuted))
+            notes.forEach { body.addView(noteCard(it), fullWidth(top = 4f)) }
+        }
 
         // Delete (two taps)
         val id = d.id

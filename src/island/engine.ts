@@ -16,6 +16,7 @@ import { buildSchedule, instantInCycle, islandSettings } from "../engine/notific
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
 import { DISRUPT_NAMES, disruptionLabel, phaseAt, sleepConflict } from "../engine/planner";
 import { arcWindow, dialFor } from "../engine/dial";
+import { toggleNoteLine } from "../engine/notes";
 import type { Task } from "../types/quests";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -35,6 +36,8 @@ export interface IslandTask {
   repeat: Repeat | null;
   repeatLabel: string;
   subtasks: { id: string; title: string; done: boolean }[];
+  /** Linked notes; "- [ ]" lines are checklist items. */
+  notes: { id: string; title: string; body: string }[];
   done: boolean;
 }
 
@@ -72,7 +75,8 @@ export type IslandAction =
   | { type: "share"; text: string; subject?: string }
   | { type: "refresh" }
   | { type: "disrupt"; kind: DisruptionKind; at?: string | null; lateBy?: number; moveAlarm?: boolean }
-  | { type: "undisrupt" };
+  | { type: "undisrupt" }
+  | { type: "noteTick"; noteId: string; line: number };
 
 export interface IslandResult {
   state: AppState;
@@ -119,6 +123,7 @@ export function view(state: AppState, nowMs: number): IslandView {
   applyRollover(s, now);
   const day = today(s, now);
   const lists = new Map(s.lists.map((l) => [l.id, l]));
+  const notes = new Map(s.notes.map((n) => [n.id, { id: n.id, title: n.title, body: n.body }]));
   const shape = (t: Task, doneOn: string, timed = true): IslandTask => {
     const l = t.listId ? lists.get(t.listId) : undefined;
     return {
@@ -134,6 +139,7 @@ export function view(state: AppState, nowMs: number): IslandView {
       repeat: t.repeat,
       repeatLabel: t.repeat ? describeRepeat(t.repeat, t.date) : "",
       subtasks: t.subtasks.map((c) => ({ id: c.id, title: c.title, done: c.done })),
+      notes: t.noteIds.flatMap((id) => notes.get(id) ?? []),
       done: isDoneOn(t, doneOn),
     };
   };
@@ -192,7 +198,7 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
 
 const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
-  queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal",
+  queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal", noteTick: undefined,
 };
 
 export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
@@ -210,6 +216,7 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       case "refresh": r = { state: base, events: [] }; break;
       case "update": r = upsertTask(base, now, a.task); break;
       case "undisrupt": r = undoDisruption(base, now); break;
+      case "noteTick": r = toggleNoteLine(base, now, a.noteId, a.line); break;
       case "disrupt": {
         const d = disrupt(base, now, a);
         return { state: d.state, schedule: buildSchedule(d.state, now), message: DISRUPT_NAMES[a.kind] };
