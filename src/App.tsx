@@ -11,7 +11,7 @@ import { TaskEditor } from "./components/TaskEditor";
 import { Walkthrough } from "./components/Walkthrough";
 import { Setup } from "./components/Setup";
 import { plannerSetup } from "./engine/setup";
-import { actions, isDoneOn, overdue, toggleNoteLine, upsertNote } from "./engine";
+import { actions, isDoneOn, markPlanned, overdue, toggleNoteLine, upsertNote } from "./engine";
 import { useApp } from "./hooks/useApp";
 import { capsuleApi } from "./lib/bridge";
 import { TabId, Task, TaskList, UpsertTaskPayload } from "./types/quests";
@@ -262,7 +262,15 @@ export default function App() {
         }}
       />
 
-      <PlanSheet open={planning} app={app} onClose={() => setPlanning(false)} />
+      <PlanSheet
+        open={planning}
+        app={app}
+        onClose={() => {
+          // Looking over tomorrow counts as planning it: the evening prompt and Live Update stop for tonight.
+          setPlanning(false);
+          app.act((s, now) => markPlanned(s, now));
+        }}
+      />
 
       <BrainDumpSheet
         open={dumping}

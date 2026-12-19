@@ -34,6 +34,11 @@ function oneOff(s: AppState, id: string): Task {
   return t;
 }
 
+/** Tomorrow is planned: the evening prompt and the Plan tomorrow Live Update stop for today. */
+export function markPlanned(state: AppState, now: Date): ActionResult {
+  return { state: { ...state, plannedOn: today(state, now) }, events: [] };
+}
+
 /** Gives a one-off a day, or none (then no time either). A date ends haunting. */
 export function moveTask(state: AppState, _now: Date, id: string, date: string | null): ActionResult {
   const s = structuredClone(state);

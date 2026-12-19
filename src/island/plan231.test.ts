@@ -53,3 +53,33 @@ describe("2.3.1 plan tomorrow in the panel", () => {
     expect(act(s(), NOON, { type: "add", text: "Gym friday", date: "2026-12-17" }).state.tasks.find((x) => x.title === "Gym")!.date).toBe("2026-12-18");
   });
 });
+
+describe("2.3.1 planned for the night", () => {
+  const evening = () => {
+    const st = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" })]);
+    st.settings.checkEnabled = true;
+    st.settings.checkTime = "21:00";
+    return st;
+  };
+
+  it("the Plan tomorrow Live Update goes once planned, and comes back the next evening", () => {
+    const st = evening();
+    expect(view(st, at(21, 30)).live.kind).toBe("plan");
+    const done = act(st, at(21, 30), { type: "planned" }).state;
+    expect(done.plannedOn).toBe("2026-12-16");
+    expect(view(done, at(21, 40)).live.kind).not.toBe("plan");
+    expect(view(done, at(21, 40)).plan.due).toBe(false);
+    expect(view(done, at(21, 30, 17)).live.kind).toBe("plan");
+  });
+
+  it("planning early skips tonight's check notification", () => {
+    const st = evening();
+    const ids = (s: typeof st) => act(s, at(18), { type: "refresh" }).schedule.notices.map((n) => n.id);
+    expect(ids(st)).toContain("check@2026-12-16");
+    expect(ids(act(st, at(18), { type: "planned" }).state)).not.toContain("check@2026-12-16");
+  });
+
+  it("move all counts as planned", () => {
+    expect(act(evening(), at(21, 30), { type: "postpone" }).state.plannedOn).toBe("2026-12-16");
+  });
+});

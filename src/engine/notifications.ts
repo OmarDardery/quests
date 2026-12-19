@@ -86,7 +86,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
       { on: state.settings.checkEnabled, time: state.settings.checkTime, kind: "check" as const, title: "Plan tomorrow" },
     ];
     for (const d of daily) {
-      if (!d.on) continue;
+      if (!d.on || (d.kind === "check" && state.plannedOn === day)) continue;
       const at = instantInCycle(day, d.time, resetHour);
       if (at === null || at <= nowMs) continue;
       notices.push({ id: `${d.kind}@${day}`, kind: d.kind, taskId: "", day, atMillis: at, title: d.title, body: `${plural(pool.length)} today` });

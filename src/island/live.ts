@@ -171,8 +171,8 @@ function planText(s: AppState, v: LiveInput): { text: string; left: number } {
   return { text: `${first} · ${tomorrow ? `${tomorrow} on tomorrow` : "nothing on tomorrow yet"}`, left };
 }
 
-function inCheckWindow(s: AppState, nowMs: number): boolean {
-  if (!s.settings.checkEnabled) return false;
+function inCheckWindow(s: AppState, nowMs: number, day: string): boolean {
+  if (!s.settings.checkEnabled || s.plannedOn === day) return false;
   const m = minutesOfDay(nowMs);
   return m >= clockMinutes(s.settings.checkTime) || m < s.settings.dailyResetHour * 60;
 }
@@ -253,7 +253,7 @@ function decide(s: AppState, nowMs: number, v: LiveInput, cursor: number): Decid
   if (ph.kind === "winddown") {
     return base({
       kind: "winddown", icon: "moon", title: "Wind down", text: ph.untilMs ? `Bed at ${clockOf(ph.untilMs)}` : "",
-      countdownTo: ph.untilMs, actions: ["plan"],
+      countdownTo: ph.untilMs, actions: s.plannedOn === v.day ? [] : ["plan"],
       metrics: ph.untilMs ? [{ label: "Bed", kind: "timer", value: ph.untilMs }] : undefined,
     });
   }
@@ -274,7 +274,7 @@ function decide(s: AppState, nowMs: number, v: LiveInput, cursor: number): Decid
       metrics: steps ? [{ label: "Step", kind: "text", value: chip }, { label: "Left", kind: "int", value: ph.total - ph.done }] : undefined,
     });
   }
-  if (inCheckWindow(s, nowMs)) {
+  if (inCheckWindow(s, nowMs, v.day)) {
     const p = planText(s, v);
     return base({
       kind: "plan", icon: "todo", title: "Plan tomorrow", text: p.text, bar: dayBar(s, v, nowMs), actions: p.left ? ["plan", "moveAll"] : ["plan"],

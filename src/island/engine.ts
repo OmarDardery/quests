@@ -22,7 +22,7 @@ import type { Task } from "../types/quests";
 import { liveFor, type CalEvent, type LiveView } from "./live";
 
 export type { CalEvent };
-import { moveTask, planTomorrow, setTaskTime } from "../engine/plan";
+import { markPlanned, moveTask, planTomorrow, setTaskTime } from "../engine/plan";
 import { addFocus, pauseFocus, resumeFocus, startFocus, stopFocus } from "../engine/focus";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -93,7 +93,7 @@ export type IslandAction =
   | { type: "add"; text: string; date?: string | null }
   | { type: "update"; task: UpsertTaskPayload }
   | { type: "queue"; queue: QueuedAction[] }
-  | { type: "postpone" }
+  | { type: "postpone" | "planned" }
   | { type: "share"; text: string; subject?: string }
   | { type: "refresh" }
   | { type: "disrupt"; kind: DisruptionKind; at?: string | null; lateBy?: number; moveAlarm?: boolean }
@@ -221,7 +221,7 @@ export function view(state: AppState, nowMs: number, cursor = 0, events: CalEven
       return {
         tomorrow: p.tomorrow,
         label: longDate(p.tomorrow),
-        due: check !== null && nowMs >= check,
+        due: check !== null && nowMs >= check && s.plannedOn !== day,
         planned: p.planned.map((t) => shape(t, p.tomorrow)),
         leftover: p.leftover.map((t) => shape(t, day, false)),
         haunting: p.haunting.map((t) => shape(t, day, false)),
@@ -253,7 +253,7 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
 const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
   queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal", noteTick: undefined,
-  snooze: undefined, tomorrow: "Moved to tomorrow", later: "No date", setTime: undefined,
+  snooze: undefined, tomorrow: "Moved to tomorrow", later: "No date", setTime: undefined, planned: "Tomorrow's planned",
   focus: undefined, focusPause: "Paused", focusResume: "Resumed", focusStop: "Focus stopped", focusAdd: undefined,
 };
 
@@ -292,6 +292,7 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       case "noteTick": r = toggleNoteLine(base, now, a.noteId, a.line); break;
       case "tomorrow": r = moveTask(base, now, a.id, addDays(today(base, now), 1)); break;
       case "later": r = moveTask(base, now, a.id, null); break;
+      case "planned": r = markPlanned(base, now); break;
       case "setTime": {
         r = setTaskTime(base, now, a.id, a.time);
         return { state: r.state, schedule: buildSchedule(r.state, now), message: a.time ?? "No time" };
@@ -318,6 +319,7 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
           t.date = tomorrow;
           moved += 1;
         }
+        base.plannedOn = day;
         return {
           state: base,
           schedule: buildSchedule(base, now),

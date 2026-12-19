@@ -212,6 +212,8 @@ export interface AppState {
   log: LogEntry[];
   disruptions: Disruption[];
   focus: Focus | null;
+  /** The day (cycle day) tomorrow was planned on: Plan tomorrow stays quiet for the rest of it. */
+  plannedOn?: string | null;
 }
 
 export interface UpsertTaskPayload {
