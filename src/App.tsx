@@ -7,6 +7,7 @@ import { AddDefaults, QuickAdd } from "./components/QuickAdd";
 import { TabBar } from "./components/TabBar";
 import { TaskEditor } from "./components/TaskEditor";
 import { Walkthrough } from "./components/Walkthrough";
+import { Setup } from "./components/Setup";
 import { actions, isDoneOn, overdue } from "./engine";
 import { useApp } from "./hooks/useApp";
 import { capsuleApi } from "./lib/bridge";
@@ -77,7 +78,18 @@ export default function App() {
   }
   if (app.bootError) return <BootRecovery error={app.bootError.message} raw={app.bootError.raw} onStartOver={app.startOver} />;
   if (app.needsOnboarding || !state) {
-    return <Walkthrough mode="setup" capsule={app.capsuleStatus} {...permissionHandlers} onFinish={app.finishOnboarding} />;
+    return (
+      <>
+        <Setup kind="first" capsule={app.capsuleStatus} {...permissionHandlers} onFinish={app.finishSetup} onHelp={() => setHelp(true)} />
+        <AnimatePresence>
+          {help && (
+            <motion.div key="help" className="overlay" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 40 }}>
+              <Walkthrough mode="replay" capsule={app.capsuleStatus} onFinish={() => setHelp(false)} onClose={() => setHelp(false)} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </>
+    );
   }
 
   const ctx: ViewCtx = {

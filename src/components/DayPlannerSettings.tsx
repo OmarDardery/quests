@@ -7,7 +7,7 @@ import { Switch } from "./Sheet";
 const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
 const withCurrent = (opts: string[], cur: string) => (opts.includes(cur) ? opts : [...opts, cur].sort());
 
-function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; color: string; label: string; sub?: string; children?: ReactNode; onClick?: () => void }) {
+export function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; color: string; label: string; sub?: string; children?: ReactNode; onClick?: () => void }) {
   const inner = (
     <>
       <span className="tile-icon" style={{ background: color }}>{icon}</span>
@@ -21,7 +21,7 @@ function Row({ icon, color, label, sub, children, onClick }: { icon: ReactNode; 
   return <li>{onClick ? <button type="button" className="cell" onClick={onClick}>{inner}</button> : <div className="cell">{inner}</div>}</li>;
 }
 
-function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function TimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
     <select className="select-plain" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
       {withCurrent(TIMES, value).map((t) => <option key={t} value={t}>{t}</option>)}

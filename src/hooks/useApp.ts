@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionResult, applyRollover, bootState, createInitialState, cycleDay as cycleDayOf, dailyProgress, StarterList } from "../engine";
+import { ActionResult, applyRollover, bootState, cycleDay as cycleDayOf, dailyProgress, finishSetup as setupToState } from "../engine";
 import { buildSchedule } from "../engine/notifications";
 import { paletteTokens } from "../engine/palettes";
 import { mergeDrained } from "../engine/islandSync";
 import { capsuleApi } from "../lib/bridge";
 import { configureFeedback, doneSound, haptic } from "../lib/haptics";
 import { loadRaw, saveRaw } from "../lib/persist";
-import { AppState, CapsuleStatus, ThemeChoice } from "../types/quests";
+import { AppState, CapsuleStatus, SetupDraft, ThemeChoice } from "../types/quests";
 
 interface Undo {
   prev: AppState;
@@ -16,7 +16,7 @@ interface Undo {
 
 const UNDO_MS = 5000;
 
-function useSystemDark(): boolean {
+export function useSystemDark(): boolean {
   const query = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   const [dark, setDark] = useState(() => query?.matches ?? false);
   useEffect(() => {
@@ -218,11 +218,9 @@ export function useApp() {
     setUndo(null);
   }, [undo, commit]);
 
-  const finishOnboarding = useCallback(
-    (starters: StarterList[], examples: boolean) => {
-      const s = createInitialState(new Date(), starters, examples);
-      s.settings.onboarded = true;
-      commit(s);
+  const finishSetup = useCallback(
+    (draft: SetupDraft) => {
+      commit(setupToState(new Date(), draft));
       setNeedsOnboarding(false);
     },
     [commit]
@@ -266,7 +264,7 @@ export function useApp() {
     undo,
     undoLast,
     act,
-    finishOnboarding,
+    finishSetup,
     replaceState,
   };
 }
