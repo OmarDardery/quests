@@ -12,8 +12,9 @@ export function startFocus(state: AppState, nowMs: number, taskId: string, stepI
   const t = s.tasks.find((x) => x.id === taskId);
   if (!t) throw new Error("Task not found");
   const step = stepId ? t.subtasks.find((x) => x.id === stepId) : undefined;
-  const m = Math.max(1, Math.round(minutes ?? step?.minutes ?? s.settings.live?.focusMinutes ?? 25));
-  s.focus = { taskId: t.id, stepId: step?.id ?? null, title: step?.title ?? t.title, minutes: m, endsAt: nowMs + m * MIN, pausedLeft: null };
+  const m = Math.max(1, Math.round(minutes ?? step?.minutes ?? t.focus?.minutes ?? s.settings.live?.focusMinutes ?? 25));
+  const mode = t.focus?.mode ?? "none";
+  s.focus = { taskId: t.id, stepId: step?.id ?? null, title: step?.title ?? t.title, minutes: m, mode, endsAt: nowMs + m * MIN, pausedLeft: null };
   return s;
 }
 
@@ -65,6 +66,6 @@ export function followStep(s: AppState, nowMs: number, taskId: string, itemId: s
   if (!t || at < 0 || !t.subtasks[at].done) return;
   const next = t.subtasks.slice(at + 1).find((x) => !x.done);
   s.focus = next?.minutes
-    ? { taskId: t.id, stepId: next.id, title: next.title, minutes: next.minutes, endsAt: nowMs + next.minutes * MIN, pausedLeft: null }
+    ? { taskId: t.id, stepId: next.id, title: next.title, minutes: next.minutes, mode: f.mode ?? "none", endsAt: nowMs + next.minutes * MIN, pausedLeft: null }
     : null;
 }

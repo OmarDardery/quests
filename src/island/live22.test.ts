@@ -29,7 +29,7 @@ describe("focus actions", () => {
     const s = makeState(new Date(NOON), [today("a", "Write report")]);
     const r = act(s, NOON, { type: "focus", id: "a" });
     expect(r.error).toBeUndefined();
-    expect(r.state.focus).toEqual({ taskId: "a", stepId: null, title: "Write report", minutes: 25, endsAt: NOON + 25 * MIN, pausedLeft: null });
+    expect(r.state.focus).toEqual({ taskId: "a", stepId: null, title: "Write report", minutes: 25, mode: "none", endsAt: NOON + 25 * MIN, pausedLeft: null });
     expect(r.message).toBe("Focus · 25 min");
   });
 
@@ -85,11 +85,11 @@ describe("focus actions", () => {
 describe("focus in the Live Update", () => {
   const running = () => act(makeState(new Date(NOON), [today("a", "Write report"), today("b", "Cook")]), NOON, { type: "focus", id: "a" }).state;
 
-  it("running: timer, countdown, pause and +5", () => {
+  it("running: timer, countdown, pause, done, stop", () => {
     const l = live(running(), NOON + 7 * MIN);
     expect(l).toMatchObject({
       kind: "focus", icon: "timer", taskId: "a", title: "Write report", countdownTo: NOON + 25 * MIN, promoted: true,
-      actions: ["done", "pause", "plus5"],
+      actions: ["pause", "done", "stop"],
     });
     expect(l.bar).toMatchObject({ max: 25, progress: 7, tracker: "timer" });
     expect(l.metrics[0]).toEqual({ label: "Focus", kind: "timer", value: NOON + 25 * MIN });
@@ -119,20 +119,12 @@ describe("focus in the Live Update", () => {
     const now = at(7, 10);
     const { s } = withSteps(now, [3, 5]);
     const l = live(s, now);
-    expect(l.actions).toEqual(["focus", "step", "add"]);
+    expect(l.actions).toEqual(["focus", "step"]);
     expect(l.actionLabels.focus).toBe("Start 3 min");
   });
 });
 
 describe("Live Update details", () => {
-  it("tasks left offer focus", () => {
-    const two = makeState(new Date(NOON), [today("a", "Dishes"), today("b", "Laundry")]);
-    expect(live(two).actions).toEqual(["done", "focus", "next"]);
-    expect(live(two).actionLabels.focus).toBe("Focus 25m");
-    const one = makeState(new Date(NOON), [today("a", "Dishes")]);
-    expect(live(one).actions).toEqual(["done", "focus", "add"]);
-  });
-
   it("promoted only when it matters, unless always", () => {
     const left = makeState(new Date(NOON), [today("a", "Dishes")]);
     expect(live(left).promoted).toBe(false);

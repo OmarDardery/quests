@@ -13,7 +13,7 @@ export type LiveKind =
 export type LiveIcon = "todo" | "clock" | "late" | "ghost" | "sunrise" | "moon" | "check" | "timer" | "calendar";
 export type LiveAction =
   | "done" | "next" | "snooze" | "add" | "step" | "tomorrow" | "plan" | "moveAll"
-  | "focus" | "pause" | "resume" | "plus5" | "stop";
+  | "focus" | "pause" | "resume" | "plus5" | "stop" | "prev";
 /** Marker that travels along the bar, and the icons at its ends. */
 export type BarIcon = "sun" | "sunrise" | "moon" | "clock" | "timer";
 
@@ -234,7 +234,7 @@ function focusView(s: AppState, nowMs: number): Decided | null {
   return base({
     ...common, kind: "focus", title: f.title, text: `Focus · ${f.minutes} min`, countdownTo: f.endsAt,
     bar: { max: f.minutes, progress: Math.min(f.minutes, Math.max(0, Math.floor((nowMs - startedAt) / MIN))), segments: [{ length: f.minutes, color: null }], points: [], tracker: "timer", start: null, end: null },
-    actions: [done, "pause", "plus5"], metrics: [{ label: "Focus", kind: "timer", value: f.endsAt }],
+    actions: ["pause", done, "stop"], metrics: [{ label: "Focus", kind: "timer", value: f.endsAt }],
   });
 }
 
@@ -253,7 +253,7 @@ function decide(s: AppState, nowMs: number, v: LiveInput, cursor: number): Decid
   if (ph.kind === "winddown") {
     return base({
       kind: "winddown", icon: "moon", title: "Wind down", text: ph.untilMs ? `Bed at ${clockOf(ph.untilMs)}` : "",
-      countdownTo: ph.untilMs, actions: ["plan", "add"],
+      countdownTo: ph.untilMs, actions: ["plan"],
       metrics: ph.untilMs ? [{ label: "Bed", kind: "timer", value: ph.untilMs }] : undefined,
     });
   }
@@ -269,7 +269,7 @@ function decide(s: AppState, nowMs: number, v: LiveInput, cursor: number): Decid
       text: steps ? `${Math.min(ph.done + 1, ph.total)} of ${ph.total}${ph.stepTitle ? ` · ${ph.stepTitle}` : ""}` : "",
       chip,
       bar: steps ? plain({ max: ph.total, progress: ph.done, segments: Array.from({ length: ph.total }, () => ({ length: 1, color: null })), points: [] }) : null,
-      actions: steps && ph.stepId ? (stepMinutes ? ["focus", "step", "add"] : ["step", "add"]) : ["done", "add"],
+      actions: steps && ph.stepId ? (stepMinutes ? ["focus", "step"] : ["step"]) : ["done"],
       actionLabels: stepMinutes ? { focus: `Start ${stepMinutes} min` } : undefined,
       metrics: steps ? [{ label: "Step", kind: "text", value: chip }, { label: "Left", kind: "int", value: ph.total - ph.done }] : undefined,
     });
@@ -293,52 +293,53 @@ function decide(s: AppState, nowMs: number, v: LiveInput, cursor: number): Decid
   if (meeting && !curFirst) {
     return base({
       kind: "event", icon: "calendar", title: meeting.title || "Event", text: `${clock(meeting.start)}–${clock(meeting.end)}`,
-      countdownTo: meeting.start, bar: dayBar(s, v, nowMs), next: queue.slice(0, 3).map(label), actions: ["add"],
+      countdownTo: meeting.start, bar: dayBar(s, v, nowMs), next: queue.slice(0, 3).map(label),
       metrics: [{ label: "Starts", kind: "timer", value: meeting.start }, { label: "Left", kind: "int", value: v.open.length + v.overdue.length }],
     });
   }
   if (!cur) {
-    if (!v.progress.total) return base({ kind: "empty", icon: "todo", title: "Nothing due today", actions: ["add"] });
+    if (!v.progress.total) return base({ kind: "empty", icon: "todo", title: "Nothing due today" });
     return base({
       kind: "done", icon: "check", title: "All done", text: `${v.progress.done} of ${v.progress.total} done`, chip: "Done",
-      bar: dayBar(s, v, nowMs), actions: ["add"],
+      bar: dayBar(s, v, nowMs),
     });
   }
 
   const more = queue.length > 1;
-  const withNext = (first: LiveAction[], last?: LiveAction): LiveAction[] =>
-    [...first, ...(more ? (["next"] as LiveAction[]) : []), ...(last ? [last] : [])].slice(0, 3);
+  // The Live Update is a reminder you step through; everything else lives in the panel.
+  const arrows: LiveAction[] = more ? ["prev", "done", "next"] : ["done"];
+  const where = (rest: string) => [more ? `${shift + 1} of ${queue.length}` : "", rest].filter(Boolean).join(" · ");
   const common = { taskId: cur.id, title: cur.title, next: queue.slice(1, 4).map(label), bar: dayBar(s, v, nowMs) };
   const overdue = v.overdue.some((o) => o.id === cur.id);
 
   if (overdue) {
-    return base({ ...common, kind: "late", icon: "late", text: `Was due ${cur.dateLabel.toLowerCase()}`, chip: "Overdue", actions: withNext(["done", "tomorrow"]) });
+    return base({ ...common, kind: "late", icon: "late", text: where(`Was due ${cur.dateLabel.toLowerCase()}`), chip: "Overdue", actions: arrows });
   }
   if (cur.dueAt !== null) {
     const left = cur.dueAt - nowMs;
     if (left > 0 && left <= 60 * MIN) {
       const mins = Math.ceil(left / MIN);
       return base({
-        ...common, kind: "soon", icon: "clock", text: [cur.time, cur.listName].filter(Boolean).join(" · "), countdownTo: cur.dueAt,
+        ...common, kind: "soon", icon: "clock", text: where([cur.time, cur.listName].filter(Boolean).join(" · ")), countdownTo: cur.dueAt,
         bar: { max: 60, progress: 60 - mins, segments: [{ length: 60, color: cur.color }], points: [{ at: 60, color: cur.color }], tracker: "clock", start: null, end: "clock" },
-        actions: withNext(["done", "snooze"]),
+        actions: arrows,
         metrics: [{ label: "In", kind: "timer", value: cur.dueAt }, { label: "Left", kind: "int", value: v.open.length + v.overdue.length }, { label: "Done", kind: "int", value: v.progress.done }],
       });
     }
     if (left <= 0) {
       const late = Math.floor(-left / MIN);
       return base({
-        ...common, kind: "late", icon: "late", text: `Was due ${cur.time}`, chip: late < 60 ? `${late}m late` : `${Math.floor(late / 60)}h late`,
-        actions: withNext(["done", "snooze"]),
+        ...common, kind: "late", icon: "late", text: where(`Was due ${cur.time}`), chip: late < 60 ? `${late}m late` : `${Math.floor(late / 60)}h late`,
+        actions: arrows,
       });
     }
   }
   if (cur.haunt) {
-    return base({ ...common, kind: "haunt", icon: "ghost", text: `Haunting · ${cur.haunt.age} days`, chip: `${queue.length} left`, actions: withNext(["done", "tomorrow"]) });
+    return base({ ...common, kind: "haunt", icon: "ghost", text: where(`Haunting · ${cur.haunt.age} days`), chip: `${queue.length} left`, actions: arrows });
   }
   const count = v.open.length + v.overdue.length;
   return base({
-    ...common, kind: "left", icon: "todo", text: [cur.listName, cur.time].filter(Boolean).join(" · ") || `${count} left today`,
-    chip: `${count} left`, actions: more ? ["done", "focus", "next"] : ["done", "focus", "add"],
+    ...common, kind: "left", icon: "todo", text: where([cur.listName, cur.time].filter(Boolean).join(" · ")) || `${count} left today`,
+    chip: `${count} left`, actions: arrows,
   });
 }

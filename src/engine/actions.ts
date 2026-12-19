@@ -116,6 +116,8 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
   const want = p.haunt === undefined ? existing?.haunt ?? null : p.haunt;
   t.haunt = want && canHaunt(t) ? { since: existing?.haunt?.since ?? todayOf(s, now), nudge: validTime(want.nudge) } : null;
   if (p.newNote) t.noteIds.push(addNote(s, now, p.newNote.title, p.newNote.body).id);
+  const focus = p.focus === undefined ? existing?.focus : p.focus;
+  if (focus !== undefined) t.focus = focus && { minutes: Math.max(1, Math.min(240, Math.round(focus.minutes))), mode: focus.mode };
   if (existing) Object.assign(existing, t);
   else s.tasks.push(t);
   return result(s);

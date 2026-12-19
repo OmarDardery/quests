@@ -18,31 +18,31 @@ function planner(now = NOON) {
 describe("live: what the Live Update shows", () => {
   it("nothing due", () => {
     expect(live(makeState(new Date(NOON)))).toMatchObject({
-      kind: "empty", icon: "todo", title: "Nothing due today", chip: "", actions: ["add"], bar: null, taskId: null,
+      kind: "empty", icon: "todo", title: "Nothing due today", chip: "", actions: [], bar: null, taskId: null,
     });
   });
 
-  it("tasks left: current task, count chip, done/focus/next", () => {
+  it("tasks left: current task, count chip, prev/done/next", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" }), oneOff({ id: "b", title: "Laundry", date: "2026-12-16" })]);
-    expect(live(s)).toMatchObject({ kind: "left", icon: "todo", taskId: "a", title: "Dishes", chip: "2 left", actions: ["done", "focus", "next"] });
+    expect(live(s)).toMatchObject({ kind: "left", icon: "todo", taskId: "a", title: "Dishes", chip: "2 left", actions: ["prev", "done", "next"] });
   });
 
   it("one task left has no next", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" })]);
-    expect(live(s).actions).toEqual(["done", "focus", "add"]);
+    expect(live(s).actions).toEqual(["done"]);
   });
 
   it("timed task within the hour counts down", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Call mum", date: "2026-12-16", time: "12:30" })]);
     const l = live(s);
-    expect(l).toMatchObject({ kind: "soon", icon: "clock", taskId: "a", countdownTo: at(12, 30), actions: ["done", "snooze"] });
+    expect(l).toMatchObject({ kind: "soon", icon: "clock", taskId: "a", countdownTo: at(12, 30), actions: ["done"] });
     expect(l.text).toContain("12:30");
     expect(l.bar).toMatchObject({ max: 60, progress: 30, points: [{ at: 60 }] });
   });
 
   it("past due today is late", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Call mum", date: "2026-12-16", time: "11:30" })]);
-    expect(live(s)).toMatchObject({ kind: "late", icon: "late", chip: "30m late", countdownTo: null, actions: ["done", "snooze"] });
+    expect(live(s)).toMatchObject({ kind: "late", icon: "late", chip: "30m late", countdownTo: null, actions: ["done"] });
   });
 
   it("late over an hour shows hours", () => {
@@ -52,19 +52,19 @@ describe("live: what the Live Update shows", () => {
 
   it("overdue from another day offers tomorrow", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "o", title: "Old bill", date: "2026-12-10" })]);
-    expect(live(s)).toMatchObject({ kind: "late", icon: "late", taskId: "o", chip: "Overdue", actions: ["done", "tomorrow"] });
+    expect(live(s)).toMatchObject({ kind: "late", icon: "late", taskId: "o", chip: "Overdue", actions: ["done"] });
   });
 
   it("a hot haunting task on top haunts", () => {
     const t = makeTask({ id: "h", title: "Fix the bike", date: null, repeat: null, haunt: { since: "2026-12-06", nudge: null } });
     const s = makeState(new Date(NOON), [t]);
-    expect(live(s)).toMatchObject({ kind: "haunt", icon: "ghost", taskId: "h", text: "Haunting · 10 days", actions: ["done", "tomorrow"] });
+    expect(live(s)).toMatchObject({ kind: "haunt", icon: "ghost", taskId: "h", text: "Haunting · 10 days", actions: ["done"] });
   });
 
   it("all done", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" })]);
     const done = act(s, NOON, { type: "complete", id: "a" }).state;
-    expect(live(done)).toMatchObject({ kind: "done", icon: "check", title: "All done", text: "1 of 1 done", chip: "Done", actions: ["add"] });
+    expect(live(done)).toMatchObject({ kind: "done", icon: "check", title: "All done", text: "1 of 1 done", chip: "Done", actions: [] });
   });
 
   it("next lists up to 3 following tasks", () => {
@@ -96,7 +96,7 @@ describe("live: what the Live Update shows", () => {
   it("morning routine: step chip, step action, a segment per step", () => {
     const s = planner(at(7, 10));
     const l = live(s, at(7, 10));
-    expect(l).toMatchObject({ kind: "routine", icon: "sunrise", title: "Morning routine", chip: "1/4", actions: ["step", "add"] });
+    expect(l).toMatchObject({ kind: "routine", icon: "sunrise", title: "Morning routine", chip: "1/4", actions: ["step"] });
     expect(l.text).toContain("Water");
     expect(l.bar).toMatchObject({ max: 4, progress: 0 });
     expect(l.taskId).not.toBeNull();
@@ -107,7 +107,7 @@ describe("live: what the Live Update shows", () => {
     s.settings.planner.eveningRoutine = false;
     s.tasks = s.tasks.filter((t) => t.routine !== "evening");
     const l = live(s, at(22, 40));
-    expect(l).toMatchObject({ kind: "winddown", icon: "moon", title: "Wind down", countdownTo: at(23), actions: ["plan", "add"] });
+    expect(l).toMatchObject({ kind: "winddown", icon: "moon", title: "Wind down", countdownTo: at(23), actions: ["plan"] });
   });
 
   it("asleep shows the alarm", () => {

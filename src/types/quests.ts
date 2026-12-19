@@ -69,6 +69,16 @@ export interface Task {
   createdAt: string;
   /** Set on the day planner's routine tasks. */
   routine?: "morning" | "evening";
+  /** Focus sessions for this task: how long, and which phone mode to turn on meanwhile. */
+  focus?: TaskFocus | null;
+}
+
+/** A phone mode a focus session turns on: Do Not Disturb, or one of Quests' own modes in Settings → Modes. */
+export type FocusMode = "none" | "dnd" | "study" | "work" | "workout" | "drive";
+
+export interface TaskFocus {
+  minutes: number;
+  mode: FocusMode;
 }
 
 export interface TaskList {
@@ -182,6 +192,8 @@ export interface Focus {
   stepId: string | null;
   title: string;
   minutes: number;
+  /** Phone mode on while it runs. */
+  mode?: FocusMode;
   endsAt: number | null;
   pausedLeft: number | null;
 }
@@ -218,6 +230,8 @@ export interface UpsertTaskPayload {
   subtasks: string[];
   /** Minutes per step, parallel to [subtasks]; null clears, undefined (or no array) keeps. */
   stepMinutes?: (number | null)[];
+  /** Undefined keeps; null turns focus off for the task. */
+  focus?: TaskFocus | null;
 }
 
 export interface UpsertListPayload {
