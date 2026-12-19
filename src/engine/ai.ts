@@ -143,9 +143,11 @@ export function parseTasksReply(
     const repeat = asRepeat(m.repeat);
     const listName = typeof m.list === "string" ? m.list.trim().toLowerCase() : "";
     const date = isDate(m.date) ? m.date : isDate(m.dueDate) ? m.dueDate : null;
+    const notes = typeof m.notes === "string" ? m.notes.trim().slice(0, 2000) : "";
     tasks.push({
       id: null,
       title,
+      ...(notes ? { newNote: { title, body: notes } } : {}),
       listId: lists.find((l) => l.name.toLowerCase() === listName)?.id ?? null,
       date: repeat ? date ?? today : date,
       time: isTime(m.time) ? m.time.padStart(5, "0") : null,

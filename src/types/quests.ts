@@ -183,6 +183,8 @@ export interface UpsertTaskPayload {
   noteIds?: string[];
   /** Undefined keeps; null turns haunting off; an object turns it on. */
   haunt?: { nudge: string | null } | null;
+  /** Creates a note and links it (share, brain dump, the editor's "New note"). */
+  newNote?: { title: string; body: string };
   listId: string | null;
   date: string | null;
   time: string | null;

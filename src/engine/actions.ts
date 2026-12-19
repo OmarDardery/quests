@@ -6,6 +6,7 @@ import { applyRollover } from "./rollover";
 import { newId, ROUTINE_TEMPLATES } from "./seed";
 import { looksLikeTasks, parseTasksReply } from "./ai";
 import { parseQuick } from "./quickParse";
+import { addNote } from "./notes";
 
 export type AppEvent = "done" | "day-cleared";
 
@@ -104,6 +105,7 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
     completedAt: existing?.completedAt ?? null,
     createdAt: existing?.createdAt ?? now.toISOString(),
   };
+  if (p.newNote) t.noteIds.push(addNote(s, now, p.newNote.title, p.newNote.body).id);
   if (existing) Object.assign(existing, t);
   else s.tasks.push(t);
   return result(s);
@@ -180,6 +182,8 @@ export function syncRoutines(state: AppState, now: Date, steps?: { morning: stri
 }
 
 
+const URL_RE = /https?:\/\//i;
+
 /**
  * Text shared to Quests from another app. An AI reply with a tasks block adds every task in it;
  * anything else is one task: the subject or first line is the title (quick-add words work), and
@@ -196,7 +200,8 @@ export function addShared(state: AppState, now: Date, text: string, subject?: st
     const sub = subject?.trim();
     const head = (sub || body.split(/\r?\n/)[0]).slice(0, 120);
     const p = parseQuick(head, day, s.lists);
-    payloads = [{ id: null, title: p.title, listId: p.listId, date: p.date ?? (p.repeat ? null : day), time: p.time, repeat: p.repeat, subtasks: [] }];
+    const note = sub || body.includes("\n") || URL_RE.test(body) ? { title: p.title, body } : undefined;
+    payloads = [{ id: null, title: p.title, newNote: note, listId: p.listId, date: p.date ?? (p.repeat ? null : day), time: p.time, repeat: p.repeat, subtasks: [] }];
   }
   let added = 0;
   payloads.forEach((p, i) => {

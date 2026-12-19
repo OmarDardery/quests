@@ -135,16 +135,20 @@ describe("act", () => {
   it("turns shared text into a task, keeping long text as notes", () => {
     const r = act(demo(), NOON, { type: "share", text: "Read this tomorrow https://example.com/a-long-article" });
     const t = r.state.tasks.find((x) => x.title.includes("https://example.com/a-long-article"))!;
+    expect(r.state.notes.find((n) => n.id === t.noteIds[0])!.body).toBe("Read this tomorrow https://example.com/a-long-article");
     expect(t).toMatchObject({ title: "Read this https://example.com/a-long-article", date: "2026-12-17" });
     expect(r.message).toBe("Added");
   });
   it("uses a shared subject as the title and the text as notes", () => {
     const r = act(demo(), NOON, { type: "share", text: "Line one\nLine two", subject: "Recipe" });
-    expect(r.state.tasks.find((x) => x.title === "Recipe")).toMatchObject({ date: "2026-12-16" });
+    const recipe = r.state.tasks.find((x) => x.title === "Recipe")!;
+    expect(recipe).toMatchObject({ date: "2026-12-16" });
+    expect(r.state.notes.find((n) => n.id === recipe.noteIds[0])!.body).toBe("Line one\nLine two");
   });
   it("titles multi-line shares by their first line", () => {
     const r = act(demo(), NOON, { type: "share", text: "Groceries\nmilk\neggs" });
-    expect(r.state.tasks.find((x) => x.title === "Groceries")).toBeDefined();
+    const g = r.state.tasks.find((x) => x.title === "Groceries")!;
+    expect(r.state.notes.find((n) => n.id === g.noteIds[0])!.body).toBe("Groceries\nmilk\neggs");
   });
   it("reports errors without throwing", () => {
     const r = act(demo(), NOON, { type: "complete", id: "missing" });

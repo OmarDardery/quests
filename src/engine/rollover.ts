@@ -1,6 +1,7 @@
 import { AppState } from "../types/quests";
 import { addDays, cycleDay } from "./dates";
 import { tidyFinished } from "./history";
+import { clearTicks } from "./notes";
 import { isRepeating } from "./progress";
 
 /** Clear finished occurrences of repeating tasks from before `day`. */
@@ -18,6 +19,7 @@ export function applyRollover(state: AppState, now: Date): boolean {
   const today = cycleDay(now, state.settings.dailyResetHour);
   if (state.lastDailyCycle >= today) return false;
   resetRepeating(state, today);
+  clearTicks(state, state.lastDailyCycle, today);
   tidyFinished(state, today);
   const yesterday = addDays(today, -1);
   state.disruptions = (state.disruptions ?? []).filter((d) => d.day >= yesterday);

@@ -79,6 +79,7 @@ describe("addShared", () => {
     const r = addShared(makeState(NOW, []), NOW, "Read this https://example.com");
     expect(r.added).toBe(1);
     expect(r.state.tasks[0]).toMatchObject({ title: "Read this https://example.com", date: "2026-12-18" });
+    expect(r.state.notes[0].body).toBe("Read this https://example.com");
   });
   it("uses fixed ids when given a seed, so a replay adds nothing", () => {
     const once = addShared(makeState(NOW, []), NOW, reply, undefined, "q1");

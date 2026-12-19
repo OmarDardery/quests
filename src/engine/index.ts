@@ -12,3 +12,4 @@ export * from "./planner";
 export * from "./dial";
 export * from "./setup";
 export * from "./history";
+export * from "./notes";
