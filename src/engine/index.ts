@@ -14,3 +14,4 @@ export * from "./setup";
 export * from "./history";
 export * from "./notes";
 export * from "./haunt";
+export * from "./plan";

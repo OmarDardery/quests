@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionResult, applyRollover, bootState, cycleDay as cycleDayOf, dailyProgress, drainLog, finishSetup as setupToState, pruneHistory, splitBackup, actions } from "../engine";
 import { buildSchedule } from "../engine/notifications";
 import { paletteTokens } from "../engine/palettes";
-import { mergeDrained } from "../engine/islandSync";
+import { mergeDrained, type Drained } from "../engine/islandSync";
 import { capsuleApi } from "../lib/bridge";
 import { configureFeedback, doneSound, haptic } from "../lib/haptics";
 import { loadHistoryRaw, loadRaw, saveHistoryRaw, saveRaw } from "../lib/persist";
@@ -36,6 +36,8 @@ export function useApp() {
   const [now, setNow] = useState(() => new Date());
   const [capsuleStatus, setCapsuleStatus] = useState<CapsuleStatus | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** A screen a notification asked to open ("plan"); the app clears it once shown. */
+  const [openRequest, setOpenRequest] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const stateRef = useRef<AppState | null>(null);
   const capsuleStatusRef = useRef<CapsuleStatus | null>(null);
@@ -89,8 +91,9 @@ export function useApp() {
         try {
           let booted = bootState(raw, new Date());
           if (booted) {
-            const drained = await capsuleApi.drainQueue().catch(() => ({ actions: [], state: null }));
+            const drained: Drained = await capsuleApi.drainQueue().catch(() => ({ actions: [], state: null }));
             booted = mergeDrained(booted, new Date(), drained) ?? booted;
+            if (drained.open) setOpenRequest(drained.open);
             commit(booted);
           } else setNeedsOnboarding(true);
         } catch (err) {
@@ -122,9 +125,10 @@ export function useApp() {
   const drain = useCallback(async () => {
     const cur = stateRef.current;
     if (!cur) return;
-    const drained = await capsuleApi.drainQueue().catch(() => ({ actions: [], state: null }));
+    const drained: Drained = await capsuleApi.drainQueue().catch(() => ({ actions: [], state: null }));
     const next = mergeDrained(stateRef.current ?? cur, new Date(), drained);
     if (next) commit(next);
+    if (drained.open) setOpenRequest(drained.open);
   }, [commit]);
 
   useEffect(() => {
@@ -318,6 +322,8 @@ export function useApp() {
     replaceState,
     history,
     addAgain,
+    openRequest,
+    clearOpenRequest: () => setOpenRequest(null),
   };
 }
 

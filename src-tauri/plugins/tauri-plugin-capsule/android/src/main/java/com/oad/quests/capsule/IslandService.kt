@@ -414,9 +414,10 @@ class IslandService : Service() {
         }
     }
 
-    private fun openApp() {
+    private fun openApp(open: String? = null) {
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (open != null) launch.putExtra(LiveStore.EXTRA_OPEN, open)
         root?.let { hideKeyboard(it) }
         try { startActivity(launch) } catch (_: Throwable) { }
         switchMode(Mode.PILL)
@@ -1195,7 +1196,7 @@ class IslandService : Service() {
         val task = if (eod) null else m.find(taskId)
         val heading = when (kind) {
             "brief" -> n.optString("title").ifEmpty { "Good morning" }
-            "check" -> n.optString("title").ifEmpty { "Evening check" }
+            "check" -> n.optString("title").ifEmpty { "Plan tomorrow" }
             "eod" -> "Before the day ends"
             else -> "Reminder" + (task?.time?.let { " · $it" } ?: "")
         }
@@ -1242,14 +1243,14 @@ class IslandService : Service() {
                 showSnack("Snoozed for an hour", withUndo = false)
             })
         }
-        if (kind == "check" && m.full) {
-            buttons.addView(chip("Move to tomorrow", selected = true, big = true) {
+        if (kind == "check") {
+            buttons.addView(chip("Plan", selected = true, big = true) { openApp("plan") })
+            if (m.full && (m.open.isNotEmpty() || m.overdue.isNotEmpty())) buttons.addView(chip("Move all to tomorrow", big = true) {
                 switchMode(Mode.PILL)
                 root?.let { Haptics.perform(it, "success") }
                 perform(JSONObject().put("type", "postpone"), undoable = true)
             })
-        }
-        buttons.addView(chip(if (eod) "See today" else "Open", big = true) { expand() })
+        } else buttons.addView(chip(if (eod) "See today" else "Open", big = true) { expand() })
         card.addView(buttons, fullWidth(top = 12f))
         card.setOnClickListener { main.removeCallbacks(endAlert) } // touching it keeps it up
 

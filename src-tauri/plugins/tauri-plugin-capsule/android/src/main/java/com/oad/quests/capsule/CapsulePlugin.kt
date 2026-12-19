@@ -91,9 +91,24 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** A screen the app was asked to open (from a notification), handed over by drainQueue. */
+    private var pendingOpen: String? = null
+
+    private fun takeOpen(intent: Intent?) {
+        val open = intent?.getStringExtra(LiveStore.EXTRA_OPEN) ?: return
+        intent.removeExtra(LiveStore.EXTRA_OPEN)
+        pendingOpen = open
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        takeOpen(intent)
+        if (pendingOpen != null) notifyQueueChanged()
+    }
+
     override fun load(webView: WebView) {
         super.load(webView)
         activeInstance = WeakReference(this)
+        takeOpen(activity.intent)
         CapsuleNotificationBuilder.ensureChannels(activity)
         // Hide the floating island while Quests itself is on screen, and pick up a newly granted
         // "Display over other apps" permission when the user comes back from Settings.
@@ -358,6 +373,8 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         val result = JSObject()
         result.put("actions", org.json.JSONArray(actions.toString()))
         result.put("state", if (state != null) JSONObject(state) else JSONObject.NULL)
+        result.put("open", pendingOpen ?: JSONObject.NULL)
+        pendingOpen = null
         invoke.resolve(result)
     }
 

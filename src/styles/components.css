@@ -2068,3 +2068,47 @@ input[type="time"].input-plain {
   .setup-mode { padding: 12px 14px; }
   .setup-help { margin-top: 14px; }
 }
+
+/* ───────── Plan tomorrow ───────── */
+.plan-day {
+  margin: 0 4px 12px;
+  font: 600 22px var(--font-display);
+}
+.plan-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.plan-add input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 17px;
+}
+.plan-time {
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: var(--fill);
+  color: var(--tint);
+  font: inherit;
+  font-size: 15px;
+  min-width: 84px;
+}
+.btn-small--tint {
+  background: var(--tint);
+  color: var(--on-accent);
+}
+.cell .btn-small + .btn-small {
+  margin-left: 6px;
+}

@@ -70,7 +70,7 @@ export function toggleSubtask(state: AppState, now: Date, taskId: string, itemId
   return result(s);
 }
 
-const validTime = (v: string | null) => (v && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
+export const validTime = (v: string | null) => (v && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
 
 export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): ActionResult {
   const s = clone(state);

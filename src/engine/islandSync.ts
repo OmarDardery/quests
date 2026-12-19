@@ -7,6 +7,8 @@ export interface Drained {
   actions: QueuedAction[];
   /** The island's copy of the state, when it changed it since the app last synced. */
   state?: unknown;
+  /** A screen a notification asked the app to open ("plan"). */
+  open?: string | null;
 }
 
 /**

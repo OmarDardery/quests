@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { TaskRow } from "../components/TaskRow";
+import { haptic } from "../lib/haptics";
 import { addDays, byTime, isDoneOn, poolFor, undated } from "../engine";
 import { dayLabel, longDate } from "../lib/format";
 import { Task } from "../types/quests";
@@ -8,7 +9,7 @@ import { ViewCtx } from "./shared";
 
 const DAYS = 14;
 
-export function UpcomingView(ctx: ViewCtx) {
+export function UpcomingView(ctx: ViewCtx & { onPlan: () => void }) {
   const { app, today, lists, toggle, open, remove, add } = ctx;
   const state = app.state!;
   const listOf = (id: string | null) => (id ? lists.get(id) ?? null : null);
@@ -35,7 +36,12 @@ export function UpcomingView(ctx: ViewCtx) {
 
   return (
     <>
-      <div className="page-top" />
+      <div className="page-top">
+        <span />
+        <button type="button" className="btn-small" onClick={() => (haptic("light"), ctx.onPlan())}>
+          Plan tomorrow
+        </button>
+      </div>
       <h1 className="large-title">Upcoming</h1>
 
       {days.map((day) => {

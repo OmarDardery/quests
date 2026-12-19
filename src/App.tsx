@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrainDumpSheet } from "./components/BrainDumpSheet";
 import { BootRecovery } from "./components/BootRecovery";
 import { ListEditor } from "./components/ListEditor";
+import { PlanSheet } from "./components/PlanSheet";
 import { AddDefaults, QuickAdd } from "./components/QuickAdd";
 import { TabBar } from "./components/TabBar";
 import { TaskEditor } from "./components/TaskEditor";
@@ -34,6 +35,7 @@ export default function App() {
   const [listEdit, setListEdit] = useState<{ list: TaskList | null } | null>(null);
   const [note, setNote] = useState<{ id: string | null; over: boolean; key: number } | null>(null);
   const [dumping, setDumping] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const [help, setHelp] = useState(false);
   const [plannerSetupOpen, setPlannerSetupOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -41,6 +43,14 @@ export default function App() {
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [tab]);
+
+  // A "Plan tomorrow" notification or island alert was tapped.
+  const { openRequest, clearOpenRequest } = app;
+  useEffect(() => {
+    if (openRequest !== "plan") return;
+    clearOpenRequest();
+    setPlanning(true);
+  }, [openRequest, clearOpenRequest]);
 
   const state = app.state;
   const today = app.today;
@@ -124,7 +134,7 @@ export default function App() {
             transition={{ duration: 0.18 }}
           >
             {tab === "today" && <TodayView {...ctx} onSettings={() => setRoute({ kind: "settings" })} onPlannerSetup={() => setPlannerSetupOpen(true)} />}
-            {tab === "upcoming" && <UpcomingView {...ctx} />}
+            {tab === "upcoming" && <UpcomingView {...ctx} onPlan={() => setPlanning(true)} />}
             {tab === "lists" && (
               <ListsView
                 {...ctx}
@@ -244,6 +254,8 @@ export default function App() {
           setRoute(null);
         }}
       />
+
+      <PlanSheet open={planning} app={app} onClose={() => setPlanning(false)} />
 
       <BrainDumpSheet
         open={dumping}

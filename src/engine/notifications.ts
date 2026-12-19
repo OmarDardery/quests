@@ -83,7 +83,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
     // Morning brief and evening check. Their text is written on the phone when they fire, from the day as it is then.
     const daily = [
       { on: state.settings.briefEnabled, time: state.settings.briefTime, kind: "brief" as const, title: "Good morning" },
-      { on: state.settings.checkEnabled, time: state.settings.checkTime, kind: "check" as const, title: "Evening check" },
+      { on: state.settings.checkEnabled, time: state.settings.checkTime, kind: "check" as const, title: "Plan tomorrow" },
     ];
     for (const d of daily) {
       if (!d.on) continue;

@@ -96,6 +96,9 @@ pub struct QueueResult {
     pub actions: Vec<serde_json::Value>,
     #[serde(default)]
     pub state: Option<serde_json::Value>,
+    /// A screen a notification asked the app to open ("plan").
+    #[serde(default)]
+    pub open: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

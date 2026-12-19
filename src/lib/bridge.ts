@@ -46,7 +46,7 @@ export const capsuleApi = {
   /** What the user did from notifications and the island since last time; cleared by this call. */
   drainQueue: async (): Promise<Drained> => {
     const r = await native<Drained>("drain_queue", undefined, { actions: [], state: null });
-    return { actions: r?.actions ?? [], state: r?.state ?? null };
+    return { actions: r?.actions ?? [], state: r?.state ?? null, open: r?.open ?? null };
   },
   haptic: (kind: string) => native<void>("haptic", { args: { kind } }),
   /** Fires when a notification button was used while the app is running. */

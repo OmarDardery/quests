@@ -154,12 +154,12 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             {withCurrent(["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "10:00"], s.briefTime).map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </Row>
-        <Row icon={<Moon size={16} />} color="var(--indigo)" label="Evening check" sub="What's left, with Move to tomorrow">
+        <Row icon={<Moon size={16} />} color="var(--indigo)" label="Plan tomorrow" sub="End of day: what's left and what's next">
           <select
             className="select-plain"
             value={s.checkEnabled ? s.checkTime : "off"}
             onChange={(e) => update(e.target.value === "off" ? { checkEnabled: false } : { checkEnabled: true, checkTime: e.target.value })}
-            aria-label="Evening check"
+            aria-label="Plan tomorrow"
           >
             <option value="off">Off</option>
             {withCurrent(["19:00", "20:00", "21:00", "22:00", "23:00"], s.checkTime).map((t) => <option key={t} value={t}>{t}</option>)}

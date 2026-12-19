@@ -145,7 +145,7 @@ export interface AppSettings {
   /** Morning brief: what today holds, at briefTime (HH:MM). */
   briefEnabled: boolean;
   briefTime: string;
-  /** Evening check: what's left, with "move to tomorrow", at checkTime (HH:MM). */
+  /** Plan tomorrow: an end-of-day notice (what's left, what's on tomorrow) that opens the plan sheet, at checkTime (HH:MM). */
   checkEnabled: boolean;
   checkTime: string;
   remindersEnabled: boolean;

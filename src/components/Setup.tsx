@@ -461,9 +461,9 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
                   {s.briefEnabled && <TimeSelect value={s.briefTime} onChange={(v) => set({ briefTime: v })} label="Morning brief time" />}
                   <Switch checked={s.briefEnabled} onChange={(v) => set({ briefEnabled: v })} label="Morning brief" />
                 </Row>
-                <Row icon={<Sunset size={16} />} color="var(--indigo)" label="Evening check" sub="What's left, with Move to tomorrow">
-                  {s.checkEnabled && <TimeSelect value={s.checkTime} onChange={(v) => set({ checkTime: v })} label="Evening check time" />}
-                  <Switch checked={s.checkEnabled} onChange={(v) => set({ checkEnabled: v })} label="Evening check" />
+                <Row icon={<Sunset size={16} />} color="var(--indigo)" label="Plan tomorrow" sub="End of day: what's left and what's next">
+                  {s.checkEnabled && <TimeSelect value={s.checkTime} onChange={(v) => set({ checkTime: v })} label="Plan tomorrow time" />}
+                  <Switch checked={s.checkEnabled} onChange={(v) => set({ checkEnabled: v })} label="Plan tomorrow" />
                 </Row>
                 <Row icon={<Bell size={16} />} color="var(--red)" label="Reminders" sub="At a task's time">
                   <Switch checked={s.remindersEnabled} onChange={(v) => set({ remindersEnabled: v })} label="Reminders" />

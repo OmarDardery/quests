@@ -180,7 +180,7 @@ internal object CapsuleNotificationBuilder {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(launchIntent(context))
+            .setContentIntent(launchIntent(context, if (kind == "check") "plan" else null))
         val code = id.hashCode()
         if (summary) return builder.build() // tap opens the app
         if (!isEod) {
@@ -218,10 +218,14 @@ internal object CapsuleNotificationBuilder {
             .build()
     }
 
-    private fun launchIntent(context: Context): PendingIntent? {
+    /** Opens the app; [open] names a screen to show ("plan"). */
+    private fun launchIntent(context: Context, open: String? = null): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?.apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP } ?: return null
-        return PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            ?.apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                if (open != null) putExtra(LiveStore.EXTRA_OPEN, open)
+            } ?: return null
+        return PendingIntent.getActivity(context, if (open != null) 1 else 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun taskIntent(context: Context, action: String, taskId: String, day: String, code: Int): PendingIntent {

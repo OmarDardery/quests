@@ -46,8 +46,7 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Morning brief: "3 today · first: 09:00 Gym · 1 overdue". Evening check: "2 left today", or
-     * null when nothing is left (no check then). Uses the island's model when it has one, for overdue.
+     * Morning brief: "3 today · first: 09:00 Gym · 1 overdue". Plan tomorrow: "2 left today · 3 on tomorrow". Uses the island's model when it has one, for overdue.
      */
     companion object {
         /** The morning brief's text for today, for the island after the alarm. */
@@ -71,8 +70,16 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         val late = if (overdue > 0) " · $overdue overdue" else ""
         if (kind == "check") {
-            if (open.isEmpty() && overdue == 0) return null
-            return "${open.size} left today$late"
+            // Plan tomorrow: always worth a look, even when today is done.
+            val next = java.time.LocalDate.parse(day).plusDays(1).toString()
+            val planned = m?.upcoming?.firstOrNull { it.day == next }?.tasks?.size ?: LiveStore.countOn(context, next)
+            val left = if (open.isEmpty() && overdue == 0) "Today's done" else "${open.size} left today$late"
+            val tomorrow = when (planned) {
+                null -> ""
+                0 -> " · nothing on tomorrow yet"
+                else -> " · $planned on tomorrow"
+            }
+            return left + tomorrow
         }
         if (open.isEmpty()) return (if (overdue > 0) "Nothing due today" else "Nothing planned today") + late
         val (title, time) = open.first()

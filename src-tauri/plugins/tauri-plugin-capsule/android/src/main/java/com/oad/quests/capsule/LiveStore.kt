@@ -49,6 +49,8 @@ internal object LiveStore {
     const val ACTION_WATCHDOG = "com.oad.quests.capsule.ALARM_WATCHDOG"
     const val ACTION_WAKE = "com.oad.quests.capsule.ALARM_WAKE"
     const val EXTRA_ID = "notice_id"
+    /** On the app's launch intent: a screen to open ("plan"). */
+    const val EXTRA_OPEN = "quests_open"
     private const val KEY_WAKE = "wake_alarm"
     private const val KEY_WAKE_SNOOZE = "wake_snooze_until"
     private const val WAKE_REQUEST_CODE = 0x5E5E9
@@ -168,6 +170,16 @@ internal object LiveStore {
     // ---- Agenda ------------------------------------------------------------------------
 
     private fun parseColor(hex: String): Int = try { Color.parseColor(hex) } catch (_: Throwable) { Color.GRAY }
+
+    /** How many tasks the last synced agenda has on [day], or null if it doesn't cover it. */
+    fun countOn(context: Context, day: String): Int? {
+        val agenda = load(context)?.optJSONArray("agenda") ?: return null
+        for (i in 0 until agenda.length()) {
+            val d = agenda.optJSONObject(i) ?: continue
+            if (d.optString("day") == day) return d.optJSONArray("items")?.length() ?: 0
+        }
+        return null
+    }
 
     fun dayView(context: Context, now: Long = System.currentTimeMillis()): DayView? {
         val schedule = load(context) ?: return null
