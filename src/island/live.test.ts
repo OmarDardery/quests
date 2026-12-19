@@ -132,6 +132,42 @@ describe("live: what the Live Update shows", () => {
   });
 });
 
+describe("live: next and refresh", () => {
+  it("cursor steps to the next task in the queue", () => {
+    const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "A", date: "2026-12-16" }), oneOff({ id: "b", title: "B", date: "2026-12-16" })]);
+    expect(view(s, NOON, 1).live.taskId).toBe("b");
+    expect(view(s, NOON, 2).live.taskId).toBe("a");
+  });
+
+  it("refreshes when a timed task comes within the hour", () => {
+    const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Call", date: "2026-12-16", time: "15:00" })]);
+    expect(live(s).refreshAt).toBe(at(14));
+  });
+
+  it("refreshes at the task's time while counting down", () => {
+    const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Call", date: "2026-12-16", time: "12:30" })]);
+    expect(live(s).refreshAt).toBe(at(12, 30));
+  });
+
+  it("refreshes every 5 minutes while late", () => {
+    const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Call", date: "2026-12-16", time: "11:30" })]);
+    expect(live(s).refreshAt).toBe(NOON + 5 * 60_000);
+  });
+
+  it("refreshes at the evening check", () => {
+    const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" })]);
+    s.settings.checkEnabled = true;
+    s.settings.checkTime = "21:00";
+    expect(live(s).refreshAt).toBe(at(21));
+  });
+
+  it("nothing timed and no check: no refresh", () => {
+    const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" })]);
+    s.settings.checkEnabled = false;
+    expect(live(s).refreshAt).toBeNull();
+  });
+});
+
 describe("live actions", () => {
   it("snooze moves a task to now + minutes, rounded up to 5", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Call", date: "2026-12-16", time: "11:30" })]);

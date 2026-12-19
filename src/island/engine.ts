@@ -130,7 +130,7 @@ function relativeDay(day: string | null, from: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-export function view(state: AppState, nowMs: number): IslandView {
+export function view(state: AppState, nowMs: number, cursor = 0): IslandView {
   const s = structuredClone(state);
   const now = new Date(nowMs);
   applyRollover(s, now);
@@ -192,7 +192,7 @@ export function view(state: AppState, nowMs: number): IslandView {
       return d ? { kind: d.kind, label: disruptionLabel(d) } : null;
     })(),
   };
-  return { ...v, live: liveFor(s, nowMs, v) };
+  return { ...v, live: liveFor(s, nowMs, v, cursor) };
 }
 
 export function parse(text: string, state: AppState, nowMs: number): ParsedChips {
@@ -296,7 +296,7 @@ export function call(json: string): string {
   try {
     const req = JSON.parse(json);
     switch (req.fn) {
-      case "view": return JSON.stringify(view(req.state, req.now));
+      case "view": return JSON.stringify(view(req.state, req.now, req.cursor ?? 0));
       case "parse": return JSON.stringify(parse(req.text, req.state, req.now));
       case "act": return JSON.stringify(act(req.state, req.now, req.action));
       case "conflict": return JSON.stringify({ sleep: sleepConflict(req.state, req.date, req.time) });
