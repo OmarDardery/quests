@@ -65,6 +65,10 @@ impl<R: Runtime> Capsule<R> {
         self.0.run_mobile_plugin("openFullScreenSettings", EmptyArgs {}).map_err(Into::into)
     }
 
+    pub fn open_dnd_settings(&self) -> crate::Result<()> {
+        self.0.run_mobile_plugin("openDndSettings", EmptyArgs {}).map_err(Into::into)
+    }
+
     pub fn open_overlay_settings(&self) -> crate::Result<()> {
         self.0.run_mobile_plugin("openOverlaySettings", EmptyArgs {}).map_err(Into::into)
     }

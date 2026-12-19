@@ -28,6 +28,9 @@ pub struct CapsuleStatus {
     /// Calendar can be read for the Live Update's timeline.
     #[serde(default)]
     pub calendar_allowed: bool,
+    /// Do Not Disturb access, for a task's focus mode.
+    #[serde(default)]
+    pub dnd_allowed: bool,
     pub platform: String,
 }
 

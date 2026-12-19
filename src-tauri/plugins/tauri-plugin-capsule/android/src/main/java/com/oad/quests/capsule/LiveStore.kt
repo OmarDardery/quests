@@ -238,7 +238,7 @@ internal object LiveStore {
     }
 
     fun cursor(context: Context): Int = prefs(context).getInt(KEY_CURSOR, 0)
-    fun setCursor(context: Context, value: Int) { prefs(context).edit().putInt(KEY_CURSOR, value.coerceAtLeast(0)).apply() }
+    fun setCursor(context: Context, value: Int) { prefs(context).edit().putInt(KEY_CURSOR, value.coerceIn(-999, 999)).apply() }
 
     fun islandPrefs(context: Context): IslandPrefs = IslandPrefs.from(load(context)?.optJSONObject("island"))
 

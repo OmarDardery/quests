@@ -27,6 +27,7 @@ impl<R: Runtime> Capsule<R> {
             system_colors: None,
             full_screen_allowed: None,
             calendar_allowed: false,
+            dnd_allowed: false,
             platform: "desktop".to_string(),
         })
     }
@@ -72,6 +73,10 @@ impl<R: Runtime> Capsule<R> {
     }
 
     pub fn open_full_screen_settings(&self) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub fn open_dnd_settings(&self) -> crate::Result<()> {
         Ok(())
     }
 

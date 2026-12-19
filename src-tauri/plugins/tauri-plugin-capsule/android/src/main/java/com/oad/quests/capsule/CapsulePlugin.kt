@@ -311,6 +311,13 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
+    /** The system page that lets Quests turn on Do Not Disturb (focus modes). */
+    @Command
+    fun openDndSettings(invoke: Invoke) {
+        try { activity.startActivity(FocusModes.accessIntent()) } catch (_: Throwable) { }
+        invoke.resolve()
+    }
+
     @Command
     fun getCapsuleStatus(invoke: Invoke) {
         invoke.resolve(buildStatusObject())
@@ -474,6 +481,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("batteryUnrestricted", batteryUnrestricted())
             put("aiApps", aiApps())
             put("calendarAllowed", CalendarReader.allowed(activity))
+            put("dndAllowed", FocusModes.allowed(activity))
             systemColors()?.let { put("systemColors", it) }
             if (Build.VERSION.SDK_INT >= 34) {
                 val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

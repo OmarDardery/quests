@@ -69,6 +69,11 @@ pub(crate) async fn open_full_screen_settings<R: Runtime>(app: AppHandle<R>) -> 
 }
 
 #[command]
+pub(crate) async fn open_dnd_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.capsule().open_dnd_settings()
+}
+
+#[command]
 pub(crate) async fn open_overlay_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     app.capsule().open_overlay_settings()
 }

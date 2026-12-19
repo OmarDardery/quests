@@ -22,6 +22,7 @@ export const capsuleApi = {
   requestCalendar: () => native<CapsuleStatus>("request_calendar", undefined, WEB_STATUS),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
   openOverlaySettings: () => native<void>("open_overlay_settings"),
+  openDndSettings: () => native<void>("open_dnd_settings"),
   openFullScreenSettings: () => native<void>("open_full_screen_settings"),
   /** The system alarm-sound picker. Null when cancelled; uri null = default sound. */
   pickAlarmSound: async (current: string | null): Promise<{ uri: string | null; title: string } | null> => {

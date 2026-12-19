@@ -261,6 +261,8 @@ export interface CapsuleStatus {
   fullScreenAllowed?: boolean;
   /** Calendar can be read for the Live Update's timeline. */
   calendarAllowed?: boolean;
+  /** Do Not Disturb access, for a task's focus mode. */
+  dndAllowed?: boolean;
   platform: string;
 }
 

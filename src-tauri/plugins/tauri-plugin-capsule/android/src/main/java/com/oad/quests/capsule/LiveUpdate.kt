@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
-import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.IconCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -66,7 +65,6 @@ internal data class LiveSpec(
     val metrics: List<JSONObject>,
     val critical: Int,
     val labels: Map<String, String>,
-    val suggestions: List<String>,
 ) {
     companion object {
         private fun color(hex: String?): Int? = hex?.takeIf { it.isNotEmpty() && it != "null" }?.let {
@@ -115,7 +113,6 @@ internal data class LiveSpec(
                 metrics = (0 until m.length()).mapNotNull { m.optJSONObject(it) },
                 critical = o.optInt("critical", 0),
                 labels = l?.keys()?.asSequence()?.associateWith { l.optString(it) } ?: emptyMap(),
-                suggestions = strings(o.optJSONArray("suggestions")),
             )
         }
     }
@@ -131,7 +128,6 @@ internal object LiveUpdate {
     private const val EXTRA_TYPE = "live_type"
     private const val EXTRA_ID = "live_id"
     private const val EXTRA_ITEM = "live_item"
-    private const val KEY_TEXT = "live_text"
 
     private const val PREFS = "quests_live"
     private const val KEY_UNDO = "undo_state"
@@ -155,6 +151,7 @@ internal object LiveUpdate {
         IslandEngine.post {
             val state = LiveStore.islandState(app)
             val opts = LiveOptions.from(state)
+            FocusModes.sync(app, state)
             val events = if (opts.calendar) CalendarReader.events(app) else null
             val v = state?.let { IslandEngine.view(app, it, cursor = LiveStore.cursor(app), events = events) }
             val spec = LiveSpec.from(v?.optJSONObject("live"))
@@ -319,7 +316,12 @@ internal object LiveUpdate {
             }
         }
 
-        val actions = (if (undo) listOf("undo") else emptyList()) + s.actions
+        // Undo takes Prev's place for a few seconds after Done.
+        val actions = when {
+            !undo -> s.actions
+            "prev" in s.actions -> s.actions.map { if (it == "prev") "undo" else it }
+            else -> listOf("undo") + s.actions
+        }
         actions.take(3).forEachIndexed { i, a -> action(context, a, s, day, i)?.let { b.addAction(it) } }
         val n = b.build()
         if (metric == null) return n
@@ -338,14 +340,14 @@ internal object LiveUpdate {
             "plus5" -> "+$FOCUS_ADD_MIN min"
             "stop" -> "Stop"
             "done" -> "Done"
-            "next" -> "Next"
+            "prev" -> "‹ Prev"
+            "next" -> "Next ›"
             "snooze" -> "Snooze $SNOOZE_MIN min"
             "step" -> "Step done"
             "tomorrow" -> "Tomorrow"
             "moveAll" -> "Move all"
             "undo" -> "Undo"
             "plan" -> "Plan"
-            "add" -> "Add"
             else -> return null
         }
         if (type == "plan") {
@@ -359,23 +361,12 @@ internal object LiveUpdate {
             putExtra(CapsuleActionReceiver.EXTRA_DAY, day)
         }
         val code = 400 + slot
-        val b = if (type == "add") {
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-            NotificationCompat.Action.Builder(0, label, PendingIntent.getBroadcast(context, code, intent, flags))
-                .addRemoteInput(
-                    RemoteInput.Builder(KEY_TEXT).setLabel("New task: “Gym at 7pm”")
-                        .apply { if (s.suggestions.isNotEmpty()) setChoices(s.suggestions.toTypedArray()) }
-                        .build()
-                )
-                .setAllowGeneratedReplies(false)
-                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-        } else {
-            val pi = PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            NotificationCompat.Action.Builder(0, label, pi)
-                .setAuthenticationRequired(false)
-                .apply { if (type == "done") setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ) }
-        }
-        return b.setShowsUserInterface(false).build()
+        val pi = PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Action.Builder(0, label, pi)
+            .setAuthenticationRequired(false)
+            .apply { if (type == "done") setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ) }
+            .setShowsUserInterface(false)
+            .build()
     }
 
     /** Tapping the Live Update opens the panel over the current app. */
@@ -397,8 +388,8 @@ internal object LiveUpdate {
         val app = context.applicationContext
         val type = intent.getStringExtra(EXTRA_TYPE)
         if (type == null) { finish(); return }
-        if (type == "next") {
-            LiveStore.setCursor(app, LiveStore.cursor(app) + 1)
+        if (type == "next" || type == "prev") {
+            LiveStore.setCursor(app, LiveStore.cursor(app) + if (type == "next") 1 else -1)
             refresh(app, finish)
             return
         }
@@ -414,8 +405,6 @@ internal object LiveUpdate {
             "resume" -> JSONObject().put("type", "focusResume")
             "plus5" -> JSONObject().put("type", "focusAdd").put("minutes", FOCUS_ADD_MIN)
             "stop" -> JSONObject().put("type", "focusStop")
-            "add" -> RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)?.toString()?.trim()
-                ?.takeIf { it.isNotEmpty() }?.let { JSONObject().put("type", "add").put("text", it.take(200)) }
             else -> null
         }
         if (type != "undo" && action == null) { refresh(app, finish); return }

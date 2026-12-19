@@ -11,6 +11,7 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
 - `allow-open-overlay-settings`
+- `allow-open-dnd-settings`
 - `allow-pick-alarm-sound`
 - `allow-open-full-screen-settings`
 - `allow-request-battery-exemption`
@@ -104,6 +105,32 @@ Enables the haptic command without any pre-configured scope.
 <td>
 
 Denies the haptic command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-open-dnd-settings`
+
+</td>
+<td>
+
+Enables the open_dnd_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-open-dnd-settings`
+
+</td>
+<td>
+
+Denies the open_dnd_settings command without any pre-configured scope.
 
 </td>
 </tr>
