@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcWindow, dialFor, fullWindow, hourTicks } from "./dial";
+import { angleOf, arcWindow, dialFor, fullWindow, hourTicks } from "./dial";
 import { setSleepTime, updateSettings } from "./actions";
 import { makeState, makeTask, oneOff } from "./testUtils";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
@@ -134,5 +134,23 @@ describe("hour ticks", () => {
     const now = at(2026, 11, 16, 12, 20);
     const { from, to } = arcWindow(now);
     expect(hourTicks(from, to).map(clockOf)).toEqual(["11:00", "12:00", "13:00", "14:00", "15:00", "16:00"]);
+  });
+});
+
+describe("dial fixes", () => {
+  it("a task at wake time sits off the handle", () => {
+    const s = plannerOn(makeState(new Date(NOON), [oneOff({ id: "w", title: "Pills", date: "2026-12-16", time: "07:00" }), oneOff({ id: "w2", title: "Water", date: "2026-12-16", time: "07:05" })]));
+    const { from, to } = fullWindow(NOON);
+    const m = dialFor(s, NOON, from, to).marks;
+    expect(m.find((x) => x.id === "w")!.lane).toBeGreaterThanOrEqual(1);
+    expect(new Set(m.map((x) => x.lane)).size).toBe(2);
+  });
+  it("full dial angles follow the clock on DST days", () => {
+    for (const [mo, d] of [[2, 14], [10, 7]]) {
+      const { from, to } = fullWindow(at(2027, mo, d, 12));
+      expect(to - from).not.toBe(24 * 3_600_000);
+      expect(angleOf(at(2027, mo, d, 18))).toBe(270);
+      expect(angleOf(at(2027, mo, d, 6))).toBe(90);
+    }
   });
 });

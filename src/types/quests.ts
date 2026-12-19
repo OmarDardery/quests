@@ -202,6 +202,8 @@ export interface UpsertListPayload {
 export interface CapsuleStatus {
   supported: boolean;
   sdkInt: number;
+  /** "Manufacturer Model", for the problem report; empty off Android. */
+  deviceModel?: string;
   notificationsEnabled: boolean;
   promotedNotificationsEnabled: boolean;
   exactAlarmsAllowed: boolean;

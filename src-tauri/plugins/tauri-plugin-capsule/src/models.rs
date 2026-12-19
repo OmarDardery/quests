@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 pub struct CapsuleStatus {
     pub supported: bool,
     pub sdk_int: i32,
+    /// "Manufacturer Model", for the problem report.
+    #[serde(default)]
+    pub device_model: String,
     pub notifications_enabled: bool,
     pub promoted_notifications_enabled: bool,
     #[serde(default)]

@@ -165,12 +165,13 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun openUrl(invoke: Invoke) {
         val url = invoke.parseArgs(OpenUrlArgs::class.java).url
-        if (!url.startsWith("https://") && !url.startsWith("http://")) return invoke.reject("Not a web link")
+        val mail = url.startsWith("mailto:")
+        if (!mail && !url.startsWith("https://") && !url.startsWith("http://")) return invoke.reject("Not a link")
         try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            activity.startActivity(Intent(if (mail) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, android.net.Uri.parse(url)))
             invoke.resolve()
         } catch (e: Throwable) {
-            invoke.reject("No app can open that link")
+            invoke.reject(if (mail) "No email app found" else "No app can open that link")
         }
     }
 
@@ -426,6 +427,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         return JSObject().apply {
             put("supported", true)
             put("sdkInt", Build.VERSION.SDK_INT)
+            put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("notificationsEnabled", hasPostNotificationPermission())
             put("promotedNotificationsEnabled", canPostPromoted())
             put("exactAlarmsAllowed", LiveStore.canScheduleExact(activity))

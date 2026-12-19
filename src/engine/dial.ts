@@ -24,6 +24,12 @@ export function fullWindow(nowMs: number): { from: number; to: number } {
   return { from, to };
 }
 
+/** Degrees clockwise from 00:00 at the top, by the local clock (right on clock-change days too). */
+export function angleOf(at: number): number {
+  const d = new Date(at);
+  return ((d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60) / 1440) * 360;
+}
+
 /** Cycle days whose times can fall in [from, to). */
 function daysIn(state: AppState, from: number, to: number): string[] {
   const reset = state.settings.dailyResetHour;
@@ -48,14 +54,16 @@ export function dialFor(state: AppState, nowMs: number, from: number, to: number
     }
   }
   marks.sort((a, b) => a.at - b.at || a.title.localeCompare(b.title));
+  // Wake and bed handles sit on the ring: a cluster starting next to one starts a lane in.
+  const handles = state.settings.planner.enabled ? days.flatMap((d) => [planFor(state, d).wakeAt, planFor(state, d).bedAt]) : [];
   let clusterAt = -Infinity;
   let lane = 0;
   for (const m of marks) {
     if (m.at - clusterAt < LANE_GAP) m.lane = ++lane;
     else {
       clusterAt = m.at;
-      lane = 0;
-      m.lane = 0;
+      lane = handles.some((h) => Math.abs(h - m.at) < LANE_GAP) ? 1 : 0;
+      m.lane = lane;
     }
   }
   const next = marks.find((m) => !m.done && m.at >= nowMs);

@@ -1987,3 +1987,84 @@ input[type="time"].input-plain {
 .haunt-chip--hot {
   background: var(--red);
 }
+
+/* Walkthrough: Your day and Notes */
+.mock-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.mock-day__track,
+.mock-day__sleep {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.mock-day__track {
+  stroke: var(--fill);
+}
+.mock-day__sleep {
+  stroke: var(--indigo);
+}
+.mock-day__mark {
+  fill: var(--blue);
+}
+.mock-day__now {
+  stroke: var(--red);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.mock-day__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  font-size: 15px;
+}
+.mock-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 230px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  font-size: 15px;
+  text-align: left;
+}
+.mock-note span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mock-note i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--label-3);
+  color: #fff;
+}
+.mock-note i[data-on="true"] {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+
+/* Short screens (360×640 and the like): the setup start fits without scrolling. */
+@media (max-height: 700px) {
+  .wt__art { min-height: 100px; }
+  .wt-icon { width: 96px; height: 96px; border-radius: 22px; margin-top: 8px; }
+  .wt__page { padding-top: 8px; }
+  .wt__page h1 { margin: 10px 4px 6px; }
+  .wt__name { font-size: 34px !important; }
+  .wt__lead { margin-bottom: 12px; }
+  .setup-modes { margin-top: 12px; gap: 10px; }
+  .setup-mode { padding: 12px 14px; }
+  .setup-help { margin-top: 14px; }
+}

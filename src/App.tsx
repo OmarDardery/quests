@@ -89,7 +89,7 @@ export default function App() {
         <AnimatePresence>
           {help && (
             <motion.div key="help" className="overlay" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 40 }}>
-              <Walkthrough mode="replay" capsule={app.capsuleStatus} onFinish={() => setHelp(false)} onClose={() => setHelp(false)} />
+              <Walkthrough onClose={() => setHelp(false)} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -261,7 +261,7 @@ export default function App() {
       <AnimatePresence>
         {help && (
           <motion.div key="help" className="overlay" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 40 }}>
-            <Walkthrough mode="replay" capsule={app.capsuleStatus} onFinish={() => setHelp(false)} onClose={() => setHelp(false)} />
+            <Walkthrough onClose={() => setHelp(false)} />
           </motion.div>
         )}
         {plannerSetupOpen && (

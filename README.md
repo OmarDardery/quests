@@ -51,6 +51,16 @@ _Competitor details from their public pricing and help pages and recent reviews,
 
 On first launch, allow notifications. For the floating island, allow "Display over other apps".
 
+## Updates
+
+Quests doesn't check for updates itself. To get new versions automatically, use [Obtainium](https://github.com/ImranR98/Obtainium):
+
+1. Install Obtainium and open it.
+2. Tap **Add app** and paste `https://github.com/omardardery/quests`.
+3. Tap **Add**. Obtainium watches this repo's Releases and installs each new APK when you approve it.
+
+Your tasks stay on the phone through updates.
+
 ## Develop
 
 ```bash

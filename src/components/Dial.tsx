@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { clockOf, hourTicks } from "../engine";
+import { angleOf, clockOf, hourTicks } from "../engine";
 import { haptic } from "../lib/haptics";
 import type { DialMark, DialModel, DialSegment } from "../types/quests";
 
@@ -137,8 +137,8 @@ function FullDial({ model, onOpen, onSleepTime }: DialProps) {
   const S = 320;
   const c = S / 2;
   const R = 116;
-  const span = model.to - model.from;
-  const ang = (ms: number) => ((ms - model.from) / span) * TAU;
+  // By the local clock, so 18:00 is at 270° even on a 23- or 25-hour day.
+  const ang = (ms: number) => (ms >= model.to ? TAU : (angleOf(ms) / 360) * TAU);
   const angOfClock = (hhmm: string) => (minutesOf(hhmm) / 1440) * TAU;
   const svg = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ which: Which; time: string } | null>(null);

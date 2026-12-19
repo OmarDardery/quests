@@ -1,22 +1,12 @@
-import { Bell, Check, ChevronLeft, Clock, Repeat as RepeatIcon } from "lucide-react";
+import { Check, ChevronLeft, Clock, Ghost, Repeat as RepeatIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useState } from "react";
-import { LIST_COLORS, STARTERS, StarterList } from "../engine/seed";
+import { LIST_COLORS } from "../engine/seed";
 import { haptic } from "../lib/haptics";
-import { CapsuleStatus } from "../types/quests";
 import { ListBadge } from "./icons";
-import { Switch } from "./Sheet";
 
 interface Props {
-  mode: "setup" | "replay";
-  capsule: CapsuleStatus | null;
-  onFinish: (starters: StarterList[], examples: boolean) => void;
-  onClose?: () => void;
-  onRequestNotifications?: () => Promise<void>;
-  onOpenExactAlarms?: () => Promise<void>;
-  onOpenLiveUpdates?: () => Promise<void>;
-  onOpenOverlay?: () => Promise<void>;
-  onKeepRunning?: () => Promise<void>;
+  onClose: () => void;
 }
 
 function IslandMock() {
@@ -118,6 +108,34 @@ function QuickAddMock() {
   );
 }
 
+function DayMock() {
+  // A slice of the dial: sleep, a task mark, now.
+  return (
+    <div className="mock-day">
+      <svg viewBox="0 0 200 110" width="220" aria-hidden>
+        <path d="M20 100 A80 80 0 0 1 180 100" className="mock-day__track" />
+        <path d="M20 100 A80 80 0 0 1 43 43" className="mock-day__sleep" />
+        <circle cx="100" cy="20" r="6" className="mock-day__mark" />
+        <line x1="140" y1="32" x2="128" y2="50" className="mock-day__now" />
+      </svg>
+      <div className="mock-day__row">
+        <span className="haunt-chip haunt-chip--hot">9 d</span> <Ghost size={14} /> Fix the bike
+      </div>
+    </div>
+  );
+}
+
+function NoteMock() {
+  return (
+    <div className="mock-note">
+      <b>Gym · Exercises</b>
+      <span><i data-on="true"><Check size={11} strokeWidth={3} /></i> Squats 3×8</span>
+      <span><i /> Bench 3×8</span>
+      <span><i /> Rows 3×10</span>
+    </div>
+  );
+}
+
 interface Step {
   key: string;
   art: ReactNode;
@@ -125,51 +143,50 @@ interface Step {
   lead: string;
 }
 
-export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onOpenOverlay, onKeepRunning }: Props) {
+const STEPS: Step[] = [
+  {
+    key: "welcome",
+    art: <img src="/icon.svg" alt="" className="wt-icon" onError={(e) => (e.currentTarget.style.display = "none")} />,
+    title: "Quests",
+    lead: "A simple to-do list that floats over your phone. Open the app to plan. Tick things off from anywhere.",
+  },
+  {
+    key: "capsule",
+    art: <IslandMock />,
+    title: "Today, over every app",
+    lead: "The island floats under the status bar wherever you are. Swipe it right to finish what it shows, left for the next. Tap it to see today, add or edit anything, without opening the app.",
+  },
+  {
+    key: "add",
+    art: <QuickAddMock />,
+    title: "Add in one line",
+    lead: "Type naturally. Dates, times, repeats like “every 2 weeks” and #lists are picked up as you type. Reminders arrive at the time you set, with Done and Snooze.",
+  },
+  {
+    key: "day",
+    art: <DayMock />,
+    title: "Your day",
+    lead: "The dial shows your day: sleep, routines and timed tasks around the clock. A task with no date can haunt you, growing louder each day it waits.",
+  },
+  {
+    key: "notes",
+    art: <NoteMock />,
+    title: "Notes",
+    lead: "Keep what a task needs in a note: exercises for Gym, lunch options, who to pay and why. Link it from the task and tick its checklist from the island.",
+  },
+];
+
+/** The help pages, from Settings → How Quests works. */
+export function Walkthrough({ onClose }: Props) {
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
-  const [starters, setStarters] = useState<StarterList[]>(["chores", "routine", "personal"]);
-  const [examples, setExamples] = useState(true);
-  const [busy, setBusy] = useState(false);
-
-  const explainers: Step[] = [
-    {
-      key: "welcome",
-      art: <img src="/icon.svg" alt="" className="wt-icon" onError={(e) => (e.currentTarget.style.display = "none")} />,
-      title: "Quests",
-      lead: "A simple to-do list that floats over your phone. Open the app to plan. Tick things off from anywhere.",
-    },
-    {
-      key: "capsule",
-      art: <IslandMock />,
-      title: "Today, over every app",
-      lead: "The island floats under the status bar wherever you are. Swipe it right to finish what it shows, left for the next. Tap it to see today, add or edit anything, without opening the app.",
-    },
-    {
-      key: "add",
-      art: <QuickAddMock />,
-      title: "Add in one line",
-      lead: "Type naturally. Dates, times, repeats like “every 2 weeks” and #lists are picked up as you type. Reminders arrive at the time you set, with Done and Snooze.",
-    },
-  ];
-  const setup = mode === "setup";
-  const perms = setup && !!capsule?.supported;
-  const total = explainers.length + (setup ? 1 : 0) + (perms ? 1 : 0);
-  const last = i === total - 1;
+  const last = i === STEPS.length - 1;
   const go = (n: number) => {
     haptic("selection");
     setDir(n > i ? 1 : -1);
     setI(n);
   };
-  const next = () => {
-    if (!last) return go(i + 1);
-    haptic("success");
-    if (setup) onFinish(starters, examples);
-    else onClose?.();
-  };
-  const ex = explainers[i];
-  const isLists = setup && i === explainers.length;
-  const isPerms = perms && i === explainers.length + 1;
+  const ex = STEPS[i];
 
   return (
     <div className="wt" role="dialog" aria-label="How Quests works">
@@ -181,18 +198,12 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
         ) : (
           <span className="icon-btn" />
         )}
-        <div className="wt__dots" aria-label={`Step ${i + 1} of ${total}`}>
-          {Array.from({ length: total }, (_, n) => (
+        <div className="wt__dots" aria-label={`Step ${i + 1} of ${STEPS.length}`}>
+          {STEPS.map((_, n) => (
             <motion.i key={n} animate={{ width: n === i ? 20 : 7, opacity: n === i ? 1 : 0.35 }} />
           ))}
         </div>
-        {mode === "replay" ? (
-          <button type="button" className="link" onClick={onClose}>Close</button>
-        ) : i < explainers.length ? (
-          <button type="button" className="link" onClick={() => go(explainers.length)}>Skip</button>
-        ) : (
-          <span className="icon-btn" />
-        )}
+        <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
 
       <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -205,110 +216,17 @@ export function Walkthrough({ mode, capsule, onFinish, onClose, onRequestNotific
           exit={{ opacity: 0, x: -40 * dir }}
           transition={{ type: "spring", stiffness: 420, damping: 40 }}
         >
-          {ex && (
-            <>
-              <div className="wt__art">{ex.art}</div>
-              <h1 className={ex.key === "welcome" ? "wt__name" : undefined}>{ex.title}</h1>
-              <p className="wt__lead">{ex.lead}</p>
-            </>
-          )}
-          {isLists && (
-            <>
-              <h1>Your lists</h1>
-              <p className="wt__lead">Group tasks however you think. Pick a few to start; you can rename, recolour and add more any time.</p>
-              <ul className="group">
-                {(Object.keys(STARTERS) as StarterList[]).map((k) => {
-                  const s = STARTERS[k];
-                  const on = starters.includes(k);
-                  return (
-                    <li key={k}>
-                      <button
-                        type="button"
-                        className="cell"
-                        aria-pressed={on}
-                        onClick={() => {
-                          haptic("selection");
-                          setStarters((cur) => (on ? cur.filter((x) => x !== k) : [...cur, k]));
-                        }}
-                      >
-                        <ListBadge list={s} size={30} />
-                        <span className="cell__label">{s.name}</span>
-                        <span className="pick" data-on={on}>{on && <Check size={14} strokeWidth={3} />}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <ul className="group">
-                <li className="cell">
-                  <span className="cell__main">
-                    <span className="cell__label">Add a few examples</span>
-                    <span className="cell__sub">Like “Dishes, daily at 20:00”. Delete them any time.</span>
-                  </span>
-                  <Switch checked={examples} onChange={setExamples} label="Add examples" />
-                </li>
-              </ul>
-            </>
-          )}
-          {isPerms && (
-            <>
-              <h1>A few quick permissions</h1>
-              <p className="wt__lead">So the island can float over other apps and reminders can arrive on time.</p>
-              <ul className="group">
-                <PermRow title="Floating island" sub="Allow “Display over other apps”" ok={!!capsule?.overlayAllowed} busy={busy} onClick={() => onOpenOverlay?.() ?? Promise.resolve()} />
-                {capsule?.batteryUnrestricted !== undefined && (
-                  <PermRow title="Keep it running" sub="App info → Battery → Unrestricted" ok={capsule.batteryUnrestricted} busy={busy} onClick={() => onKeepRunning?.() ?? Promise.resolve()} />
-                )}
-                <PermRow
-                  title="Notifications"
-                  sub="Counter, buttons and reminders"
-                  ok={!!capsule?.notificationsEnabled}
-                  busy={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    await onRequestNotifications?.();
-                    setBusy(false);
-                  }}
-                />
-                {(capsule?.sdkInt ?? 0) >= 31 && (
-                  <PermRow title="Alarms & reminders" sub="So reminders fire on the minute" ok={!!capsule?.exactAlarmsAllowed} busy={busy} onClick={() => onOpenExactAlarms?.() ?? Promise.resolve()} />
-                )}
-                {(capsule?.sdkInt ?? 0) >= 36 && (
-                  <PermRow title="Live updates" sub="Puts the counter next to the clock" ok={!!capsule?.promotedNotificationsEnabled} busy={busy} onClick={() => onOpenLiveUpdates?.() ?? Promise.resolve()} />
-                )}
-              </ul>
-              <p className="footnote">You can change these later in Settings.</p>
-            </>
-          )}
+          <div className="wt__art">{ex.art}</div>
+          <h1 className={ex.key === "welcome" ? "wt__name" : undefined}>{ex.title}</h1>
+          <p className="wt__lead">{ex.lead}</p>
         </motion.div>
       </AnimatePresence>
 
       <div className="wt__foot">
-        <motion.button type="button" className="btn-primary" onClick={next} whileTap={{ scale: 0.97 }}>
-          {last ? (setup ? "Start" : "Done") : "Continue"}
+        <motion.button type="button" className="btn-primary" onClick={() => (last ? (haptic("success"), onClose()) : go(i + 1))} whileTap={{ scale: 0.97 }}>
+          {last ? "Done" : "Continue"}
         </motion.button>
       </div>
     </div>
-  );
-}
-
-function PermRow({ title, sub, ok, busy, onClick }: { title: string; sub: string; ok: boolean; busy: boolean; onClick: () => Promise<void> }) {
-  return (
-    <li className="cell">
-      <span className="tile-icon" style={{ background: ok ? "var(--green)" : "var(--red)" }}>
-        <Bell size={16} />
-      </span>
-      <span className="cell__main">
-        <span className="cell__label">{title}</span>
-        <span className="cell__sub">{sub}</span>
-      </span>
-      {ok ? (
-        <span className="tone-green cell__value">On</span>
-      ) : (
-        <button type="button" className="btn-small" disabled={busy} onClick={() => void onClick()}>
-          Allow
-        </button>
-      )}
-    </li>
   );
 }

@@ -1,10 +1,11 @@
-import { Archive, BatteryCharging, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { Archive, BatteryCharging, Bug, Code, Info, ScrollText, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
 import { Sheet, Switch } from "../components/Sheet";
 import { actions, exportBackup as exportBackupJson, pruneHistory } from "../engine";
 import { PALETTES, paletteTokens } from "../engine/palettes";
+import { problemMail, REPO } from "../lib/about";
 import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
 import { AppSettings, KeepFinished, ThemeChoice } from "../types/quests";
@@ -34,6 +35,11 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
 ];
+
+const openLink = (url: string) => {
+  haptic("light");
+  void capsuleApi.openUrl(url).catch(() => {});
+};
 
 export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => void; onBrainDump: () => void }) {
   const { app } = ctx;
@@ -258,8 +264,24 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         </Row>
       </ul>
       <p className="footnote footnote--pad">
-        Saved on this device, and in your phone’s Google backup if that’s on. No account, no analytics, no servers. Quests {__APP_VERSION__}
+        Saved on this device, and in your phone’s Google backup if that’s on. No account, no analytics, no servers.
       </p>
+
+      <p className="group-title">About</p>
+      <ul className="group">
+        <Row icon={<Info size={16} />} color="var(--gray)" label="Version">
+          <span className="cell__value">{__APP_VERSION__}</span>
+        </Row>
+        <Row icon={<ScrollText size={16} />} color="var(--blue)" label="What's new" onClick={() => openLink(`${REPO}/blob/main/CHANGELOG.md`)}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+        <Row icon={<Bug size={16} />} color="var(--red)" label="Report a problem" sub="Opens your email app" onClick={() => openLink(problemMail(cap))}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+        <Row icon={<Code size={16} />} color="var(--gray-dark)" label="Source code" onClick={() => openLink(REPO)}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+      </ul>
 
       <Sheet
         open={restore}

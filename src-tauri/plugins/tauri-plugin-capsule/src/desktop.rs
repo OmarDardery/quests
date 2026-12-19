@@ -17,6 +17,7 @@ impl<R: Runtime> Capsule<R> {
         Ok(CapsuleStatus {
             supported: false,
             sdk_int: 0,
+            device_model: String::new(),
             notifications_enabled: false,
             promoted_notifications_enabled: false,
             exact_alarms_allowed: false,
