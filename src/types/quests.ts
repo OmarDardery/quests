@@ -23,10 +23,37 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+/** A note: its own item, linked from any number of tasks. Lines "- [ ] x" / "- [x] x" are a checklist. */
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** An undated task that grows louder the longer it sits. */
+export interface Haunt {
+  /** Cycle day haunting started. */
+  since: string;
+  /** HH:MM daily nudge once it is 7+ days old, or null. */
+  nudge: string | null;
+}
+
+/** One finished task, kept for History. */
+export interface LogEntry {
+  day: string;
+  taskId: string;
+  title: string;
+  listId: string | null;
+  at: string;
+}
+
 export interface Task {
   id: string;
   title: string;
-  notes: string;
+  noteIds: string[];
+  haunt: Haunt | null;
   listId: string | null;
   /** One-off: due day. Repeating: first occurrence (anchor). YYYY-MM-DD or null (someday). */
   date: string | null;
@@ -50,18 +77,8 @@ export interface TaskList {
   createdAt: string;
 }
 
-export interface DailyHistoryEntry {
-  cycleDate: string;
-  percent: number;
-  tasksDone: number;
-}
-
 export interface Profile {
   name: string;
-  streakDays: number;
-  bestStreak: number;
-  streakShields: number;
-  totalDone: number;
 }
 
 export interface PlannerAlarm {
@@ -140,23 +157,32 @@ export interface AppSettings {
   planner: PlannerSettings;
   /** Existing users: the one-time "New: Day planner" card on Today. */
   plannerCard: "show" | "done";
+  /** How long finished tasks are kept in History: days, or null for forever. */
+  keepFinishedDays: KeepFinished;
 }
 
+export type KeepFinished = 0 | 30 | 90 | 365 | null;
+
 export interface AppState {
-  schemaVersion: 5;
+  schemaVersion: 6;
   profile: Profile;
   settings: AppSettings;
   lastDailyCycle: string;
   tasks: Task[];
   lists: TaskList[];
-  history: DailyHistoryEntry[];
+  notes: Note[];
+  /** Completions not yet moved to the app's history file. */
+  log: LogEntry[];
   disruptions: Disruption[];
 }
 
 export interface UpsertTaskPayload {
   id: string | null;
   title: string;
-  notes: string;
+  /** Undefined keeps the task's links. */
+  noteIds?: string[];
+  /** Undefined keeps; null turns haunting off; an object turns it on. */
+  haunt?: { nudge: string | null } | null;
   listId: string | null;
   date: string | null;
   time: string | null;
@@ -248,7 +274,6 @@ export interface NotificationSchedule {
   capsuleEnabled: boolean;
   islandEnabled: boolean;
   island: IslandSettings;
-  streakDays: number;
   agenda: AgendaDay[];
   notices: ScheduledNotice[];
   /** Wake alarms, soonest first (day planner). */

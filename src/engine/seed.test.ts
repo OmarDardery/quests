@@ -14,7 +14,9 @@ describe("createInitialState", () => {
   it("can start with lists but no tasks", () => {
     const s = createInitialState(NOW, ["work"], false);
     expect(s.tasks).toHaveLength(0);
-    expect(s.schemaVersion).toBe(5);
-    expect(s.profile.streakShields).toBe(2);
+    expect(s.schemaVersion).toBe(6);
+    expect(s.profile).toEqual({ name: "" });
+    expect(s.notes).toEqual([]);
+    expect(s.log).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { CalendarOff, ChevronDown, Flame, Moon, Plus, Settings, Shield } from "lucide-react";
+import { CalendarOff, ChevronDown, Moon, Plus, Settings } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { ProgressRing } from "../components/ProgressRing";
@@ -9,7 +9,6 @@ import { Dial } from "../components/Dial";
 import { Sheet } from "../components/Sheet";
 import { arcWindow, dialFor, fullWindow } from "../engine/dial";
 import { dismissPlannerCard } from "../engine/setup";
-import { MAX_SHIELDS } from "../engine/seed";
 import { longDate } from "../lib/format";
 import { haptic } from "../lib/haptics";
 import { ViewCtx } from "./shared";
@@ -43,7 +42,6 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void; onPlannerSetu
   );
 
   const cleared = !p.restDay && p.remaining === 0;
-  const shields = state.profile.streakShields;
   const nowMs = Math.floor(app.now.getTime() / 60_000) * 60_000;
   const arc = dialFor(state, nowMs, arcWindow(nowMs).from, arcWindow(nowMs).to);
   const full = dialFor(state, nowMs, fullWindow(nowMs).from, fullWindow(nowMs).to);
@@ -70,17 +68,7 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void; onPlannerSetu
         </div>
         <div className="summary__text">
           <b>{p.restDay ? "Nothing due" : cleared ? "All done" : `${p.remaining} left`}</b>
-          <span>{p.restDay ? "Your streak is safe today" : `${p.done} of ${p.total} done`}</span>
-        </div>
-        <div className="summary__streak" aria-label={`Streak ${state.profile.streakDays} days, ${shields} shields`}>
-          <span className="streak">
-            <Flame size={16} /> {state.profile.streakDays}
-          </span>
-          <span className="shields">
-            {Array.from({ length: MAX_SHIELDS }, (_, i) => (
-              <Shield key={i} size={11} fill={i < shields ? "currentColor" : "none"} data-on={i < shields} />
-            ))}
-          </span>
+          <span>{p.restDay ? "Nothing due today" : `${p.done} of ${p.total} done`}</span>
         </div>
       </motion.section>
 

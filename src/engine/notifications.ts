@@ -80,7 +80,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
         notices.push({
           id: `eod@${day}`, kind: "eod", taskId: "", day, atMillis: at,
           title: `Day ends in ${eodWarningHours}h`,
-          body: `${plural(open)} left${state.profile.streakDays > 0 ? ` · ${state.profile.streakDays}-day streak` : ""}`,
+          body: `${plural(open)} left`,
         });
       }
     }
@@ -133,7 +133,7 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
   quiet.sort((a, b) => a.atMillis - b.atMillis);
   return {
     capsuleEnabled: dailyCapsuleEnabled, islandEnabled: state.settings.islandEnabled, island: islandSettings(state),
-    streakDays: state.profile.streakDays, agenda, notices: quiet, alarms,
+    agenda, notices: quiet, alarms,
     planner: { enabled: planner.enabled, alarm: planner.alarm, sleepIsland: planner.sleepIsland },
   };
 }

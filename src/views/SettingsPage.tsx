@@ -1,4 +1,4 @@
-import { BatteryCharging, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, Flame, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Shield, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { BatteryCharging, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -68,21 +68,6 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
 
   return (
     <Page title="Settings" back="Today" onBack={ctx.onBack}>
-      <div className="stats">
-        {[
-          { n: state.profile.streakDays, l: "Streak", icon: <Flame size={14} /> },
-          { n: state.profile.bestStreak, l: "Best" },
-          { n: state.profile.streakShields, l: "Shields", icon: <Shield size={13} /> },
-          { n: state.profile.totalDone, l: "Done" },
-        ].map((x) => (
-          <div key={x.l} className="stat">
-            <b>{x.n}{x.icon}</b>
-            <span>{x.l}</span>
-          </div>
-        ))}
-      </div>
-      <p className="footnote footnote--pad">Finish everything due in a day to grow your streak. A shield covers a missed day; you earn one every 7 days, up to 3.</p>
-
       <p className="group-title">Notifications</p>
       <ul className="group">
         {cap?.supported && !cap.notificationsEnabled && (

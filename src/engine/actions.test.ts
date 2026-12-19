@@ -12,10 +12,8 @@ describe("tasks", () => {
     const r = completeTask(s, NOW, "a");
     expect(r.events).toEqual(["done", "day-cleared"]);
     expect(r.state.tasks[0].completedDay).toBe("2026-12-18");
-    expect(r.state.profile.totalDone).toBe(1);
     const u = uncompleteTask(r.state, NOW, "a");
     expect(u.state.tasks[0].completedAt).toBeNull();
-    expect(u.state.profile.totalDone).toBe(0);
   });
   it("refuses to complete twice", () => {
     const s = completeTask(makeState(NOW, [oneOff({ id: "a" })]), NOW, "a").state;
@@ -51,7 +49,7 @@ describe("lists", () => {
 });
 
 describe("applyQueue", () => {
-  it("applies notification actions on their own day and settles the streak", () => {
+  it("applies notification actions on their own day", () => {
     const s = makeState(new Date(2026, 11, 16, 12), [makeTask({ id: "a", date: "2026-12-16" })]);
     const r = applyQueue(s, NOW, [
       { type: "done", taskId: "a", day: "2026-12-16", title: "", atMillis: new Date(2026, 11, 16, 18).getTime() },
@@ -59,15 +57,13 @@ describe("applyQueue", () => {
       { type: "add", taskId: "q-1", day: "2026-12-18", title: "Buy milk", atMillis: new Date(2026, 11, 18, 8).getTime() },
       { type: "done", taskId: "gone", day: "2026-12-18", title: "", atMillis: new Date(2026, 11, 18, 9).getTime() },
     ]);
-    expect(r.state.profile.streakDays).toBe(2);
     expect(r.state.lastDailyCycle).toBe("2026-12-18");
     expect(r.state.tasks.find((t) => t.id === "q-1")).toMatchObject({ title: "Buy milk", date: "2026-12-18", repeat: null });
-    expect(r.state.profile.totalDone).toBe(2);
   });
   it("ignores a done for a task already done that day", () => {
     const s = completeTask(makeState(NOW, [makeTask({ id: "a" })]), NOW, "a").state;
     const r = applyQueue(s, NOW, [{ type: "done", taskId: "a", day: "2026-12-18", title: "", atMillis: NOW.getTime() }]);
-    expect(r.state.profile.totalDone).toBe(1);
+    expect(r.state.tasks[0]).toEqual(s.tasks[0]);
   });
 });
 
@@ -79,10 +75,10 @@ describe("addShared", () => {
     expect(r.state.tasks.map((t) => [t.title, t.date, t.time])).toEqual([["Gym", "2026-12-19", "07:00"], ["Pay rent", null, null]]);
     expect(r.state.tasks[1].subtasks.map((c) => c.title)).toEqual(["Transfer"]);
   });
-  it("turns plain text into one task for today, links into notes", () => {
+  it("turns plain text into one task for today", () => {
     const r = addShared(makeState(NOW, []), NOW, "Read this https://example.com");
     expect(r.added).toBe(1);
-    expect(r.state.tasks[0]).toMatchObject({ title: "Read this https://example.com", date: "2026-12-18", notes: "Read this https://example.com" });
+    expect(r.state.tasks[0]).toMatchObject({ title: "Read this https://example.com", date: "2026-12-18" });
   });
   it("uses fixed ids when given a seed, so a replay adds nothing", () => {
     const once = addShared(makeState(NOW, []), NOW, reply, undefined, "q1");

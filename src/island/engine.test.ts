@@ -99,9 +99,9 @@ describe("act", () => {
   it("updates a task from the editor", () => {
     const r = act(demo(), NOON, {
       type: "update",
-      task: { id: "b", title: "Call dad", notes: "about Sunday", listId: "l", date: "2026-12-18", time: null, repeat: null, subtasks: ["Find number"] },
+      task: { id: "b", title: "Call dad", listId: "l", date: "2026-12-18", time: null, repeat: null, subtasks: ["Find number"] },
     });
-    expect(r.state.tasks.find((t) => t.id === "b")).toMatchObject({ title: "Call dad", notes: "about Sunday", date: "2026-12-18", listId: "l" });
+    expect(r.state.tasks.find((t) => t.id === "b")).toMatchObject({ title: "Call dad", date: "2026-12-18", listId: "l" });
     expect(r.message).toBe("Saved");
   });
   it("deletes a task", () => {
@@ -134,17 +134,17 @@ describe("act", () => {
   });
   it("turns shared text into a task, keeping long text as notes", () => {
     const r = act(demo(), NOON, { type: "share", text: "Read this tomorrow https://example.com/a-long-article" });
-    const t = r.state.tasks.find((x) => x.notes.includes("https://example.com/a-long-article"))!;
+    const t = r.state.tasks.find((x) => x.title.includes("https://example.com/a-long-article"))!;
     expect(t).toMatchObject({ title: "Read this https://example.com/a-long-article", date: "2026-12-17" });
     expect(r.message).toBe("Added");
   });
   it("uses a shared subject as the title and the text as notes", () => {
     const r = act(demo(), NOON, { type: "share", text: "Line one\nLine two", subject: "Recipe" });
-    expect(r.state.tasks.find((x) => x.title === "Recipe")).toMatchObject({ notes: "Line one\nLine two", date: "2026-12-16" });
+    expect(r.state.tasks.find((x) => x.title === "Recipe")).toMatchObject({ date: "2026-12-16" });
   });
   it("titles multi-line shares by their first line", () => {
     const r = act(demo(), NOON, { type: "share", text: "Groceries\nmilk\neggs" });
-    expect(r.state.tasks.find((x) => x.title === "Groceries")!.notes).toBe("Groceries\nmilk\neggs");
+    expect(r.state.tasks.find((x) => x.title === "Groceries")).toBeDefined();
   });
   it("reports errors without throwing", () => {
     const r = act(demo(), NOON, { type: "complete", id: "missing" });

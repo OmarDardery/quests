@@ -1,8 +1,6 @@
 import { AppSettings, AppState, ListColor, ListIcon, PlannerSettings, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay } from "./dates";
 
-export const MAX_SHIELDS = 3;
-export const SHIELD_EVERY = 7;
 
 export const LIST_COLORS: Record<ListColor, string> = {
   red: "#CE2029",
@@ -34,7 +32,8 @@ export const rep = (unit: Repeat["unit"], every = 1, weekdays: number[] = []): R
 export function buildTask(over: Partial<Task> & { title: string }, nowIso: string): Task {
   return {
     id: newId("t"),
-    notes: "",
+    noteIds: [],
+    haunt: null,
     listId: null,
     date: null,
     time: null,
@@ -146,6 +145,7 @@ export function defaultSettings(onboarded: boolean): AppSettings {
     onboarded,
     planner: defaultPlanner(),
     plannerCard: "done",
+    keepFinishedDays: 90,
   };
 }
 
@@ -166,13 +166,14 @@ export function createInitialState(now: Date, starters: StarterList[], examples:
     }
   }
   return {
-    schemaVersion: 5,
-    profile: { name: name.trim(), streakDays: 0, bestStreak: 0, streakShields: 2, totalDone: 0 },
+    schemaVersion: 6,
+    profile: { name: name.trim() },
     settings,
     lastDailyCycle: today,
     tasks,
     lists,
-    history: [],
+    notes: [],
+    log: [],
     disruptions: [],
   };
 }

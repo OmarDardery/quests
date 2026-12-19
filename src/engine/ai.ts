@@ -146,7 +146,6 @@ export function parseTasksReply(
     tasks.push({
       id: null,
       title,
-      notes: typeof m.notes === "string" ? m.notes.slice(0, 200) : "",
       listId: lists.find((l) => l.name.toLowerCase() === listName)?.id ?? null,
       date: repeat ? date ?? today : date,
       time: isTime(m.time) ? m.time.padStart(5, "0") : null,

@@ -9,7 +9,6 @@ internal data class IslandSub(val id: String, val title: String, val done: Boole
 internal data class IslandTask(
     val id: String,
     val title: String,
-    val notes: String,
     val listId: String?,
     val listName: String,
     val color: Int,
@@ -118,7 +117,6 @@ internal data class IslandModel(
     val dateLabel: String,
     val done: Int,
     val total: Int,
-    val streak: Int,
     val overdue: List<IslandTask>,
     val open: List<IslandTask>,
     val finished: List<IslandTask>,
@@ -157,7 +155,6 @@ internal data class IslandModel(
                 IslandTask(
                     id = o.optString("id"),
                     title = o.optString("title"),
-                    notes = o.optString("notes"),
                     listId = str(o, "listId"),
                     listName = o.optString("listName"),
                     color = color(o.optString("color")),
@@ -183,7 +180,6 @@ internal data class IslandModel(
                 dateLabel = v.optString("dateLabel"),
                 done = p.optInt("done"),
                 total = p.optInt("total"),
-                streak = v.optInt("streak"),
                 overdue = tasks(v.optJSONArray("overdue"), true),
                 open = tasks(v.optJSONArray("open"), false),
                 finished = tasks(v.optJSONArray("done"), false),
@@ -203,16 +199,15 @@ internal data class IslandModel(
             )
         }
 
-        fun fromAgenda(view: DayView, streak: Int, dateLabel: String, prefs: IslandPrefs): IslandModel {
+        fun fromAgenda(view: DayView, dateLabel: String, prefs: IslandPrefs): IslandModel {
             fun shape(t: AgendaTask) = IslandTask(
-                t.id, t.title, "", null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), t.done, false
+                t.id, t.title, null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), t.done, false
             )
             return IslandModel(
                 day = view.day,
                 dateLabel = dateLabel,
                 done = view.doneCount,
                 total = view.items.size,
-                streak = streak,
                 overdue = emptyList(),
                 open = view.open.map(::shape),
                 finished = view.items.filter { it.done }.map(::shape),
@@ -231,7 +226,6 @@ internal data class IslandModel(
 internal class EditDraft(
     val id: String?,
     var title: String,
-    var notes: String,
     var listId: String?,
     var date: String?,
     var time: String?,
@@ -245,7 +239,6 @@ internal class EditDraft(
     fun payload(): JSONObject = JSONObject()
         .put("id", id ?: JSONObject.NULL)
         .put("title", title)
-        .put("notes", notes)
         .put("listId", listId ?: JSONObject.NULL)
         .put("date", date ?: JSONObject.NULL)
         .put("time", time ?: JSONObject.NULL)
@@ -254,10 +247,10 @@ internal class EditDraft(
 
     companion object {
         fun of(t: IslandTask) = EditDraft(
-            t.id, t.title, t.notes, t.listId, t.date, t.time, t.repeat?.let { JSONObject(it.toString()) },
+            t.id, t.title, t.listId, t.date, t.time, t.repeat?.let { JSONObject(it.toString()) },
             t.repeatLabel.takeIf { it.isNotEmpty() }, t.subtasks.map { it.title }.toMutableList()
         )
 
-        fun blank(day: String) = EditDraft(null, "", "", null, day, null, null, null, mutableListOf())
+        fun blank(day: String) = EditDraft(null, "", null, day, null, null, null, mutableListOf())
     }
 }

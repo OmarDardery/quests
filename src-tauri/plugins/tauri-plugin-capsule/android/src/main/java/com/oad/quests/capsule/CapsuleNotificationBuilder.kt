@@ -58,7 +58,7 @@ internal object CapsuleNotificationBuilder {
 
     // ---- Today capsule -------------------------------------------------------------------
 
-    fun buildDay(context: Context, view: DayView, cursor: Int, streak: Int): Notification {
+    fun buildDay(context: Context, view: DayView, cursor: Int): Notification {
         ensureChannels(context)
         val open = view.open
         val total = view.items.size
@@ -81,7 +81,7 @@ internal object CapsuleNotificationBuilder {
             }
             open.isEmpty() -> {
                 builder.setContentTitle("All done")
-                    .setContentText(if (streak > 0) "$total of $total · $streak-day streak" else "$total of $total")
+                    .setContentText("$total of $total")
                     .setColor(COLOR_DONE)
                     .setOngoing(false)
                     .setShortCriticalText("Done")

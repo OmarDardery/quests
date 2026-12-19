@@ -71,7 +71,7 @@ import kotlin.math.abs
  *  - Pill: tap or swipe down to open, swipe right to finish the task it shows, left for the next one,
  *    up to hide for an hour, long-press to hide for the day.
  *  - Panel: today with overdue, check-off, subtasks, quick add with live chips, undo.
- *  - Editor: everything about a task (title, notes, date, time, repeat, list, subtasks, delete).
+ *  - Editor: everything about a task (title, date, time, repeat, list, subtasks, delete).
  *
  * Edits run through the app's own engine ([IslandEngine]) on the island's copy of the state, which
  * the app takes back when it next opens. Without the engine the island falls back to 1.1 behaviour:
@@ -293,7 +293,7 @@ class IslandService : Service() {
     private fun agendaModel(): IslandModel? {
         val view = LiveStore.dayView(this) ?: return null
         val label = SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
-        return IslandModel.fromAgenda(view, LiveStore.streakDays(this), label, LiveStore.islandPrefs(this))
+        return IslandModel.fromAgenda(view, label, LiveStore.islandPrefs(this))
     }
 
     /** Engine thread: fold Done/Add taps from notifications into the island's state. */
@@ -1397,7 +1397,6 @@ class IslandService : Service() {
         panelSub?.text = buildString {
             append(m.dateLabel)
             if (m.total > 0) append(" · ${m.done} of ${m.total} done")
-            if (m.streak > 0) append(" · ${m.streak}-day streak")
         }
         fillTabs(m)
         fillList(m)
@@ -1516,12 +1515,11 @@ class IslandService : Service() {
     private fun fillSearch(m: IslandModel, list: LinearLayout) {
         val q = query.trim().lowercase(Locale.getDefault())
         if (q.isEmpty()) {
-            empty(list, "Search titles, notes and lists.")
+            empty(list, "Search titles and lists.")
             return
         }
         val hits = m.all.filter {
             it.title.lowercase(Locale.getDefault()).contains(q) ||
-                it.notes.lowercase(Locale.getDefault()).contains(q) ||
                 it.listName.lowercase(Locale.getDefault()).contains(q)
         }.sortedBy { it.done }.take(40)
         if (hits.isEmpty()) empty(list, "No tasks match “${query.trim()}”.")
@@ -1818,7 +1816,7 @@ class IslandService : Service() {
             row.addView(chip("During sleep (${sl.optString("from")}–${sl.optString("to")}) · Move to morning") {
                 if (move == null) return@chip
                 val d = EditDraft(
-                    null, s("title") ?: draft.trim(), "", s("listId"), move.optString("date"), move.optString("time"),
+                    null, s("title") ?: draft.trim(), s("listId"), move.optString("date"), move.optString("time"),
                     c.optJSONObject("repeat"), s("repeatLabel"), mutableListOf()
                 )
                 draft = ""
@@ -1830,7 +1828,7 @@ class IslandService : Service() {
         }
         row.addView(chip("Details ›", selected = true) {
             val d = EditDraft(
-                null, s("title") ?: draft.trim(), "", s("listId"), s("date"), s("time"),
+                null, s("title") ?: draft.trim(), s("listId"), s("date"), s("time"),
                 c.optJSONObject("repeat"), s("repeatLabel"), mutableListOf()
             )
             draft = ""
@@ -1888,13 +1886,6 @@ class IslandService : Service() {
             imeOptions = EditorInfo.IME_ACTION_NEXT
         }
         body.addView(title, fullWidth(top = 8f))
-        val notes = field("Notes", d.notes, sp = 14f).apply {
-            isSingleLine = false
-            maxLines = 4
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            addTextChangedListener(watcher { d.notes = it })
-        }
-        body.addView(notes, fullWidth(top = 8f))
 
         val today = try { LocalDate.parse(m.day) } catch (_: Throwable) { LocalDate.now() }
 

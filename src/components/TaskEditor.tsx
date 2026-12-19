@@ -44,7 +44,6 @@ function Expand({ open, children }: { open: boolean; children: ReactNode }) {
 
 export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck }: Props) {
   const [title, setTitle] = useState("");
-  const [notes, setNotes] = useState("");
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Repeat | null>(null);
@@ -56,10 +55,9 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
   useEffect(() => {
     if (!open) return;
     const src = task
-      ? { title: task.title, notes: task.notes, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title) }
-      : draft ?? { title: "", notes: "", date: today, time: null, repeat: null, listId: null, subtasks: [] };
+      ? { title: task.title, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title) }
+      : draft ?? { title: "", date: today, time: null, repeat: null, listId: null, subtasks: [] };
     setTitle(src.title);
-    setNotes(src.notes);
     setDate(src.date);
     setTime(src.time);
     setRepeat(src.repeat);
@@ -78,7 +76,6 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
     const ok = onSave({
       id: task?.id ?? null,
       title,
-      notes,
       listId,
       date: repeat ? date ?? today : date,
       time,
@@ -105,7 +102,6 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
           <input className="input-plain input-plain--title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" />
         </li>
         <li className="cell cell--input">
-          <textarea className="input-plain" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes" aria-label="Notes" />
         </li>
       </ul>
 

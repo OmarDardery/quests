@@ -1,6 +1,6 @@
-import { AppSettings, AppState, ListColor, Repeat, Task, TaskList } from "../types/quests";
+import { AppSettings, AppState, ListColor, Note, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay, parseDay, toDayString } from "./dates";
-import { MAX_SHIELDS, defaultPlanner, defaultSettings, newId } from "./seed";
+import { defaultPlanner, defaultSettings, newId } from "./seed";
 
 type TaskKind = "routine" | "todo" | "weekly";
 type Weight = 1 | 2 | 3;
@@ -65,23 +65,12 @@ function fromV3(s: Loose, now: Date): Loose {
     schemaVersion: 4,
     profile: {
       name: p.commanderName ?? "",
-      streakDays: p.streakDays ?? 0,
-      bestStreak: p.bestStreak ?? 0,
-      streakShields: Math.min(MAX_SHIELDS, p.streakShields ?? 2),
-      totalDone: p.totalQuestsCompleted ?? 0,
-      totalFocusMinutes: p.totalFocusMinutes ?? 0,
     },
     settings,
     lastDailyCycle: s.lastDailyCycle ?? today,
     lastWeeklyCycle: s.lastWeeklyCycle ?? today,
     tasks: s.quests.map((q: Loose) => migrateV3Task(q, resetHour, today)),
     projects,
-    history: (Array.isArray(s.history) ? s.history : []).map((h: Loose) => ({
-      cycleDate: h.cycleDate,
-      percent: h.activityPoints ?? 0,
-      tasksDone: h.questsCompleted ?? 0,
-      focusMinutes: h.focusMinutes ?? 0,
-    })),
   };
 }
 
@@ -100,7 +89,8 @@ function monthlyAnchor(today: string, dom: number): string {
   return toDayString(new Date(y, m, clamp(y, m), 12));
 }
 
-function fromV4(s: Loose, now: Date): AppState {
+/** v4 and older to the v5 shape (score fields and task notes text still present; toV6 removes them). */
+function fromV4(s: Loose, now: Date): Loose {
   const settingsIn = { ...defaultSettings(true), ...(s.settings ?? {}) } as Loose;
   const today = cycleDay(now, settingsIn.dailyResetHour ?? 4);
   const anchor: string = typeof s.lastDailyCycle === "string" && s.lastDailyCycle < today ? s.lastDailyCycle : today;
@@ -119,7 +109,7 @@ function fromV4(s: Loose, now: Date): AppState {
     }
     return routineList.id;
   };
-  const tasks: Task[] = (s.tasks as Loose[]).map((t) => {
+  const tasks: Loose[] = (s.tasks as Loose[]).map((t) => {
     const kind: TaskKind = t.kind ?? "todo";
     let repeat: Repeat | null = null;
     let date: string | null = t.dueDate ?? null;
@@ -155,10 +145,6 @@ function fromV4(s: Loose, now: Date): AppState {
     schemaVersion: 5,
     profile: {
       name: p.name ?? "",
-      streakDays: p.streakDays ?? 0,
-      bestStreak: p.bestStreak ?? 0,
-      streakShields: Math.min(MAX_SHIELDS, p.streakShields ?? 2),
-      totalDone: p.totalDone ?? 0,
     },
     settings: {
       dailyResetHour: settingsIn.dailyResetHour ?? d.dailyResetHour,
@@ -188,16 +174,44 @@ function fromV4(s: Loose, now: Date): AppState {
     lastDailyCycle: s.lastDailyCycle ?? today,
     tasks,
     lists,
-    history: (Array.isArray(s.history) ? s.history : []).map((h: Loose) => ({
-      cycleDate: h.cycleDate, percent: h.percent ?? 0, tasksDone: h.tasksDone ?? 0,
-    })),
     disruptions: [],
   };
 }
 
-/** Bring any saved shape (Rust v1, browser v2/v3, v4, v5) to schema 5. */
+/** Bring any saved shape (Rust v1, browser v2/v3, v4, v5, v6) to schema 6. */
 export function migrate(raw: unknown, now: Date): AppState {
-  return withPlanner(migrateShape(raw, now));
+  return toV6(withPlanner(migrateShape(raw, now)));
+}
+
+/**
+ * 2.0: no scorekeeping (streak, shields, totals, percent history), task notes text becomes linked notes,
+ * and the new fields (haunt, log, keepFinishedDays) get defaults. A v6 save only has missing fields filled.
+ */
+function toV6(s: Loose): AppState {
+  const notes: Note[] = Array.isArray(s.notes) ? s.notes : [];
+  const tasks: Task[] = (s.tasks as Loose[]).map((t) => {
+    const { notes: text, ...rest } = t;
+    const noteIds: string[] = Array.isArray(t.noteIds) ? t.noteIds : [];
+    if (typeof text === "string" && text.trim()) {
+      const at = t.createdAt ?? new Date(0).toISOString();
+      const note: Note = { id: newId("n"), title: String(t.title ?? "Note"), body: text.trim(), createdAt: at, updatedAt: at };
+      notes.push(note);
+      noteIds.push(note.id);
+    }
+    return { ...rest, noteIds, haunt: t.haunt ?? null } as Task;
+  });
+  const { history: _h, ...state } = s;
+  const settings = { ...state.settings };
+  if (!("keepFinishedDays" in settings)) settings.keepFinishedDays = defaultSettings(true).keepFinishedDays;
+  return {
+    ...state,
+    schemaVersion: 6,
+    profile: { name: String(s.profile?.name ?? "") },
+    settings,
+    tasks,
+    notes,
+    log: Array.isArray(s.log) ? s.log : [],
+  } as AppState;
 }
 
 /** Planner settings and disruptions arrived in 1.7.0: fill them in, keeping any partial values. */
@@ -206,7 +220,7 @@ function withoutPlannerCard(s: AppSettings): AppSettings {
   return rest as AppSettings;
 }
 
-function withPlanner(state: AppState): AppState {
+function withPlanner(state: Loose): Loose {
   const p = (state.settings as Loose).planner ?? {};
   const d = defaultPlanner();
   return {
@@ -220,17 +234,16 @@ function withPlanner(state: AppState): AppState {
   };
 }
 
-function migrateShape(raw: unknown, now: Date): AppState {
+function migrateShape(raw: unknown, now: Date): Loose {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Save data is not valid");
   const s = raw as Loose;
-  if (s.schemaVersion === 5) {
+  if (s.schemaVersion === 6 || s.schemaVersion === 5) {
     if (!s.profile || !Array.isArray(s.tasks)) throw new Error("Save data is missing required fields");
     return {
-      ...(s as AppState),
+      ...s,
       // No default for plannerCard here: withPlanner decides it for saves from before 1.9.0.
       settings: { ...withoutPlannerCard(defaultSettings(true)), ...s.settings },
       lists: Array.isArray(s.lists) ? s.lists : [],
-      history: Array.isArray(s.history) ? s.history : [],
     };
   }
   if (s.schemaVersion === 4) {

@@ -10,11 +10,9 @@ describe("bootState", () => {
   });
   it("migrates and rolls over a saved state", () => {
     const old = makeState(new Date(2026, 11, 14, 12), [makeTask({ date: "2026-12-01" })]);
-    old.profile.streakShields = 0;
-    old.profile.streakDays = 3;
     const s = bootState(JSON.stringify(old), NOW)!;
     expect(s.lastDailyCycle).toBe("2026-12-16");
-    expect(s.profile.streakDays).toBe(0);
+    expect(s.schemaVersion).toBe(6);
   });
   it("throws a readable error on corrupt saves", () => {
     expect(() => bootState("{not json", NOW)).toThrow(/save/i);

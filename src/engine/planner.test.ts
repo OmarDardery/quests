@@ -111,7 +111,7 @@ describe("phase", () => {
 
 describe("disruption labels", () => {
   it("disruption labels", () => {
-    expect(disruptionLabel(dis({ kind: "off" }))).toBe("Off day · repeats paused, streak safe");
+    expect(disruptionLabel(dis({ kind: "off" }))).toBe("Off day · repeats paused");
     expect(disruptionLabel(dis({ kind: "slept-in", at: "10:15" }))).toBe("Slept in · up at 10:15, morning routine skipped");
     expect(disruptionLabel(dis({ kind: "late-night", lateBy: 2, moveAlarm: true }))).toBe("Late night · bed 2 h later, alarm moved too");
     expect(disruptionLabel(dis({ kind: "out", at: "18:00" }))).toBe("Out all day · repeats paused, quiet until 18:00");

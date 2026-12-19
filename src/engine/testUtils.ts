@@ -5,7 +5,8 @@ export function makeTask(over: Partial<Task> = {}): Task {
   return {
     id: over.id ?? "t1",
     title: "Task",
-    notes: "",
+    noteIds: [],
+    haunt: null,
     listId: null,
     date: "2026-12-01",
     time: null,

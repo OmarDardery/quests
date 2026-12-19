@@ -129,7 +129,6 @@ export function TaskRow({ task: t, done, today, list, showList = true, showDate,
         <Check done={shown} color={color} preview={preview} label={shown ? `Mark "${t.title}" not done` : `Mark "${t.title}" done`} onToggle={toggle} />
         <div className="row__body">
           <span className="row__title">{t.title}</span>
-          {t.notes && !shown && <span className="row__notes">{t.notes}</span>}
           {meta.length > 0 && <span className="row__meta">{meta}</span>}
         </div>
       </motion.div>

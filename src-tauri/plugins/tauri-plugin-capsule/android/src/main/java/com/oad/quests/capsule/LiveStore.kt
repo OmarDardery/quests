@@ -246,8 +246,6 @@ internal object LiveStore {
         prefs(context).edit().putBoolean(KEY_BUBBLE_RIGHT, right).putInt(KEY_BUBBLE_Y, y).apply()
     }
 
-    fun streakDays(context: Context): Int = load(context)?.optInt("streakDays", 0) ?: 0
-
     // ---- Notices -----------------------------------------------------------------------
 
     private fun allNotices(context: Context): List<JSONObject> {
@@ -394,7 +392,7 @@ internal object LiveStore {
         if (!capsuleEnabled(context)) return null
         val open = view.open
         val cursor = if (open.isEmpty()) 0 else cursor(context) % open.size
-        return CapsuleNotificationBuilder.buildDay(context, view, cursor, streakDays(context))
+        return CapsuleNotificationBuilder.buildDay(context, view, cursor)
     }
 
     /** What the island's foreground service shows: the capsule, or a quiet placeholder. */

@@ -28,15 +28,17 @@ function v1Fixture() {
   };
 }
 
-describe("migrate to v5", () => {
+describe("migrate to v6", () => {
   it("turns routines into repeating tasks and side jobs into dated one-offs", () => {
     const s = migrate(v1Fixture(), NOW);
-    expect(s.schemaVersion).toBe(5);
+    expect(s.schemaVersion).toBe(6);
     const d = s.tasks.find((t) => t.id === "d1")!;
     expect(d).toMatchObject({ repeat: { every: 1, unit: "day", weekdays: [] }, date: "2026-12-16", completedDay: "2026-12-16" });
     expect(d.subtasks).toEqual([{ id: "s", title: "Step", done: true }]);
     expect(s.tasks.find((t) => t.id === "w1")!.repeat).toEqual({ every: 1, unit: "week", weekdays: [0] });
-    expect(s.tasks.find((t) => t.id === "sd")).toMatchObject({ repeat: null, date: "2026-12-20", notes: "note" });
+    const sd = s.tasks.find((t) => t.id === "sd")!;
+    expect(sd).toMatchObject({ repeat: null, date: "2026-12-20" });
+    expect(s.notes.find((n) => n.id === sd.noteIds[0])).toMatchObject({ title: "Side", body: "note" });
   });
   it("turns campaigns into lists and puts routines in a Routine list", () => {
     const s = migrate(v1Fixture(), NOW);
@@ -46,8 +48,8 @@ describe("migrate to v5", () => {
     expect(s.tasks.find((t) => t.id === "d1")!.listId).toBe(routine.id);
     expect(s.tasks.find((t) => t.id === "sd")!.listId).toBeNull();
   });
-  it("keeps streak, caps shields at 3, keeps name and totals", () => {
-    expect(migrate(v1Fixture(), NOW).profile).toEqual({ name: "Omar", streakDays: 6, bestStreak: 9, streakShields: 3, totalDone: 12 });
+  it("keeps only the name from the profile", () => {
+    expect(migrate(v1Fixture(), NOW).profile).toEqual({ name: "Omar" });
   });
   it("keeps settings", () => {
     expect(migrate(v1Fixture(), NOW).settings).toMatchObject({ dailyResetHour: 5, dailyCapsuleEnabled: false, theme: "system", onboarded: true, weekStart: 0 });
@@ -66,10 +68,12 @@ describe("migrate to v5", () => {
     expect(s.tasks[1]).toMatchObject({ repeat: { unit: "day", every: 3 }, date: "2026-12-10" });
     expect(s.tasks[2]).toMatchObject({ repeat: { unit: "week", weekdays: [0, 4] } });
   });
-  it("converts history entries", () => {
-    expect(migrate(v1Fixture(), NOW).history).toEqual([{ cycleDate: "2026-12-15", percent: 80, tasksDone: 3 }]);
+  it("drops score history and starts an empty log", () => {
+    const s = migrate(v1Fixture(), NOW);
+    expect("history" in s).toBe(false);
+    expect(s.log).toEqual([]);
   });
-  it("leaves a v5 save as it is", () => {
+  it("leaves a v6 save as it is", () => {
     const once = migrate(v1Fixture(), NOW);
     expect(migrate(JSON.parse(JSON.stringify(once)), NOW)).toEqual(once);
   });
@@ -77,19 +81,19 @@ describe("migrate to v5", () => {
     const once = JSON.parse(JSON.stringify(migrate(v1Fixture(), NOW)));
     delete once.settings.palette;
     delete once.settings.systemColors;
-    const v5 = migrate(once, NOW);
-    expect(v5.settings.palette).toBe("quests");
-    expect(v5.settings.systemColors).toBeNull();
+    const v6 = migrate(once, NOW);
+    expect(v6.settings.palette).toBe("quests");
+    expect(v6.settings.systemColors).toBeNull();
     expect(migrate(v1Fixture(), NOW).settings.palette).toBe("quests");
   });
   it("older saves get planner defaults", () => {
     const once = JSON.parse(JSON.stringify(migrate(v1Fixture(), NOW)));
     delete once.settings.planner;
     delete once.disruptions;
-    const v5 = migrate(once, NOW);
-    expect(v5.settings.planner.enabled).toBe(false);
-    expect(v5.settings.planner.wake).toBe("07:00");
-    expect(v5.disruptions).toEqual([]);
+    const v6 = migrate(once, NOW);
+    expect(v6.settings.planner.enabled).toBe(false);
+    expect(v6.settings.planner.wake).toBe("07:00");
+    expect(v6.disruptions).toEqual([]);
     once.settings.planner = { enabled: true, alarm: { enabled: false } };
     const partial = migrate(once, NOW).settings.planner;
     expect(partial.enabled).toBe(true);
@@ -115,5 +119,46 @@ describe("v5 settings", () => {
       islandAlerts: true, islandHideFullscreen: true, islandHideWhenDone: false, islandStyle: "pill",
       briefEnabled: true, briefTime: "08:00", checkEnabled: true, checkTime: "21:00",
     });
+  });
+});
+
+describe("v5 to v6", () => {
+  const v5 = () => ({
+    schemaVersion: 5,
+    profile: { name: "Sam", streakDays: 12, bestStreak: 20, streakShields: 2, totalDone: 300 },
+    settings: { dailyResetHour: 4, palette: "plum" },
+    lastDailyCycle: "2026-12-18",
+    lists: [],
+    history: [{ cycleDate: "2026-12-17", percent: 100, tasksDone: 4 }],
+    disruptions: [],
+    tasks: [
+      { id: "a", title: "Pay rent", notes: "Pay Ali for rent, IBAN 123", listId: null, date: "2026-12-20", time: null, repeat: null, subtasks: [], completedDay: null, completedAt: null, createdAt: "2026-12-01T00:00:00.000Z" },
+      { id: "b", title: "Dishes", notes: "", listId: null, date: null, time: null, repeat: null, subtasks: [], completedDay: null, completedAt: null, createdAt: "2026-12-01T00:00:00.000Z" },
+    ],
+  });
+  it("v5 save migrates to 6", () => {
+    const s = migrate(v5(), NOW);
+    expect(s.schemaVersion).toBe(6);
+    expect(s.profile).toEqual({ name: "Sam" });
+    expect("history" in s).toBe(false);
+    expect(s.notes).toHaveLength(1);
+    expect(s.notes[0]).toMatchObject({ title: "Pay rent", body: "Pay Ali for rent, IBAN 123", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" });
+    const [a, b] = s.tasks;
+    expect(a.noteIds).toEqual([s.notes[0].id]);
+    expect(b.noteIds).toEqual([]);
+    expect(s.tasks.every((t) => t.haunt === null && !("notes" in t))).toBe(true);
+    expect(s.log).toEqual([]);
+    expect(s.settings.keepFinishedDays).toBe(90);
+    expect(s.settings.palette).toBe("plum");
+  });
+  it("v6 save loads unchanged", () => {
+    const once = JSON.parse(JSON.stringify(migrate(v5(), NOW)));
+    expect(migrate(JSON.parse(JSON.stringify(once)), NOW)).toEqual(once);
+  });
+  it("v4 saves reach 6 with only a name", () => {
+    const v4 = { schemaVersion: 4, profile: { name: "A", streakDays: 3 }, settings: {}, lastDailyCycle: "2026-12-16", projects: [], history: [], tasks: [] };
+    const s = migrate(v4, NOW);
+    expect(s.schemaVersion).toBe(6);
+    expect(s.profile).toEqual({ name: "A" });
   });
 });

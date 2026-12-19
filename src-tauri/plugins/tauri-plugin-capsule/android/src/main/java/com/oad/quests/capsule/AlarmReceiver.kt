@@ -21,8 +21,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     val view = LiveStore.dayView(context)?.takeIf { it.day == day } ?: return
                     val left = view.open.size
                     if (left == 0) return
-                    val streak = LiveStore.streakDays(context)
-                    body = "$left task${if (left == 1) "" else "s"} left" + if (streak > 0) " · $streak-day streak" else ""
+                    body = "$left task${if (left == 1) "" else "s"} left"
                 } else if (kind == "winddown") {
                     // "Bed at 23:00 · evening routine": the body is ready as built.
                 } else if (LiveStore.isDone(context, notice.optString("taskId"), day)) {

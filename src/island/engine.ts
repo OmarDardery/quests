@@ -24,7 +24,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export interface IslandTask {
   id: string;
   title: string;
-  notes: string;
   listId: string | null;
   listName: string;
   color: string;
@@ -43,8 +42,6 @@ export interface IslandView {
   day: string;
   dateLabel: string;
   progress: { done: number; total: number; percent: number };
-  streak: number;
-  shields: number;
   /** First open task: what the pill shows and swipes act on. */
   current: string | null;
   overdue: IslandTask[];
@@ -127,7 +124,6 @@ export function view(state: AppState, nowMs: number): IslandView {
     return {
       id: t.id,
       title: t.title,
-      notes: t.notes,
       listId: t.listId,
       listName: l?.name ?? "",
       color: l ? LIST_COLORS[l.color] : NO_LIST_COLOR,
@@ -149,8 +145,6 @@ export function view(state: AppState, nowMs: number): IslandView {
     day,
     dateLabel: longDate(day),
     progress: { done: p.done, total: p.total, percent: p.percent },
-    streak: s.profile.streakDays,
-    shields: s.profile.streakShields,
     current: open[0]?.id ?? late[0]?.id ?? null,
     overdue: late,
     open,
@@ -248,7 +242,7 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
         const day = today(base, now);
         const p = parseQuick(a.text, day, base.lists);
         r = upsertTask(base, now, {
-          id: null, title: p.title, notes: "", listId: p.listId, date: p.date ?? (p.repeat ? null : day),
+          id: null, title: p.title, listId: p.listId, date: p.date ?? (p.repeat ? null : day),
           time: p.time, repeat: p.repeat, subtasks: [],
         });
         break;

@@ -138,6 +138,6 @@ export function disruptionLabel(d: Disruption): string {
     case "slept-in": return `Slept in · up at ${d.at ?? "now"}, morning routine skipped`;
     case "late-night": return `Late night · bed ${d.lateBy} h later${d.moveAlarm ? ", alarm moved too" : ""}`;
     case "out": return d.at ? `Out all day · repeats paused, quiet until ${d.at}` : "Out all day · repeats paused";
-    case "off": return "Off day · repeats paused, streak safe";
+    case "off": return "Off day · repeats paused";
   }
 }

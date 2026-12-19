@@ -47,10 +47,9 @@ describe("reminders", () => {
 describe("end-of-day warning", () => {
   it("warns hours before reset on days with open tasks only", () => {
     const s = makeState(NOON, [oneOff({ id: "b", date: "2026-12-16" })]);
-    s.profile.streakDays = 4;
     const eod = buildSchedule(s, NOON).notices.filter((n) => n.kind === "eod");
     expect(eod).toHaveLength(1);
-    expect(eod[0]).toMatchObject({ day: "2026-12-16", atMillis: new Date(2026, 11, 17, 1).getTime(), body: "1 task left · 4-day streak" });
+    expect(eod[0]).toMatchObject({ day: "2026-12-16", atMillis: new Date(2026, 11, 17, 1).getTime(), body: "1 task left" });
   });
   it("uses plain words", () => {
     const s = makeState(NOON, [makeTask({ time: "18:00" })]);

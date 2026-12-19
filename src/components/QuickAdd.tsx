@@ -68,7 +68,6 @@ export function QuickAdd({ open, defaults, lists, today, onClose, onAdd, onMore,
   const payload = (): UpsertTaskPayload => ({
     id: null,
     title: parsed.title,
-    notes: "",
     listId,
     date: repeat ? date ?? today : date,
     time,

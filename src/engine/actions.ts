@@ -24,28 +24,13 @@ function findTask(state: AppState, id: string): Task {
   return t;
 }
 
-function historyEntry(state: AppState, day: string) {
-  let e = state.history.find((h) => h.cycleDate === day);
-  if (!e) {
-    e = { cycleDate: day, percent: 0, tasksDone: 0 };
-    state.history.push(e);
-    state.history.sort((a, b) => a.cycleDate.localeCompare(b.cycleDate));
-    if (state.history.length > 120) state.history.splice(0, state.history.length - 120);
-  }
-  return e;
-}
-
 /** Marks a task done for `day` (mutates s). */
 function markDone(s: AppState, now: Date, t: Task, day: string): ActionResult {
   const before = progressFor(s, day);
   t.subtasks.forEach((c) => (c.done = true));
   t.completedAt = now.toISOString();
   t.completedDay = day;
-  s.profile.totalDone += 1;
-  const h = historyEntry(s, day);
-  h.tasksDone += 1;
   const after = progressFor(s, day);
-  h.percent = after.percent;
   const events: AppEvent[] = ["done"];
   if (!after.restDay && before.percent < 100 && after.percent >= 100) events.push("day-cleared");
   return result(s, events);
@@ -59,18 +44,13 @@ export function completeTask(state: AppState, now: Date, id: string): ActionResu
   return markDone(s, now, t, day);
 }
 
-export function uncompleteTask(state: AppState, now: Date, id: string): ActionResult {
+export function uncompleteTask(state: AppState, _now: Date, id: string): ActionResult {
   const s = clone(state);
   const t = findTask(s, id);
   if (!t.completedAt) return result(s);
-  const day = t.completedDay ?? todayOf(s, now);
   t.completedAt = null;
   t.completedDay = null;
   t.subtasks.forEach((c) => (c.done = false));
-  s.profile.totalDone = Math.max(0, s.profile.totalDone - 1);
-  const h = historyEntry(s, day);
-  h.tasksDone = Math.max(0, h.tasksDone - 1);
-  h.percent = progressFor(s, day).percent;
   return result(s);
 }
 
@@ -111,7 +91,8 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
   const t: Task = {
     id: existing?.id ?? newId("t"),
     title,
-    notes: p.notes.trim(),
+    noteIds: (p.noteIds ?? existing?.noteIds ?? []).filter((n) => s.notes.some((x) => x.id === n)),
+    haunt: existing?.haunt ?? null,
     listId,
     date: repeat ? p.date ?? todayOf(s, now) : p.date,
     time: validTime(p.time),
@@ -180,7 +161,8 @@ export function syncRoutines(state: AppState, now: Date, steps?: { morning: stri
       state.tasks.push({
         id: newId("t"),
         title: kind === "morning" ? "Morning routine" : "Evening routine",
-        notes: "",
+        noteIds: [],
+        haunt: null,
         listId: null,
         date: todayOf(state, now),
         time: null,
@@ -195,7 +177,6 @@ export function syncRoutines(state: AppState, now: Date, steps?: { morning: stri
   }
 }
 
-const URL_RE = /https?:\/\//i;
 
 /**
  * Text shared to Quests from another app. An AI reply with a tasks block adds every task in it;
@@ -213,8 +194,7 @@ export function addShared(state: AppState, now: Date, text: string, subject?: st
     const sub = subject?.trim();
     const head = (sub || body.split(/\r?\n/)[0]).slice(0, 120);
     const p = parseQuick(head, day, s.lists);
-    const notes = sub || body.includes("\n") || URL_RE.test(body) ? body : "";
-    payloads = [{ id: null, title: p.title, notes, listId: p.listId, date: p.date ?? (p.repeat ? null : day), time: p.time, repeat: p.repeat, subtasks: [] }];
+    payloads = [{ id: null, title: p.title, listId: p.listId, date: p.date ?? (p.repeat ? null : day), time: p.time, repeat: p.repeat, subtasks: [] }];
   }
   let added = 0;
   payloads.forEach((p, i) => {
@@ -244,7 +224,7 @@ export function applyQueue(state: AppState, now: Date, queue: QueuedAction[]): A
     if (a.type === "add") {
       if (s.tasks.some((t) => t.id === a.taskId) || !a.title.trim()) continue;
       s.tasks.push({
-        id: a.taskId, title: a.title.trim(), notes: "", listId: null, date: a.day, time: null, repeat: null,
+        id: a.taskId, title: a.title.trim(), noteIds: [], haunt: null, listId: null, date: a.day, time: null, repeat: null,
         subtasks: [], completedDay: null, completedAt: null, createdAt: at.toISOString(),
       });
       continue;
