@@ -53,6 +53,11 @@ class PickAlarmSoundArgs {
 }
 
 @InvokeArg
+class OpenUrlArgs {
+    var url: String = ""
+}
+
+@InvokeArg
 class SendTextArgs {
     var text: String = ""
     var pkg: String? = null
@@ -154,6 +159,18 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (e: Throwable) {
             invoke.reject("Couldn't open that app")
+        }
+    }
+
+    @Command
+    fun openUrl(invoke: Invoke) {
+        val url = invoke.parseArgs(OpenUrlArgs::class.java).url
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return invoke.reject("Not a web link")
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            invoke.resolve()
+        } catch (e: Throwable) {
+            invoke.reject("No app can open that link")
         }
     }
 

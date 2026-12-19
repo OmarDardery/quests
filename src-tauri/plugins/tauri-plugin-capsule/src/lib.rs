@@ -45,6 +45,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::request_battery_exemption,
             commands::share_backup,
             commands::send_text,
+            commands::open_url,
             commands::pick_backup,
             commands::drain_queue,
             commands::haptic,

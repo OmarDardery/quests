@@ -52,6 +52,11 @@ pub struct SendTextArgs {
     pub pkg: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenUrlArgs {
+    pub url: String,
+}
+
 /// Text of the backup file the user picked, or none if they cancelled.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]

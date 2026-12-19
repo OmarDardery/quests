@@ -15,6 +15,7 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-request-battery-exemption`
 - `allow-share-backup`
 - `allow-send-text`
+- `allow-open-url`
 - `allow-pick-backup`
 - `allow-drain-queue`
 - `allow-haptic`
@@ -206,6 +207,32 @@ Enables the open_overlay_settings command without any pre-configured scope.
 <td>
 
 Denies the open_overlay_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-open-url`
+
+</td>
+<td>
+
+Enables the open_url command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-open-url`
+
+</td>
+<td>
+
+Denies the open_url command without any pre-configured scope.
 
 </td>
 </tr>

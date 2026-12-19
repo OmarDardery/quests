@@ -14,6 +14,7 @@ permissions = [
   "allow-request-battery-exemption",
   "allow-share-backup",
   "allow-send-text",
+  "allow-open-url",
   "allow-pick-backup",
   "allow-drain-queue",
   "allow-haptic"

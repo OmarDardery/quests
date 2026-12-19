@@ -1,11 +1,13 @@
-import { CalendarDays, ChevronRight, Clock, Plus, Repeat as RepeatIcon, X } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, NotebookText, Plus, Repeat as RepeatIcon, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useEffect, useState } from "react";
 import { describeRepeat } from "../engine/schedule";
 import { dayLabel } from "../lib/format";
 import { haptic } from "../lib/haptics";
-import { Repeat, Task, TaskList, UpsertTaskPayload } from "../types/quests";
+import { Note, Repeat, Task, TaskList, UpsertTaskPayload } from "../types/quests";
 import { ListBadge } from "./icons";
+import { NoteBody } from "./NoteBody";
+import { NotePicker } from "./NotePicker";
 import { RepeatPicker } from "./RepeatPicker";
 import { Sheet, Switch } from "./Sheet";
 import { SleepConflict, SleepWarning } from "./SleepWarning";
@@ -20,6 +22,11 @@ interface Props {
   onSave: (p: UpsertTaskPayload) => boolean;
   onDelete: (id: string) => void;
   sleepCheck?: (date: string, time: string) => SleepConflict | null;
+  notes: Note[];
+  onOpenNote: (id: string) => void;
+  /** Creates a note and returns its id. */
+  onCreateNote: (title: string) => string | null;
+  onToggleNoteLine: (noteId: string, line: number) => void;
 }
 
 type Open = "date" | "time" | "repeat" | "list" | null;
@@ -42,20 +49,22 @@ function Expand({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck }: Props) {
+export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck, notes, onOpenNote, onCreateNote, onToggleNoteLine }: Props) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const [listId, setListId] = useState<string | null>(null);
   const [subtasks, setSubtasks] = useState<string[]>([]);
+  const [noteIds, setNoteIds] = useState<string[]>([]);
+  const [picking, setPicking] = useState(false);
   const [expanded, setExpanded] = useState<Open>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     const src = task
-      ? { title: task.title, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title) }
+      ? { title: task.title, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title), noteIds: task.noteIds }
       : draft ?? { title: "", date: today, time: null, repeat: null, listId: null, subtasks: [] };
     setTitle(src.title);
     setDate(src.date);
@@ -63,11 +72,14 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
     setRepeat(src.repeat);
     setListId(src.listId);
     setSubtasks(src.subtasks);
+    setNoteIds(src.noteIds ?? []);
+    setPicking(false);
     setExpanded(null);
     setConfirmDelete(false);
   }, [open, task, draft, today]);
 
   const list = lists.find((l) => l.id === listId) ?? null;
+  const linked = noteIds.map((id) => notes.find((n) => n.id === id)).filter((n): n is Note => !!n);
   const toggleExpand = (o: Open) => {
     haptic("selection");
     setExpanded((cur) => (cur === o ? null : o));
@@ -81,11 +93,13 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       time,
       repeat,
       subtasks,
+      noteIds,
     });
     if (ok) onClose();
   };
 
   return (
+    <>
     <Sheet
       open={open}
       onClose={onClose}
@@ -100,8 +114,6 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       <ul className="group">
         <li className="cell cell--input">
           <input className="input-plain input-plain--title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" />
-        </li>
-        <li className="cell cell--input">
         </li>
       </ul>
 
@@ -226,6 +238,30 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
         </li>
       </ul>
 
+      <p className="group-title">Notes</p>
+      <ul className="group">
+        {linked.map((n) => (
+          <li key={n.id}>
+            <button type="button" className="cell" onClick={() => (haptic("light"), onOpenNote(n.id))}>
+              <span className="tile-icon" style={{ background: "var(--yellow)" }}><NotebookText size={16} /></span>
+              <span className="cell__label ellipsis">{n.title}</span>
+              <ChevronRight size={18} className="cell__chev" />
+            </button>
+            {n.body.trim() && (
+              <div className="expand__pad">
+                <NoteBody note={n} onToggle={(line) => onToggleNoteLine(n.id, line)} />
+              </div>
+            )}
+          </li>
+        ))}
+        <li>
+          <button type="button" className="cell tint" onClick={() => (haptic("light"), setPicking(true))}>
+            <Plus size={18} /> <span className="cell__label tint">{linked.length ? "Link or unlink notes" : "Link a note"}</span>
+          </button>
+        </li>
+      </ul>
+
+
       {task && (
         <ul className="group">
           <li>
@@ -249,5 +285,19 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
         </ul>
       )}
     </Sheet>
+    <NotePicker
+      open={picking}
+      notes={notes}
+      selected={noteIds}
+      newTitle={title}
+      onChange={setNoteIds}
+      onNew={(t) => {
+        const id = onCreateNote(t);
+        if (id) onOpenNote(id);
+        return id;
+      }}
+      onClose={() => setPicking(false)}
+    />
+    </>
   );
 }

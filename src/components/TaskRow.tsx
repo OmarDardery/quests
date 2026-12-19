@@ -1,4 +1,4 @@
-import { Bell, Check as CheckIcon, ListChecks, Repeat, Trash2 } from "lucide-react";
+import { Bell, Check as CheckIcon, ListChecks, NotebookText, Repeat, Trash2 } from "lucide-react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { ReactElement, useEffect, useRef, useState } from "react";
 import { describeRepeat } from "../engine/schedule";
@@ -69,6 +69,7 @@ export function TaskRow({ task: t, done, today, list, showList = true, showDate,
   if (t.time) meta.push(<span key="t" className={overdue ? "tone-red" : undefined}><Bell size={11} />{t.time}</span>);
   if (repeat) meta.push(<span key="r"><Repeat size={11} />{repeat}</span>);
   if (t.subtasks.length) meta.push(<span key="s"><ListChecks size={11} />{subDone}/{t.subtasks.length}</span>);
+  if (t.noteIds.length) meta.push(<span key="n" aria-label="Has notes"><NotebookText size={11} /></span>);
   if (showList && list) meta.push(<span key="l" className="meta-list"><i style={{ background: color }} />{list.name}</span>);
 
   return (

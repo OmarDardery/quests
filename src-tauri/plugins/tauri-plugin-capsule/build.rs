@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "request_battery_exemption",
     "share_backup",
     "send_text",
+    "open_url",
     "pick_backup",
     "drain_queue",
     "haptic",

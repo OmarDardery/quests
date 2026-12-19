@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheckBig, LayoutList, Plus } from "lucide-react";
+import { CalendarDays, CircleCheckBig, LayoutList, NotebookText, Plus } from "lucide-react";
 import { motion } from "motion/react";
 import { haptic } from "../lib/haptics";
 import { TabId } from "../types/quests";
@@ -7,6 +7,7 @@ const TABS: { id: TabId; label: string; Icon: typeof CalendarDays }[] = [
   { id: "today", label: "Today", Icon: CircleCheckBig },
   { id: "upcoming", label: "Upcoming", Icon: CalendarDays },
   { id: "lists", label: "Lists", Icon: LayoutList },
+  { id: "notes", label: "Notes", Icon: NotebookText },
 ];
 
 /** Floating glass tab bar with a separate add button, like iOS 26. */

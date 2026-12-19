@@ -9,7 +9,7 @@ import { TaskEditor } from "./components/TaskEditor";
 import { Walkthrough } from "./components/Walkthrough";
 import { Setup } from "./components/Setup";
 import { plannerSetup } from "./engine/setup";
-import { actions, isDoneOn, overdue } from "./engine";
+import { actions, isDoneOn, overdue, toggleNoteLine, upsertNote } from "./engine";
 import { useApp } from "./hooks/useApp";
 import { capsuleApi } from "./lib/bridge";
 import { TabId, Task, TaskList, UpsertTaskPayload } from "./types/quests";
@@ -17,6 +17,8 @@ import { ListPage, ListTarget } from "./views/ListPage";
 import { ListsView } from "./views/ListsView";
 import { SettingsPage } from "./views/SettingsPage";
 import { ViewCtx } from "./views/shared";
+import { NotePage } from "./views/NotePage";
+import { NotesView } from "./views/NotesView";
 import { TodayView } from "./views/TodayView";
 import { UpcomingView } from "./views/UpcomingView";
 import { sleepConflict } from "./engine/planner";
@@ -30,6 +32,7 @@ export default function App() {
   const [adding, setAdding] = useState<AddDefaults | null>(null);
   const [editing, setEditing] = useState<{ task: Task | null; draft: UpsertTaskPayload | null } | null>(null);
   const [listEdit, setListEdit] = useState<{ list: TaskList | null } | null>(null);
+  const [note, setNote] = useState<{ id: string | null; over: boolean; key: number } | null>(null);
   const [dumping, setDumping] = useState(false);
   const [help, setHelp] = useState(false);
   const [plannerSetupOpen, setPlannerSetupOpen] = useState(false);
@@ -131,6 +134,7 @@ export default function App() {
                 onNewList={() => setListEdit({ list: null })}
               />
             )}
+            {tab === "notes" && <NotesView {...ctx} onOpenNote={(id) => setNote({ id, over: false, key: Date.now() })} />}
           </motion.div>
       </div>
 
@@ -144,11 +148,12 @@ export default function App() {
       </AnimatePresence>
 
       <TabBar
-        hidden={route?.kind === "settings"}
+        hidden={route?.kind === "settings" || !!note}
         active={tab}
         badge={lateCount}
         onSelect={(t) => {
           setRoute(null);
+          setNote(null);
           setTab(t);
         }}
         onAdd={() => setAdding(addDefaults())}
@@ -206,7 +211,27 @@ export default function App() {
           const t = state.tasks.find((x) => x.id === id);
           if (t) remove(t);
         }}
+        notes={state.notes}
+        onOpenNote={(id) => setNote({ id, over: true, key: Date.now() })}
+        onCreateNote={(title) => {
+          const r = app.act((s, now) => upsertNote(s, now, { id: null, title, body: "" }));
+          return r ? (r as ReturnType<typeof upsertNote>).id : null;
+        }}
+        onToggleNoteLine={(id, line) => app.act((s, now) => toggleNoteLine(s, now, id, line))}
       />
+
+      <AnimatePresence>
+        {note && (
+          <NotePage
+            key={note.key}
+            {...ctx}
+            noteId={note.id}
+            over={note.over}
+            back={note.over ? "Task" : "Notes"}
+            onBack={() => setNote(null)}
+          />
+        )}
+      </AnimatePresence>
 
       <ListEditor
         open={!!listEdit}

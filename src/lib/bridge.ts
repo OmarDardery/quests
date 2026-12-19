@@ -36,6 +36,9 @@ export const capsuleApi = {
     native<void>("share_backup", { args: { json: "", fileName, base64, mime, title } }),
   /** Opens [pkg] (or the share sheet) with [text] typed in. */
   sendText: (text: string, pkg: string | null) => native<void>("send_text", { args: { text, pkg } }),
+  /** Opens a web link in the browser. */
+  openUrl: (url: string) =>
+    isTauriRuntime() ? invoke<void>("plugin:capsule|open_url", { args: { url } }) : Promise.resolve(void window.open(url, "_blank", "noopener")),
   /** Android file picker; resolves to the file's text, or null if cancelled. */
   pickBackup: async (): Promise<string | null> => (await native<{ text: string | null }>("pick_backup", undefined, { text: null })).text ?? null,
   /** Schedule for the capsule and alarms, plus the state the island works on. */

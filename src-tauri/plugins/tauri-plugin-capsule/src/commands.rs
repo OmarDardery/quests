@@ -1,6 +1,6 @@
 use tauri::{command, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs, OpenUrlArgs};
 use crate::{CapsuleExt, Result};
 
 #[command]
@@ -41,6 +41,11 @@ pub(crate) async fn share_backup<R: Runtime>(app: AppHandle<R>, args: ShareBacku
 #[command]
 pub(crate) async fn send_text<R: Runtime>(app: AppHandle<R>, args: SendTextArgs) -> Result<()> {
     app.capsule().send_text(args)
+}
+
+#[command]
+pub(crate) async fn open_url<R: Runtime>(app: AppHandle<R>, args: OpenUrlArgs) -> Result<()> {
+    app.capsule().open_url(args)
 }
 
 #[command]

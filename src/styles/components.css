@@ -876,7 +876,7 @@ input[type="time"].input-plain {
 .tabbar {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: var(--dock-h);
   padding: 4px;
   border-radius: 32px;
@@ -1879,4 +1879,96 @@ input[type="time"].input-plain {
 .history-more {
   display: block;
   margin: 4px auto 24px;
+}
+
+/* ───────── Notes ───────── */
+.page--over {
+  z-index: 60;
+}
+.cell__main .ellipsis {
+  max-width: 100%;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin: 0 0 18px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  color: var(--label-2);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 17px;
+}
+.note-editor {
+  align-items: stretch;
+}
+.note-text {
+  resize: none;
+  min-height: 140px;
+  line-height: 22px;
+  padding: 10px 0;
+}
+.note-view {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+}
+.note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.note-line {
+  margin: 0;
+  padding: 3px 0;
+}
+.note-gap {
+  height: 10px;
+}
+.note-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 5px 0;
+  text-align: left;
+  color: var(--label);
+}
+.note-check__box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 1.5px solid var(--label-3, var(--label-2));
+  color: var(--on-accent);
+}
+.note-check[aria-pressed="true"] .note-check__box {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+.note-check[aria-pressed="true"] .note-check__text {
+  color: var(--label-2);
+  text-decoration: line-through;
+}
+.note-link {
+  color: var(--tint);
+  text-decoration: underline;
+}
+.page--pushed .page__scroll > .group:first-child {
+  margin-top: 16px;
 }

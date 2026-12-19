@@ -228,7 +228,7 @@ export interface QueuedAction {
   atMillis: number;
 }
 
-export type TabId = "today" | "upcoming" | "lists";
+export type TabId = "today" | "upcoming" | "lists" | "notes";
 
 export interface AgendaItem {
   id: string;

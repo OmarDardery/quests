@@ -1,7 +1,7 @@
 use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Runtime};
 
-use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs};
+use crate::models::{CapsuleStatus, HapticArgs, NotificationSchedule, PickAlarmSoundArgs, PickedBackup, PickedSound, QueueResult, ShareBackupArgs, SendTextArgs, OpenUrlArgs};
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     app: &AppHandle<R>,
@@ -50,6 +50,10 @@ impl<R: Runtime> Capsule<R> {
     }
 
     pub fn send_text(&self, _args: SendTextArgs) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub fn open_url(&self, _args: OpenUrlArgs) -> crate::Result<()> {
         Ok(())
     }
 
