@@ -1,4 +1,4 @@
-import { AlarmClock, BedDouble, ChevronRight, Clock, ListChecks, Maximize, Moon, Music, Sun, Sunrise, Sunset, Timer, Vibrate, VolumeX } from "lucide-react";
+import { AlarmClock, BedDouble, ChevronRight, ListChecks, Moon, Music, Sun, Sunrise, Sunset, Timer, Vibrate, VolumeX } from "lucide-react";
 import { ReactNode } from "react";
 import { capsuleApi } from "../lib/bridge";
 import { AppSettings, CapsuleStatus, PlannerSettings } from "../types/quests";
@@ -118,16 +118,6 @@ export function DayPlannerSettings({ s, cap, update, onEditRoutine, onToast, ste
             </Row>
             {p.alarm.enabled && (
               <>
-                {android && !cap!.exactAlarmsAllowed && (
-                  <Row icon={<Clock size={16} />} color="var(--red)" label="Alarms & reminders is off" sub="The alarm may be late. Tap to allow" onClick={() => void capsuleApi.openExactAlarmSettings()}>
-                    <ChevronRight size={18} className="cell__chev" />
-                  </Row>
-                )}
-                {android && cap!.fullScreenAllowed === false && (
-                  <Row icon={<Maximize size={16} />} color="var(--red)" label="Full-screen alarm is off" sub="The alarm shows as a notification instead. Tap to allow" onClick={() => void capsuleApi.openFullScreenSettings()}>
-                    <ChevronRight size={18} className="cell__chev" />
-                  </Row>
-                )}
                 <Row icon={<Music size={16} />} color="var(--pink)" label="Sound" sub={p.alarm.soundTitle ?? "Default alarm sound"} onClick={android ? () => void pickSound() : undefined}>
                   {android && <ChevronRight size={18} className="cell__chev" />}
                 </Row>

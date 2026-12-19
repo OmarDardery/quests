@@ -229,8 +229,12 @@ export default function App() {
           return r ? (r as ReturnType<typeof upsertNote>).id : null;
         }}
         onToggleNoteLine={(id, line) => app.act((s, now) => toggleNoteLine(s, now, id, line))}
-        focusMinutes={state.settings.live.focusMinutes}
-        onFocus={(id) => app.act((s, now) => ({ state: startFocus(s, now.getTime(), id), events: [] }), { toast: `Focus · ${state.settings.live.focusMinutes} min` })}
+        dndAllowed={app.capsuleStatus?.supported ? !!app.capsuleStatus.dndAllowed : true}
+        onAllowDnd={() => void capsuleApi.openDndSettings()}
+        onFocus={(id) => {
+          const r = app.act((s, now) => ({ state: startFocus(s, now.getTime(), id), events: [] }));
+          if (r?.state.focus) app.setToast(`Focus · ${r.state.focus.minutes} min`);
+        }}
       />
 
       <AnimatePresence>

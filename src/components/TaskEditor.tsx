@@ -1,10 +1,10 @@
-import { BellRing, CalendarDays, ChevronRight, Clock, Ghost, NotebookText, Plus, Repeat as RepeatIcon, Timer, X } from "lucide-react";
+import { BellOff, BellRing, CalendarDays, ChevronRight, Clock, Ghost, Moon, NotebookText, Play, Plus, Repeat as RepeatIcon, Timer, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useEffect, useState } from "react";
 import { describeRepeat } from "../engine/schedule";
 import { dayLabel } from "../lib/format";
 import { haptic } from "../lib/haptics";
-import { Note, Repeat, Task, TaskList, UpsertTaskPayload } from "../types/quests";
+import { FocusMode, Note, Repeat, Task, TaskFocus, TaskList, UpsertTaskPayload } from "../types/quests";
 import { ListBadge } from "./icons";
 import { NoteBody } from "./NoteBody";
 import { NotePicker } from "./NotePicker";
@@ -29,10 +29,21 @@ interface Props {
   onToggleNoteLine: (noteId: string, line: number) => void;
   /** Start a focus session on the task (shown in the Live Update and on Today). */
   onFocus?: (id: string) => void;
-  focusMinutes?: number;
+  /** Quests may turn on Do Not Disturb (needed for a phone mode). */
+  dndAllowed?: boolean;
+  onAllowDnd?: () => void;
 }
 
 const STEP_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
+const FOCUS_MINUTES = [10, 15, 20, 25, 30, 45, 60, 90, 120];
+export const FOCUS_MODES: { id: FocusMode; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "dnd", label: "Do Not Disturb" },
+  { id: "study", label: "Study" },
+  { id: "work", label: "Work" },
+  { id: "workout", label: "Workout" },
+  { id: "drive", label: "Driving" },
+];
 
 type Open = "date" | "time" | "repeat" | "list" | null;
 
@@ -54,7 +65,7 @@ function Expand({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck, notes, onOpenNote, onCreateNote, onToggleNoteLine, onFocus, focusMinutes = 25 }: Props) {
+export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck, notes, onOpenNote, onCreateNote, onToggleNoteLine, onFocus, dndAllowed = true, onAllowDnd }: Props) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
@@ -64,6 +75,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
   const [stepMinutes, setStepMinutes] = useState<(number | null)[]>([]);
   const [noteIds, setNoteIds] = useState<string[]>([]);
   const [haunt, setHaunt] = useState<{ nudge: string | null } | null>(null);
+  const [focus, setFocus] = useState<TaskFocus | null>(null);
   const [picking, setPicking] = useState(false);
   const [expanded, setExpanded] = useState<Open>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -82,6 +94,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
     setStepMinutes(task ? task.subtasks.map((c) => c.minutes ?? null) : src.subtasks.map(() => null));
     setNoteIds(src.noteIds ?? []);
     setHaunt(src.haunt ?? null);
+    setFocus(task ? task.focus ?? null : draft?.focus ?? null);
     setPicking(false);
     setExpanded(null);
     setConfirmDelete(false);
@@ -94,7 +107,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
     setExpanded((cur) => (cur === o ? null : o));
   };
   const save = () => {
-    const ok = onSave({
+    return onSave({
       id: task?.id ?? null,
       title,
       listId,
@@ -105,8 +118,8 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       stepMinutes: task?.routine ? stepMinutes : undefined,
       noteIds,
       haunt: date || repeat ? null : haunt,
+      focus: task?.routine ? undefined : focus,
     });
-    if (ok) onClose();
   };
 
   return (
@@ -119,7 +132,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       header={{
         left: <button type="button" className="link" onClick={onClose}>Cancel</button>,
         title: task ? "Details" : "New Task",
-        right: <button type="button" className="link link--bold" disabled={!title.trim()} onClick={save}>Done</button>,
+        right: <button type="button" className="link link--bold" disabled={!title.trim()} onClick={() => save() && onClose()}>Done</button>,
       }}
     >
       <ul className="group">
@@ -324,22 +337,69 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       </ul>
 
 
-      {task && onFocus && !task.completedAt && !task.routine && (
-        <ul className="group">
-          <li>
-            <button
-              type="button"
-              className="cell tint"
-              onClick={() => {
-                haptic("success");
-                onFocus(task.id);
-                onClose();
-              }}
-            >
-              <Timer size={18} /> <span className="cell__label tint">Focus for {focusMinutes} min</span>
-            </button>
-          </li>
-        </ul>
+      {!task?.routine && (
+        <>
+          <p className="group-title">Focus</p>
+          <ul className="group">
+            <li className="cell">
+              <span className="tile-icon" style={{ background: "var(--indigo, var(--blue))" }}><Timer size={16} /></span>
+              <span className="cell__main">
+                <span className="cell__label">Length</span>
+                <span className="cell__sub">A timer in the Live Update and on Today</span>
+              </span>
+              <select
+                className="select-plain"
+                value={focus?.minutes ?? ""}
+                aria-label="Focus length"
+                onChange={(e) => (haptic("selection"), setFocus(e.target.value ? { minutes: Number(e.target.value), mode: focus?.mode ?? "none" } : null))}
+              >
+                <option value="">Off</option>
+                {FOCUS_MINUTES.map((n) => <option key={n} value={n}>{n} min</option>)}
+              </select>
+            </li>
+            {focus && (
+              <li className="cell">
+                <span className="tile-icon" style={{ background: "var(--purple)" }}><Moon size={16} /></span>
+                <span className="cell__main">
+                  <span className="cell__label">Phone mode</span>
+                  <span className="cell__sub">On while the timer runs</span>
+                </span>
+                <select
+                  className="select-plain"
+                  value={focus.mode}
+                  aria-label="Phone mode"
+                  onChange={(e) => (haptic("selection"), setFocus({ ...focus, mode: e.target.value as FocusMode }))}
+                >
+                  {FOCUS_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
+              </li>
+            )}
+            {focus && focus.mode !== "none" && !dndAllowed && onAllowDnd && (
+              <li>
+                <button type="button" className="cell tint" onClick={() => (haptic("light"), onAllowDnd())}>
+                  <BellOff size={18} /> <span className="cell__label tint">Let Quests turn on Do Not Disturb</span>
+                </button>
+              </li>
+            )}
+            {task && onFocus && !task.completedAt && focus && (
+              <li>
+                <button
+                  type="button"
+                  className="cell tint"
+                  disabled={!title.trim()}
+                  onClick={() => {
+                    if (!save()) return;
+                    haptic("success");
+                    onFocus(task.id);
+                    onClose();
+                  }}
+                >
+                  <Play size={18} /> <span className="cell__label tint">Start focus · {focus.minutes} min</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        </>
       )}
 
       {task && (

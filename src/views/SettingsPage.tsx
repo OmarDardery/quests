@@ -1,4 +1,4 @@
-import { Archive, BatteryCharging, Bug, CalendarDays, Code, Gauge, Info, Lock, ScrollText, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Timer, Upload, Vibrate, Volume2 } from "lucide-react";
+import { Archive, BatteryCharging, Bug, CalendarDays, Code, Gauge, Info, Lock, ScrollText, Bell, BellOff, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -8,6 +8,7 @@ import { PALETTES, paletteTokens } from "../engine/palettes";
 import { problemMail, REPO } from "../lib/about";
 import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
+import { missingPermissions, PermissionId } from "../lib/permissions";
 import { AppSettings, KeepFinished, LiveSettings, ThemeChoice } from "../types/quests";
 import { HistoryPage, keepLabel } from "./HistoryPage";
 import { ViewCtx } from "./shared";
@@ -39,6 +40,17 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
 const openLink = (url: string) => {
   haptic("light");
   void capsuleApi.openUrl(url).catch(() => {});
+};
+
+const PERM_LOOK: Record<PermissionId, { icon: typeof Bell; color: string }> = {
+  notifications: { icon: BellRing, color: "var(--red)" },
+  liveUpdates: { icon: Radio, color: "var(--blue)" },
+  exactAlarms: { icon: Clock, color: "var(--orange)" },
+  fullScreen: { icon: Maximize, color: "var(--red)" },
+  dnd: { icon: BellOff, color: "var(--purple)" },
+  calendar: { icon: CalendarDays, color: "var(--red)" },
+  overlay: { icon: PanelTop, color: "var(--indigo)" },
+  battery: { icon: BatteryCharging, color: "var(--green)" },
 };
 
 const LOCK_SUB: Record<LiveSettings["lockScreen"], string> = {
@@ -95,24 +107,44 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
     else app.setToast("Calendar access is off. Allow it in App info → Permissions");
   };
 
+  const missing = missingPermissions(state, cap);
+  const grant = async (id: PermissionId) => {
+    switch (id) {
+      case "notifications": return app.setCapsuleStatus(await capsuleApi.requestPermissions());
+      case "calendar": return app.setCapsuleStatus(await capsuleApi.requestCalendar());
+      case "liveUpdates": return capsuleApi.openLiveUpdateSettings();
+      case "exactAlarms": return capsuleApi.openExactAlarmSettings();
+      case "fullScreen": return capsuleApi.openFullScreenSettings();
+      case "dnd": return capsuleApi.openDndSettings();
+      case "overlay": return capsuleApi.openOverlaySettings();
+      case "battery": return capsuleApi.requestBatteryExemption();
+    }
+  };
+
   return (
     <>
     <Page title="Settings" back="Today" onBack={ctx.onBack}>
+      {missing.length > 0 && (
+        <>
+          <p className="group-title">Permissions</p>
+          <ul className="group">
+            {missing.map((m) => {
+              const { icon: Icon, color } = PERM_LOOK[m.id];
+              return (
+                <Row key={m.id} icon={<Icon size={16} />} color={color} label={m.label} sub={m.sub} onClick={() => (haptic("light"), void grant(m.id))}>
+                  <span className="cell__value tint">Allow</span>
+                </Row>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
       <p className="group-title">Notifications</p>
       <ul className="group">
-        {cap?.supported && !cap.notificationsEnabled && (
-          <Row icon={<BellRing size={16} />} color="var(--red)" label="Allow notifications" sub="Needed for the counter and reminders" onClick={async () => app.setCapsuleStatus(await capsuleApi.requestPermissions())}>
-            <ChevronRight size={18} className="cell__chev" />
-          </Row>
-        )}
         <Row icon={<Radio size={16} />} color="var(--blue)" label="Live Update" sub="What's next in the status bar and on the lock screen. Tap it for today">
           <Switch checked={s.dailyCapsuleEnabled} onChange={(v) => update({ dailyCapsuleEnabled: v })} label="Live Update" />
         </Row>
-        {cap?.supported && s.dailyCapsuleEnabled && cap.promotedNotificationsEnabled === false && (
-          <Row icon={<Radio size={16} />} color="var(--orange)" label="Allow Live Updates" sub="Android 16 shows it in the status bar only when allowed" onClick={() => void capsuleApi.openLiveUpdateSettings()}>
-            <ChevronRight size={18} className="cell__chev" />
-          </Row>
-        )}
         {s.dailyCapsuleEnabled && (
           <>
             <Row icon={<Radio size={16} />} color="var(--teal)" label="Status-bar chip" sub={s.live.promote === "always" ? "Always next to the clock" : "Countdowns, late tasks, routines, focus, meetings"}>
@@ -139,11 +171,6 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             <Row icon={<CalendarDays size={16} />} color="var(--red)" label="Calendar on the timeline" sub="Today's events as blocks, and a countdown to the next one. Read on your phone, never saved">
               <Switch checked={s.live.calendar} onChange={(v) => void setCalendar(v)} label="Calendar on the timeline" />
             </Row>
-            <Row icon={<Timer size={16} />} color="var(--orange)" label="Focus length" sub="Start one from a task, or from the Live Update">
-              <select className="select-plain" value={s.live.focusMinutes} onChange={(e) => setLive({ focusMinutes: Number(e.target.value) })} aria-label="Focus length">
-                {[15, 25, 30, 45, 50, 60, 90].map((n) => <option key={n} value={n}>{n} min</option>)}
-              </select>
-            </Row>
           </>
         )}
         <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating bubble" sub="Optional: a bubble on the screen edge you can drag. Tap it for today">
@@ -161,16 +188,6 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
               <Switch checked={s.islandHideWhenDone} onChange={(v) => update({ islandHideWhenDone: v })} label="Hide when all done" />
             </Row>
           </>
-        )}
-        {cap?.supported && s.islandEnabled && cap.overlayAllowed === false && (
-          <Row icon={<PanelTop size={16} />} color="var(--orange)" label="Allow the bubble" sub="Turn on “Display over other apps”" onClick={() => void capsuleApi.openOverlaySettings()}>
-            <ChevronRight size={18} className="cell__chev" />
-          </Row>
-        )}
-        {cap?.supported && cap.batteryUnrestricted === false && (
-          <Row icon={<BatteryCharging size={16} />} color="var(--green)" label="Keep Quests running" sub="In App info, set Battery to Unrestricted" onClick={() => void capsuleApi.requestBatteryExemption()}>
-            <ChevronRight size={18} className="cell__chev" />
-          </Row>
         )}
         <Row icon={<Bell size={16} />} color="var(--red)" label="Reminders" sub="At a task's time">
           <Switch checked={s.remindersEnabled} onChange={(v) => update({ remindersEnabled: v })} label="Reminders" />
@@ -213,11 +230,6 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
             {withCurrent(["19:00", "20:00", "21:00", "22:00", "23:00"], s.checkTime).map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </Row>
-        {cap?.supported && (cap.sdkInt ?? 0) >= 31 && !cap.exactAlarmsAllowed && (
-          <Row icon={<Clock size={16} />} color="var(--gray)" label="On-time reminders" sub="Allow Alarms & reminders" onClick={() => void capsuleApi.openExactAlarmSettings()}>
-            <ChevronRight size={18} className="cell__chev" />
-          </Row>
-        )}
         {cap?.supported && (
           <Row icon={<Bell size={16} />} color="var(--gray)" label="Android notification settings" sub={(cap.sdkInt ?? 0) >= 36 ? (cap.promotedNotificationsEnabled ? "Live updates on" : "Turn on Live updates") : undefined} onClick={() => void capsuleApi.openLiveUpdateSettings()}>
             <ChevronRight size={18} className="cell__chev" />
