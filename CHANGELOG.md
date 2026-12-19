@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 — 2026-12-19
+
+- **Focus per task.** In a task's editor, give it a focus length (10–120 min) and a **phone mode**: Do Not Disturb, Study, Work, Workout or Driving. Starting focus turns the mode on; Done, Stop, Pause or time's up turns it off. Quests adds its own modes (on Android 15+ you'll find them in Settings → Modes) and needs Do Not Disturb access once. **Start focus** is in the editor and in the panel. The Focus length setting is gone: each task has its own, 25 min if unset.
+- **The Live Update is a big reminder you step through.** ‹ **Prev**, **Done** and **Next** › move through what's left, with "2 of 5" so you know where you are; **Undo** takes Prev's place for 5 seconds after Done. Routines show **Step done** (and **Start** for a timed step); a running focus shows **Pause**, **Done** and **Stop**. Snooze, Tomorrow, Focus and Add moved to the panel.
+- **A new panel.** Tapping the Live Update opens a full-width sheet from the bottom: drag the handle or the header down to close, up to most of the screen tall, and the add bar stays above the keyboard. Search is an icon in the header. The running focus sits on top with its countdown, Pause, Done and Stop. **Long-press a task** for Focus, Snooze 15 min, Tomorrow and Edit. Disrupt today's "Out till" uses a real time.
+- **Permissions in one place.** Settings shows a **Permissions** group at the top listing only what's missing for what you've turned on (notifications, Live Updates, alarms, full-screen alarm, Do Not Disturb, calendar, bubble, battery). When everything's allowed, it's gone.
+
 ## 2.2.0 — 2026-12-19
 
 - **Focus sessions.** Tap **Focus** in the Live Update or a task's editor: the chip counts down 25:00 (or the length you pick in Settings), a timer moves along the bar, with **Pause**, **+5 min** and **Done**. When time's up you get an alert and "Time's up" with **Done**, **+5 min** or **Stop**. Today shows the session as a card too.

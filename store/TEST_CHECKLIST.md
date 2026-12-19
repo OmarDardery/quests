@@ -66,12 +66,33 @@ Everything below has only been built and checked in CI, never run on a phone. In
 
 ## Focus (2.2)
 
-- [ ] Live Update with untimed tasks → **Focus 25m** → chip counts down from 25:00, a timer moves along the bar, **Pause**, **+5 min**, **Done**.
+- [ ] Panel → long-press a task → **Focus 25 min** → the Live Update chip counts down from 25:00, a timer moves along the bar, **Pause**, **Done**, **Stop**.
 - [ ] **Pause** → "Paused", chip stops; **Resume** carries on from the same time.
 - [ ] Let it run out (set Focus length to 15 min, or use +5 then wait) → one alert "Time's up"; Live Update shows **Done / +5 min / Stop**.
-- [ ] Task editor → **Focus for 25 min** → Today shows the focus card ticking; Pause, +5 min, Done and the stop square all work, and the Live Update matches.
-- [ ] Settings → Live Update → Focus length 45 → the next focus runs 45 min.
+- [ ] Task editor → Focus length set → **Start focus** → Today shows the focus card ticking; Pause, +5 min, Done and the stop square all work, and the Live Update matches.
 - [ ] Routine: open the morning routine's editor → give Water 1 min and Stretch 2 min → at routine time the Live Update shows **Start 1 min** → it counts down → **Step done** → Stretch starts its 2 min on its own.
+
+## Focus per task (2.3)
+
+- [ ] Task editor → Focus → Length 45 min, Phone mode **Study** → if Do Not Disturb access is missing, "Let Quests turn on Do Not Disturb" opens the system page; allow it.
+- [ ] **Start focus · 45 min** → the Study mode turns on (status bar icon; Settings → Modes shows "Study" on Android 15+), Today and the Live Update count down from 45:00.
+- [ ] **Pause** → the mode turns off; **Resume** → on again. **Done**, **Stop** or time's up → off.
+- [ ] Phone mode **Driving** → the system's driving-style mode turns on. **None** → nothing changes on the phone.
+- [ ] A task with no focus set → long-press in the panel → **Focus 25 min**.
+- [ ] Settings no longer has Focus length.
+
+## Live Update steps through tasks (2.3)
+
+- [ ] Three tasks today → the Live Update shows the first with "1 of 3" and **‹ Prev · Done · Next ›**. Next → "2 of 3"; Prev from the first → the last.
+- [ ] **Done** → the next task shows, and **Undo** sits where Prev was for 5 seconds; Undo brings the task back.
+- [ ] One task left → only **Done**. Nothing left → no buttons.
+- [ ] Routine time → **Step done** (and **Start** for a timed step) only. Focus running → **Pause · Done · Stop**.
+
+## Permissions group (2.3)
+
+- [ ] Fresh install, notifications denied → Settings starts with **Permissions** listing Notifications; tap → asks → granted → the row goes, and the group disappears once nothing is missing.
+- [ ] Turn on the bubble without "Display over other apps" → it appears under Permissions; Wake alarm on without full-screen access → **Full-screen alarm** appears.
+- [ ] A task with a phone mode and no Do Not Disturb access → **Do Not Disturb** appears.
 
 ## Live Update options (2.2)
 
@@ -85,9 +106,14 @@ Everything below has only been built and checked in CI, never run on a phone. In
 
 ## Panel (tap the Live Update)
 
-- [ ] Tap the Live Update over any app → today slides up from the bottom, the app behind dims.
-- [ ] Today / Upcoming / Lists / Search tabs, tick off, subtasks, quick add with chips, **Details** editor saves; the keyboard doesn't cover the input.
-- [ ] Tap outside or go back → it closes and you're back in the app you were in.
+- [ ] Tap the Live Update over any app → a full-width sheet slides up from the bottom with a handle, the app behind dims.
+- [ ] Drag the handle or the header down → it follows your finger; past a third (or a flick) it closes, otherwise it springs back.
+- [ ] Today / Upcoming / Lists tabs; the search icon in the header opens search (icon turns accent) and closes it.
+- [ ] Tick off, subtasks, quick add with chips, **Details** editor saves; tapping Add brings the keyboard and the add bar sits right above it.
+- [ ] Focus running → a card on top with a live countdown, **Pause/Resume**, **Done**, **Stop**.
+- [ ] Long-press a task → a buzz and chips **Focus N min**, **Snooze 15 min**, **Tomorrow**, **Edit**; long-press again hides them.
+- [ ] Disrupt today → "Out till" shows a time about two hours ahead, not 18:00.
+- [ ] Tap outside or go back → it slides down and you're back in the app you were in.
 - [ ] **Open in Quests** opens the app.
 - [ ] Works the same when the phone is locked (after unlocking).
 
@@ -148,7 +174,7 @@ Everything below has only been built and checked in CI, never run on a phone. In
 
 ## Settings and permissions
 
-- [ ] **Keep Quests running** (bubble on) opens App info; set Battery to Unrestricted; the row disappears.
+- [ ] **Permissions → Battery: Unrestricted** opens App info; set Battery to Unrestricted; the row disappears.
 - [ ] Export backup → save to Drive; Restore → pick it → data returns.
 - [ ] Light and dark theme: panel and bubble colours look right in both.
 

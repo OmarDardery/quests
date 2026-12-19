@@ -33,6 +33,7 @@ Text or links you share to **Add to Quests** become tasks on your phone. Nothing
 |---|---|
 | Notifications | The Live Update, reminders, morning brief and evening check |
 | Live Updates (promoted notifications) | Shows the Live Update in the status bar and at the top of the lock screen |
+| Do Not Disturb access (optional) | Only if a task has a phone mode: turns Quests' own focus modes (Do Not Disturb, Study, Work, Workout, Driving) on while that task's focus runs and off when it ends. Nothing is read |
 | Calendar (optional) | Today's events on the Live Update timeline, only if you turn it on. Read on the phone, never saved |
 | Display over other apps | The optional floating bubble. Nothing is read from other apps |
 | Foreground service | Keeps the bubble, or the today panel you open from the Live Update, on screen while you use other apps |
