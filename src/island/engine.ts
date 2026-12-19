@@ -22,7 +22,7 @@ import type { Task } from "../types/quests";
 import { liveFor, type CalEvent, type LiveView } from "./live";
 
 export type { CalEvent };
-import { moveTask, setTaskTime } from "../engine/plan";
+import { moveTask, planTomorrow, setTaskTime } from "../engine/plan";
 import { addFocus, pauseFocus, resumeFocus, startFocus, stopFocus } from "../engine/focus";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -81,6 +81,8 @@ export interface IslandView {
   focus: Focus | null;
   /** "Out till" for Disrupt today: two hours after the next full hour, "23:59" at the latest. */
   outUntil: string;
+  /** Plan tomorrow, for the panel. [due] once the evening check time has come (21:00 if it's off). */
+  plan: { tomorrow: string; label: string; due: boolean; planned: IslandTask[]; leftover: IslandTask[]; haunting: IslandTask[] };
   /** What the Live Update shows. */
   live: LiveView;
 }
@@ -88,7 +90,7 @@ export interface IslandView {
 export type IslandAction =
   | { type: "complete" | "uncomplete" | "delete"; id: string }
   | { type: "subtask"; id: string; itemId: string }
-  | { type: "add"; text: string }
+  | { type: "add"; text: string; date?: string | null }
   | { type: "update"; task: UpsertTaskPayload }
   | { type: "queue"; queue: QueuedAction[] }
   | { type: "postpone" }
@@ -98,7 +100,8 @@ export type IslandAction =
   | { type: "undisrupt" }
   | { type: "noteTick"; noteId: string; line: number }
   | { type: "snooze"; id: string; minutes: number }
-  | { type: "tomorrow"; id: string }
+  | { type: "tomorrow" | "later"; id: string }
+  | { type: "setTime"; id: string; time: string | null }
   | { type: "focus"; id: string; stepId?: string | null; minutes?: number }
   | { type: "focusPause" | "focusResume" | "focusStop" }
   | { type: "focusAdd"; minutes: number };
@@ -211,6 +214,19 @@ export function view(state: AppState, nowMs: number, cursor = 0, events: CalEven
     })(),
     focus: s.focus ?? null,
     outUntil: outUntil(now),
+    plan: (() => {
+      const p = planTomorrow(s, now);
+      const set = s.settings;
+      const check = instantInCycle(day, set.checkEnabled ? set.checkTime : "21:00", set.dailyResetHour);
+      return {
+        tomorrow: p.tomorrow,
+        label: longDate(p.tomorrow),
+        due: check !== null && nowMs >= check,
+        planned: p.planned.map((t) => shape(t, p.tomorrow)),
+        leftover: p.leftover.map((t) => shape(t, day, false)),
+        haunting: p.haunting.map((t) => shape(t, day, false)),
+      };
+    })(),
   };
   return { ...v, live: liveFor(s, nowMs, { ...v, events }, cursor) };
 }
@@ -237,7 +253,7 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
 const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
   queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal", noteTick: undefined,
-  snooze: undefined, tomorrow: "Moved to tomorrow",
+  snooze: undefined, tomorrow: "Moved to tomorrow", later: "No date", setTime: undefined,
   focus: undefined, focusPause: "Paused", focusResume: "Resumed", focusStop: "Focus stopped", focusAdd: undefined,
 };
 
@@ -275,6 +291,11 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       case "undisrupt": r = undoDisruption(base, now); break;
       case "noteTick": r = toggleNoteLine(base, now, a.noteId, a.line); break;
       case "tomorrow": r = moveTask(base, now, a.id, addDays(today(base, now), 1)); break;
+      case "later": r = moveTask(base, now, a.id, null); break;
+      case "setTime": {
+        r = setTaskTime(base, now, a.id, a.time);
+        return { state: r.state, schedule: buildSchedule(r.state, now), message: a.time ?? "No time" };
+      }
       case "snooze": {
         const t = base.tasks.find((x) => x.id === a.id);
         if (!t) throw new Error("Task not found");
@@ -314,9 +335,9 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       }
       case "add": {
         const day = today(base, now);
-        const p = parseQuick(a.text, day, base.lists);
+        const p = parseQuick(a.text, a.date ?? day, base.lists);
         r = upsertTask(base, now, {
-          id: null, title: p.title, listId: p.listId, date: p.date ?? (p.repeat ? null : day),
+          id: null, title: p.title, listId: p.listId, date: p.date ?? (p.repeat ? null : a.date ?? day),
           time: p.time, repeat: p.repeat, subtasks: [],
         });
         break;
