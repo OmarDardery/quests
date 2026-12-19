@@ -62,3 +62,16 @@ export function formatDuration(ms: number): string {
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
 }
+
+/** Wall-clock instant of HH:MM within a cycle day (times before the reset hour fall on the next calendar day). */
+export function instantInCycle(day: string, hhmm: string, resetHour: number): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  const d = parseDay(day);
+  if (h < resetHour) d.setDate(d.getDate() + 1);
+  d.setHours(h, min, 0, 0);
+  return d.getTime();
+}

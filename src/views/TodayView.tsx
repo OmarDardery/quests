@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { ProgressRing } from "../components/ProgressRing";
 import { TaskRow } from "../components/TaskRow";
-import { actions, byTime, disruptionLabel, disruptionOn, extraDoneToday, isDoneOn, overdue, poolFor } from "../engine";
+import { actions, byTime, disruptionLabel, disruptionOn, extraDoneToday, haunting, isDoneOn, overdue, poolFor } from "../engine";
 import { DisruptSheet } from "../components/DisruptSheet";
 import { Dial } from "../components/Dial";
 import { Sheet } from "../components/Sheet";
@@ -25,6 +25,7 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void; onPlannerSetu
   const openTasks = pool.filter((t) => !isDoneOn(t, today));
   const doneTasks = [...pool.filter((t) => isDoneOn(t, today)), ...extraDoneToday(state, app.now)];
   const late = overdue(state, app.now);
+  const ghosts = haunting(state);
   const p = app.progress!;
   const listOf = (id: string | null) => (id ? lists.get(id) ?? null : null);
   const row = (t: (typeof pool)[number], extra: { overdue?: boolean; showDate?: boolean } = {}) => (
@@ -154,9 +155,18 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void; onPlannerSetu
         </>
       )}
 
+      {ghosts.length > 0 && (
+        <>
+          <p className="group-title">Haunting</p>
+          <ul className="group">
+            <AnimatePresence initial={false}>{ghosts.map((t) => row(t))}</AnimatePresence>
+          </ul>
+        </>
+      )}
+
       {openTasks.length > 0 && (
         <>
-          {late.length > 0 && <p className="group-title">Today</p>}
+          {(late.length > 0 || ghosts.length > 0) && <p className="group-title">Today</p>}
           <ul className="group">
             <AnimatePresence initial={false}>{openTasks.map((t) => row(t))}</AnimatePresence>
           </ul>

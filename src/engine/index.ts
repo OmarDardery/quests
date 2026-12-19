@@ -13,3 +13,4 @@ export * from "./dial";
 export * from "./setup";
 export * from "./history";
 export * from "./notes";
+export * from "./haunt";

@@ -1,6 +1,7 @@
 import { Bell, Check as CheckIcon, ListChecks, NotebookText, Repeat, Trash2 } from "lucide-react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { ReactElement, useEffect, useRef, useState } from "react";
+import { hauntAge, hauntTier } from "../engine/haunt";
 import { describeRepeat } from "../engine/schedule";
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
 import { dayLabel } from "../lib/format";
@@ -64,6 +65,10 @@ export function TaskRow({ task: t, done, today, list, showList = true, showDate,
   const repeat = t.repeat ? describeRepeat(t.repeat, t.date) : "";
   const subDone = t.subtasks.filter((c) => c.done).length;
   const meta: ReactElement[] = [];
+  if (t.haunt && !t.date && !t.repeat) {
+    const age = hauntAge(t, today);
+    meta.push(<span key="g" className={`haunt-chip haunt-chip--${hauntTier(age)}`} aria-label={`Haunting for ${age} days`}>{age} d</span>);
+  }
   if (hint) meta.push(<span key="h">{hint}</span>);
   if (showDate && t.date && !t.repeat) meta.push(<span key="d" className={overdue ? "tone-red" : undefined}>{dayLabel(t.date, today)}</span>);
   if (t.time) meta.push(<span key="t" className={overdue ? "tone-red" : undefined}><Bell size={11} />{t.time}</span>);

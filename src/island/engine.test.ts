@@ -250,3 +250,23 @@ describe("notes on the island", () => {
     expect(r.state.notes[0].body).toBe("- [x] Squats\n- [x] Bench");
   });
 });
+
+describe("haunt on the island", () => {
+  it("lists haunting tasks with age and tier, and a hot one comes before untimed today", () => {
+    const s = demo();
+    s.tasks.push(oneOff({ id: "h", title: "Fix bike", haunt: { since: "2026-12-06", nudge: null } }));
+    Object.assign(s.tasks.find((t) => t.id === "b")!, { completedAt: "2026-12-16T10:00:00.000Z", completedDay: "2026-12-16" });
+    const v = view(s, NOON);
+    expect(v.haunting.map((t) => [t.id, t.haunt])).toEqual([["h", { age: 10, tier: "hot" }]]);
+    expect(v.open.find((t) => t.id === "a")!.haunt).toBeNull();
+    expect(v.current).toBe("h");
+  });
+});
+
+describe("pill queue", () => {
+  it("is the engine's pill order", () => {
+    const s = demo();
+    s.tasks.push(oneOff({ id: "h", title: "Fix bike", haunt: { since: "2026-12-15", nudge: null } }));
+    expect(view(s, NOON).queue).toEqual(["b", "a", "o", "h"]);
+  });
+});

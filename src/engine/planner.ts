@@ -1,7 +1,7 @@
 /** Day planner rules: the shape of a day, sleep windows and conflicts. Pure; times use the reset-hour cycle. */
 import { AppState, DayPhase, Disruption, DisruptionKind } from "../types/quests";
 import { addDays, cycleDay, dayOfWeekMon0, parseDay } from "./dates";
-import { instantInCycle } from "./notifications";
+import { instantInCycle } from "./dates";
 import { disruptionOn, isDoneOn, poolFor } from "./progress";
 
 export { disruptionOn };

@@ -164,6 +164,13 @@ class IslandService : Service() {
     private val success: Int get() = palette.success
     private val late: Int get() = palette.late
 
+    /** Haunt tier colour: hot in the late colour, warm amber, calm muted. */
+    private fun hauntColor(h: IslandHaunt): Int = when (h.tier) {
+        "hot" -> late
+        "warm" -> 0xFFFFC46B.toInt()
+        else -> creamMuted
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private lateinit var wm: WindowManager
     private var alive = false
@@ -760,7 +767,12 @@ class IslandService : Service() {
         }
         val allDone = m.open.isEmpty() && m.total > 0
         val ringValue = if (routine != null && routine.total > 0) routine.done / routine.total.toFloat() else progressOf(m)
-        pill.addView(RingView(this, ringValue, if (allDone && routine == null) success else accent), LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(8f) })
+        val ringColor = when {
+            routine == null && cur?.haunt != null -> hauntColor(cur.haunt)
+            allDone && routine == null -> success
+            else -> accent
+        }
+        pill.addView(RingView(this, ringValue, ringColor), LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(8f) })
 
         val message = snack
         val label: String
@@ -1534,8 +1546,12 @@ class IslandService : Service() {
         if (m.overdue.isNotEmpty()) {
             list.addView(sectionLabel("Overdue", late))
             m.overdue.forEach { list.addView(taskRow(m, it)) }
-            if (m.open.isNotEmpty()) list.addView(sectionLabel("Today", creamMuted))
         }
+        if (m.haunting.isNotEmpty()) {
+            list.addView(sectionLabel("Haunting", creamMuted))
+            m.haunting.forEach { list.addView(taskRow(m, it, showDate = false)) }
+        }
+        if (m.open.isNotEmpty() && (m.overdue.isNotEmpty() || m.haunting.isNotEmpty())) list.addView(sectionLabel("Today", creamMuted))
         m.open.forEach { list.addView(taskRow(m, it)) }
         if (allDone && m.overdue.isEmpty()) {
             list.addView(text("Everything due today is done. Nice.", 14f, creamMuted).apply { setPadding(0, dp(12f), 0, dp(4f)) })
@@ -1653,6 +1669,13 @@ class IslandService : Service() {
         if (task.repeatLabel.isNotEmpty()) {
             sep()
             meta.append("↻ ").append(task.repeatLabel)
+        }
+        task.haunt?.let { h ->
+            sep()
+            val start = meta.length
+            meta.append("${h.age} d")
+            meta.setSpan(ForegroundColorSpan(hauntColor(h)), start, meta.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            meta.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, meta.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (task.subtasks.isNotEmpty()) {
             sep()

@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Clock, NotebookText, Plus, Repeat as RepeatIcon, X } from "lucide-react";
+import { BellRing, CalendarDays, ChevronRight, Clock, Ghost, NotebookText, Plus, Repeat as RepeatIcon, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useEffect, useState } from "react";
 import { describeRepeat } from "../engine/schedule";
@@ -57,6 +57,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
   const [listId, setListId] = useState<string | null>(null);
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [noteIds, setNoteIds] = useState<string[]>([]);
+  const [haunt, setHaunt] = useState<{ nudge: string | null } | null>(null);
   const [picking, setPicking] = useState(false);
   const [expanded, setExpanded] = useState<Open>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,7 +65,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
   useEffect(() => {
     if (!open) return;
     const src = task
-      ? { title: task.title, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title), noteIds: task.noteIds }
+      ? { title: task.title, date: task.date, time: task.time, repeat: task.repeat, listId: task.listId, subtasks: task.subtasks.map((c) => c.title), noteIds: task.noteIds, haunt: task.haunt && { nudge: task.haunt.nudge } }
       : draft ?? { title: "", date: today, time: null, repeat: null, listId: null, subtasks: [] };
     setTitle(src.title);
     setDate(src.date);
@@ -73,6 +74,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
     setListId(src.listId);
     setSubtasks(src.subtasks);
     setNoteIds(src.noteIds ?? []);
+    setHaunt(src.haunt ?? null);
     setPicking(false);
     setExpanded(null);
     setConfirmDelete(false);
@@ -94,6 +96,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       repeat,
       subtasks,
       noteIds,
+      haunt: date || repeat ? null : haunt,
     });
     if (ok) onClose();
   };
@@ -185,6 +188,38 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
           </Expand>
         </li>
       </ul>
+
+      {!date && !repeat && (
+        <>
+          <ul className="group">
+            <li>
+              <div className="cell">
+                <span className="tile-icon" style={{ background: "var(--purple)" }}><Ghost size={16} /></span>
+                <span className="cell__main">
+                  <span className="cell__label">Haunt me</span>
+                  <span className="cell__sub">Gets louder the longer it waits</span>
+                </span>
+                <Switch checked={!!haunt} label="Haunt me" onChange={(on) => setHaunt(on ? { nudge: null } : null)} />
+              </div>
+            </li>
+            {haunt && (
+              <li>
+                <div className="cell">
+                  <span className="tile-icon" style={{ background: "var(--orange)" }}><BellRing size={16} /></span>
+                  <span className="cell__label">Nudge me daily</span>
+                  <Switch checked={!!haunt.nudge} label="Nudge me daily" onChange={(on) => setHaunt({ nudge: on ? "09:00" : null })} />
+                </div>
+                {haunt.nudge && (
+                  <div className="cell cell--input">
+                    <input type="time" className="input-plain" value={haunt.nudge} onChange={(e) => e.target.value && setHaunt({ nudge: e.target.value })} aria-label="Nudge time" />
+                  </div>
+                )}
+              </li>
+            )}
+          </ul>
+          {haunt?.nudge && <p className="footnote footnote--pad">Starts once it's 7 days old.</p>}
+        </>
+      )}
 
       <ul className="group">
         <li>

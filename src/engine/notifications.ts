@@ -1,6 +1,7 @@
 import { AgendaDay, AppState, IslandSettings, NotificationSchedule, ScheduledNotice, Task, WakeAlarm } from "../types/quests";
-import { addDays, cycleDay, parseDay } from "./dates";
+import { addDays, cycleDay, instantInCycle, parseDay } from "./dates";
 import { byTime, disruptionOn, isDoneOn, poolFor } from "./progress";
+import { HOT_DAYS, hauntAge, haunting } from "./haunt";
 import { clockOf, planFor, sleepWindowAt } from "./planner";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
 import { islandColors } from "./palettes";
@@ -8,19 +9,6 @@ import { islandColors } from "./palettes";
 const HOUR = 3_600_000;
 export const AGENDA_DAYS = 7;
 const REMINDER_DAYS = 3;
-
-/** Wall-clock instant of HH:MM within a cycle day (times before the reset hour fall on the next calendar day). */
-export function instantInCycle(day: string, hhmm: string, resetHour: number): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  if (h > 23 || min > 59) return null;
-  const d = parseDay(day);
-  if (h < resetHour) d.setDate(d.getDate() + 1);
-  d.setHours(h, min, 0, 0);
-  return d.getTime();
-}
 
 function cycleStart(day: string, resetHour: number): number {
   const d = parseDay(day);
@@ -71,6 +59,14 @@ export function buildSchedule(state: AppState, now: Date): NotificationSchedule 
           id: `${t.id}@${day}`, kind: "reminder", taskId: t.id, day, atMillis: at,
           title: t.title, body: l ? `${l.name} · ${t.time}` : `Due at ${t.time}`,
         });
+      }
+    }
+    if (remindersEnabled && i < REMINDER_DAYS) {
+      for (const t of haunting(state)) {
+        const age = hauntAge(t, day);
+        const at = t.haunt!.nudge && age >= HOT_DAYS ? instantInCycle(day, t.haunt!.nudge, resetHour) : null;
+        if (at === null || at <= nowMs) continue;
+        notices.push({ id: `${t.id}@haunt@${day}`, kind: "reminder", taskId: t.id, day, atMillis: at, title: t.title, body: `Haunting · ${age} days` });
       }
     }
     if (eodWarningEnabled && pool.length > 0) {

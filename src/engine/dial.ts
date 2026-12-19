@@ -1,7 +1,7 @@
 /** The day-at-a-glance dial: what to draw for a window of time. Pure. */
 import { AppState, DialMark, DialModel, DialSegment } from "../types/quests";
 import { addDays, cycleDay } from "./dates";
-import { instantInCycle } from "./notifications";
+import { instantInCycle } from "./dates";
 import { clockOf, planFor } from "./planner";
 import { isDoneOn, poolFor } from "./progress";
 import { LIST_COLORS, NO_LIST_COLOR } from "./seed";

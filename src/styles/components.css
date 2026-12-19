@@ -1972,3 +1972,18 @@ input[type="time"].input-plain {
 .page--pushed .page__scroll > .group:first-child {
   margin-top: 16px;
 }
+
+/* ───────── Haunt ───────── */
+.haunt-chip {
+  padding: 0 6px;
+  border-radius: 6px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--gray);
+}
+.haunt-chip--warm {
+  background: var(--orange);
+}
+.haunt-chip--hot {
+  background: var(--red);
+}

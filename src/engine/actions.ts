@@ -7,6 +7,7 @@ import { newId, ROUTINE_TEMPLATES } from "./seed";
 import { looksLikeTasks, parseTasksReply } from "./ai";
 import { parseQuick } from "./quickParse";
 import { addNote } from "./notes";
+import { canHaunt } from "./haunt";
 
 export type AppEvent = "done" | "day-cleared";
 
@@ -95,7 +96,7 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
     id: existing?.id ?? newId("t"),
     title,
     noteIds: (p.noteIds ?? existing?.noteIds ?? []).filter((n) => s.notes.some((x) => x.id === n)),
-    haunt: existing?.haunt ?? null,
+    haunt: null,
     listId,
     date: repeat ? p.date ?? todayOf(s, now) : p.date,
     time: validTime(p.time),
@@ -105,6 +106,9 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
     completedAt: existing?.completedAt ?? null,
     createdAt: existing?.createdAt ?? now.toISOString(),
   };
+  // Haunt: only undated one-offs; "since" stays put across edits.
+  const want = p.haunt === undefined ? existing?.haunt ?? null : p.haunt;
+  t.haunt = want && canHaunt(t) ? { since: existing?.haunt?.since ?? todayOf(s, now), nudge: validTime(want.nudge) } : null;
   if (p.newNote) t.noteIds.push(addNote(s, now, p.newNote.title, p.newNote.body).id);
   if (existing) Object.assign(existing, t);
   else s.tasks.push(t);

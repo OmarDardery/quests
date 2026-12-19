@@ -7,16 +7,17 @@ import { AppState, DayPhase, DialModel, DisruptionKind, IslandSettings, Notifica
 import {
   addShared, applyQueue, completeTask, deleteTask, disrupt, toggleSubtask, uncompleteTask, undoDisruption, upsertTask, type ActionResult,
 } from "../engine/actions";
-import { addDays, daysBetween, parseDay } from "../engine/dates";
+import { addDays, daysBetween, instantInCycle, parseDay } from "../engine/dates";
 import { byTime, disruptionOn, isDoneOn, isRepeating, overdue, poolFor, progressFor, today, undated } from "../engine/progress";
 import { applyRollover } from "../engine/rollover";
 import { describeRepeat } from "../engine/schedule";
 import { parseQuick } from "../engine/quickParse";
-import { buildSchedule, instantInCycle, islandSettings } from "../engine/notifications";
+import { buildSchedule, islandSettings } from "../engine/notifications";
 import { LIST_COLORS, NO_LIST_COLOR } from "../engine/seed";
 import { DISRUPT_NAMES, disruptionLabel, phaseAt, sleepConflict } from "../engine/planner";
 import { arcWindow, dialFor } from "../engine/dial";
 import { toggleNoteLine } from "../engine/notes";
+import { hauntAge, haunting, hauntTier, pillOrder, type HauntTier } from "../engine/haunt";
 import type { Task } from "../types/quests";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -38,6 +39,8 @@ export interface IslandTask {
   subtasks: { id: string; title: string; done: boolean }[];
   /** Linked notes; "- [ ]" lines are checklist items. */
   notes: { id: string; title: string; body: string }[];
+  /** Days it has been haunting and how loud that is; null if it isn't. */
+  haunt: { age: number; tier: HauntTier } | null;
   done: boolean;
 }
 
@@ -45,8 +48,10 @@ export interface IslandView {
   day: string;
   dateLabel: string;
   progress: { done: number; total: number; percent: number };
-  /** First open task: what the pill shows and swipes act on. */
+  /** First task in [queue]: what the pill shows and swipes act on. */
   current: string | null;
+  /** Ids of the tasks the pill steps through, in order. */
+  queue: string[];
   overdue: IslandTask[];
   open: IslandTask[];
   done: IslandTask[];
@@ -55,6 +60,8 @@ export interface IslandView {
   upcoming: { day: string; label: string; tasks: IslandTask[] }[];
   /** Open one-offs with no date. */
   undated: IslandTask[];
+  /** Open haunting tasks, oldest first. */
+  haunting: IslandTask[];
   /** Every task, for list views and search. Finished one-offs and repeats done today are marked done. */
   all: IslandTask[];
   settings: IslandSettings;
@@ -140,6 +147,7 @@ export function view(state: AppState, nowMs: number): IslandView {
       repeatLabel: t.repeat ? describeRepeat(t.repeat, t.date) : "",
       subtasks: t.subtasks.map((c) => ({ id: c.id, title: c.title, done: c.done })),
       notes: t.noteIds.flatMap((id) => notes.get(id) ?? []),
+      haunt: t.haunt && !t.date && !t.repeat ? { age: hauntAge(t, day), tier: hauntTier(hauntAge(t, day)) } : null,
       done: isDoneOn(t, doneOn),
     };
   };
@@ -147,11 +155,13 @@ export function view(state: AppState, nowMs: number): IslandView {
   const late = overdue(s, now).map((t) => shape(t, day, false));
   const open = pool.filter((t) => !t.done);
   const p = progressFor(s, day);
+  const queue = pillOrder(s, nowMs).map((t) => t.id);
   return {
     day,
     dateLabel: longDate(day),
     progress: { done: p.done, total: p.total, percent: p.percent },
-    current: open[0]?.id ?? late[0]?.id ?? null,
+    current: queue[0] ?? null,
+    queue,
     overdue: late,
     open,
     done: pool.filter((t) => t.done),
@@ -166,6 +176,7 @@ export function view(state: AppState, nowMs: number): IslandView {
       return { day: d, label: i === 0 ? "Tomorrow" : longDate(d), tasks: poolFor(s, d).sort(byTime).map((t) => shape(t, d)) };
     }),
     undated: undated(s).sort(byTime).map((t) => shape(t, day, false)),
+    haunting: haunting(s).map((t) => shape(t, day, false)),
     all: [...s.tasks].sort(byTime).map((t) => shape(t, day, false)),
     settings: islandSettings(s),
     phase: phaseAt(s, nowMs),

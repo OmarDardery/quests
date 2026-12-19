@@ -6,6 +6,9 @@ import org.json.JSONObject
 
 internal data class IslandSub(val id: String, val title: String, val done: Boolean)
 
+/** How long an undated task has been haunting: [tier] is "calm", "warm" or "hot". */
+internal data class IslandHaunt(val age: Int, val tier: String)
+
 /** A note linked to a task; "- [ ]" lines are checklist items. */
 internal data class IslandNote(val id: String, val title: String, val body: String)
 
@@ -24,6 +27,7 @@ internal data class IslandTask(
     val repeatLabel: String,
     val subtasks: List<IslandSub>,
     val notes: List<IslandNote>,
+    val haunt: IslandHaunt?,
     val done: Boolean,
     val overdue: Boolean,
 )
@@ -133,6 +137,9 @@ internal data class IslandModel(
     val phase: IslandPhase? = null,
     val disruption: IslandDisruption? = null,
     val dial: IslandDial? = null,
+    val haunting: List<IslandTask> = emptyList(),
+    /** The engine's pill order (ids); null when the model didn't come from the engine. */
+    val queueIds: List<String>? = null,
 ) {
     /** Can be ticked off now: one-offs any time, repeating tasks only when due today. */
     fun checkable(t: IslandTask): Boolean = !t.done && (t.repeat == null || open.any { it.id == t.id } || overdue.any { it.id == t.id })
@@ -140,8 +147,12 @@ internal data class IslandModel(
     /** Nothing left to do today. */
     val clear: Boolean get() = open.isEmpty() && overdue.isEmpty()
 
-    /** Tasks the pill cycles through: today's open ones, then overdue. */
-    val queue: List<IslandTask> get() = open + overdue
+    /** Tasks the pill cycles through, in the engine's order (fallback: today's open ones, then overdue). */
+    val queue: List<IslandTask> by lazy {
+        val ids = queueIds ?: return@lazy open + overdue
+        val byId = (open + overdue + haunting).associateBy { it.id }
+        ids.mapNotNull { byId[it] }
+    }
 
     fun current(cursor: Int): IslandTask? = queue.takeIf { it.isNotEmpty() }?.let { it[Math.floorMod(cursor, it.size)] }
 
@@ -173,6 +184,7 @@ internal data class IslandModel(
                         .map { IslandSub(it.optString("id"), it.optString("title"), it.optBoolean("done")) },
                     notes = (0 until notes.length()).mapNotNull { notes.optJSONObject(it) }
                         .map { IslandNote(it.optString("id"), it.optString("title"), it.optString("body")) },
+                    haunt = o.optJSONObject("haunt")?.let { IslandHaunt(it.optInt("age"), it.optString("tier")) },
                     done = o.optBoolean("done"),
                     overdue = overdue,
                 )
@@ -203,12 +215,14 @@ internal data class IslandModel(
                 phase = IslandPhase.from(v.optJSONObject("phase")),
                 dial = IslandDial.from(v.optJSONObject("dial")),
                 disruption = v.optJSONObject("disruption")?.let { IslandDisruption(it.optString("kind"), it.optString("label")) },
+                haunting = tasks(v.optJSONArray("haunting"), false),
+                queueIds = v.optJSONArray("queue")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
             )
         }
 
         fun fromAgenda(view: DayView, dateLabel: String, prefs: IslandPrefs): IslandModel {
             fun shape(t: AgendaTask) = IslandTask(
-                t.id, t.title, null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), emptyList(), t.done, false
+                t.id, t.title, null, t.listName, t.color, view.day, "Today", t.time, null, null, "", emptyList(), emptyList(), null, t.done, false
             )
             return IslandModel(
                 day = view.day,
