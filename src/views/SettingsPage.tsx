@@ -1,4 +1,4 @@
-import { Archive, BatteryCharging, Bug, Code, Info, ScrollText, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { Archive, BatteryCharging, Bug, CalendarDays, Code, Gauge, Info, Lock, ScrollText, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Timer, Upload, Vibrate, Volume2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
@@ -8,7 +8,7 @@ import { PALETTES, paletteTokens } from "../engine/palettes";
 import { problemMail, REPO } from "../lib/about";
 import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
-import { AppSettings, KeepFinished, ThemeChoice } from "../types/quests";
+import { AppSettings, KeepFinished, LiveSettings, ThemeChoice } from "../types/quests";
 import { HistoryPage, keepLabel } from "./HistoryPage";
 import { ViewCtx } from "./shared";
 import { DayPlannerSettings } from "../components/DayPlannerSettings";
@@ -39,6 +39,12 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
 const openLink = (url: string) => {
   haptic("light");
   void capsuleApi.openUrl(url).catch(() => {});
+};
+
+const LOCK_SUB: Record<LiveSettings["lockScreen"], string> = {
+  full: "Tasks and buttons on the lock screen",
+  count: "Just \u201c3 left today\u201d until you unlock",
+  hidden: "Nothing until you unlock",
 };
 
 export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => void; onBrainDump: () => void }) {
@@ -79,6 +85,16 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
     }
   };
 
+  const setLive = (p: Partial<LiveSettings>) => update({ live: { ...s.live, ...p } });
+  const setCalendar = async (on: boolean) => {
+    if (!on) return setLive({ calendar: false });
+    if (!cap?.supported) return setLive({ calendar: true });
+    const st = await capsuleApi.requestCalendar();
+    app.setCapsuleStatus(st);
+    if (st.calendarAllowed) setLive({ calendar: true });
+    else app.setToast("Calendar access is off. Allow it in App info → Permissions");
+  };
+
   return (
     <>
     <Page title="Settings" back="Today" onBack={ctx.onBack}>
@@ -96,6 +112,39 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
           <Row icon={<Radio size={16} />} color="var(--orange)" label="Allow Live Updates" sub="Android 16 shows it in the status bar only when allowed" onClick={() => void capsuleApi.openLiveUpdateSettings()}>
             <ChevronRight size={18} className="cell__chev" />
           </Row>
+        )}
+        {s.dailyCapsuleEnabled && (
+          <>
+            <Row icon={<Radio size={16} />} color="var(--teal)" label="Status-bar chip" sub={s.live.promote === "always" ? "Always next to the clock" : "Countdowns, late tasks, routines, focus, meetings"}>
+              <select className="select-plain" value={s.live.promote} onChange={(e) => setLive({ promote: e.target.value as LiveSettings["promote"] })} aria-label="Status-bar chip">
+                <option value="matters">When it matters</option>
+                <option value="always">Always</option>
+              </select>
+            </Row>
+            <Row icon={<Lock size={16} />} color="var(--gray)" label="Lock screen" sub={LOCK_SUB[s.live.lockScreen]}>
+              <select className="select-plain" value={s.live.lockScreen} onChange={(e) => setLive({ lockScreen: e.target.value as LiveSettings["lockScreen"] })} aria-label="Lock screen">
+                <option value="full">Everything</option>
+                <option value="count">Count only</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </Row>
+            {(cap?.sdkInt ?? 0) >= 37 && (
+              <Row icon={<Gauge size={16} />} color="var(--purple)" label="Style" sub={s.live.style === "numbers" ? "Big numbers, easy to read on the always-on display" : "A timeline of your day"}>
+                <select className="select-plain" value={s.live.style} onChange={(e) => setLive({ style: e.target.value as LiveSettings["style"] })} aria-label="Style">
+                  <option value="timeline">Timeline</option>
+                  <option value="numbers">Numbers</option>
+                </select>
+              </Row>
+            )}
+            <Row icon={<CalendarDays size={16} />} color="var(--red)" label="Calendar on the timeline" sub="Today's events as blocks, and a countdown to the next one. Read on your phone, never saved">
+              <Switch checked={s.live.calendar} onChange={(v) => void setCalendar(v)} label="Calendar on the timeline" />
+            </Row>
+            <Row icon={<Timer size={16} />} color="var(--orange)" label="Focus length" sub="Start one from a task, or from the Live Update">
+              <select className="select-plain" value={s.live.focusMinutes} onChange={(e) => setLive({ focusMinutes: Number(e.target.value) })} aria-label="Focus length">
+                {[15, 25, 30, 45, 50, 60, 90].map((n) => <option key={n} value={n}>{n} min</option>)}
+              </select>
+            </Row>
+          </>
         )}
         <Row icon={<PanelTop size={16} />} color="var(--indigo)" label="Floating bubble" sub="Optional: a bubble on the screen edge you can drag. Tap it for today">
           <Switch checked={s.islandEnabled} onChange={(v) => update({ islandEnabled: v })} label="Floating bubble" />

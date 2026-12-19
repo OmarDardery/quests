@@ -216,6 +216,8 @@ export interface UpsertTaskPayload {
   time: string | null;
   repeat: Repeat | null;
   subtasks: string[];
+  /** Minutes per step, parallel to [subtasks]; null clears, undefined (or no array) keeps. */
+  stepMinutes?: (number | null)[];
 }
 
 export interface UpsertListPayload {
@@ -243,6 +245,8 @@ export interface CapsuleStatus {
   systemColors?: SystemColors;
   /** Android 14+: the full-screen alarm screen is allowed. */
   fullScreenAllowed?: boolean;
+  /** Calendar can be read for the Live Update's timeline. */
+  calendarAllowed?: boolean;
   platform: string;
 }
 

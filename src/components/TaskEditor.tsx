@@ -1,4 +1,4 @@
-import { BellRing, CalendarDays, ChevronRight, Clock, Ghost, NotebookText, Plus, Repeat as RepeatIcon, X } from "lucide-react";
+import { BellRing, CalendarDays, ChevronRight, Clock, Ghost, NotebookText, Plus, Repeat as RepeatIcon, Timer, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useEffect, useState } from "react";
 import { describeRepeat } from "../engine/schedule";
@@ -27,7 +27,12 @@ interface Props {
   /** Creates a note and returns its id. */
   onCreateNote: (title: string) => string | null;
   onToggleNoteLine: (noteId: string, line: number) => void;
+  /** Start a focus session on the task (shown in the Live Update and on Today). */
+  onFocus?: (id: string) => void;
+  focusMinutes?: number;
 }
+
+const STEP_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
 
 type Open = "date" | "time" | "repeat" | "list" | null;
 
@@ -49,13 +54,14 @@ function Expand({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck, notes, onOpenNote, onCreateNote, onToggleNoteLine }: Props) {
+export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, onDelete, sleepCheck, notes, onOpenNote, onCreateNote, onToggleNoteLine, onFocus, focusMinutes = 25 }: Props) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Repeat | null>(null);
   const [listId, setListId] = useState<string | null>(null);
   const [subtasks, setSubtasks] = useState<string[]>([]);
+  const [stepMinutes, setStepMinutes] = useState<(number | null)[]>([]);
   const [noteIds, setNoteIds] = useState<string[]>([]);
   const [haunt, setHaunt] = useState<{ nudge: string | null } | null>(null);
   const [picking, setPicking] = useState(false);
@@ -73,6 +79,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
     setRepeat(src.repeat);
     setListId(src.listId);
     setSubtasks(src.subtasks);
+    setStepMinutes(task ? task.subtasks.map((c) => c.minutes ?? null) : src.subtasks.map(() => null));
     setNoteIds(src.noteIds ?? []);
     setHaunt(src.haunt ?? null);
     setPicking(false);
@@ -95,6 +102,7 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
       time,
       repeat,
       subtasks,
+      stepMinutes: task?.routine ? stepMinutes : undefined,
       noteIds,
       haunt: date || repeat ? null : haunt,
     });
@@ -260,14 +268,33 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
                 placeholder="Subtask"
                 aria-label={`Subtask ${i + 1}`}
               />
-              <button type="button" className="icon-btn" aria-label="Remove subtask" onClick={() => setSubtasks((list) => list.filter((_, j) => j !== i))}>
+              {task?.routine && (
+                <select
+                  className="select-plain"
+                  value={stepMinutes[i] ?? ""}
+                  aria-label={`Minutes for step ${i + 1}`}
+                  onChange={(e) => setStepMinutes((m) => subtasks.map((_, j) => (j === i ? (e.target.value ? Number(e.target.value) : null) : m[j] ?? null)))}
+                >
+                  <option value="">No timer</option>
+                  {STEP_MINUTES.map((n) => <option key={n} value={n}>{n} min</option>)}
+                </select>
+              )}
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Remove subtask"
+                onClick={() => {
+                  setSubtasks((list) => list.filter((_, j) => j !== i));
+                  setStepMinutes((m) => m.filter((_, j) => j !== i));
+                }}
+              >
                 <X size={16} />
               </button>
             </motion.li>
           ))}
         </AnimatePresence>
         <li>
-          <button type="button" className="cell tint" onClick={() => (haptic("light"), setSubtasks((l) => [...l, ""]))}>
+          <button type="button" className="cell tint" onClick={() => (haptic("light"), setSubtasks((l) => [...l, ""]), setStepMinutes((m) => [...m, null]))}>
             <Plus size={18} /> <span className="cell__label tint">Add subtask</span>
           </button>
         </li>
@@ -296,6 +323,24 @@ export function TaskEditor({ open, task, draft, lists, today, onClose, onSave, o
         </li>
       </ul>
 
+
+      {task && onFocus && !task.completedAt && !task.routine && (
+        <ul className="group">
+          <li>
+            <button
+              type="button"
+              className="cell tint"
+              onClick={() => {
+                haptic("success");
+                onFocus(task.id);
+                onClose();
+              }}
+            >
+              <Timer size={18} /> <span className="cell__label tint">Focus for {focusMinutes} min</span>
+            </button>
+          </li>
+        </ul>
+      )}
 
       {task && (
         <ul className="group">

@@ -23,6 +23,7 @@ import { liveFor, type CalEvent, type LiveView } from "./live";
 
 export type { CalEvent };
 import { moveTask, setTaskTime } from "../engine/plan";
+import { addFocus, pauseFocus, resumeFocus, startFocus, stopFocus } from "../engine/focus";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -226,57 +227,18 @@ const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   focus: undefined, focusPause: "Paused", focusResume: "Resumed", focusStop: "Focus stopped", focusAdd: undefined,
 };
 
-const MIN = 60_000;
-
 /** Start, pause, resume, extend or stop the focus session; null for other actions. */
 function focusAct(base: AppState, nowMs: number, a: IslandAction): { state: AppState; message?: string } | null {
-  const f = base.focus ?? null;
   switch (a.type) {
     case "focus": {
-      const t = base.tasks.find((x) => x.id === a.id);
-      if (!t) throw new Error("Task not found");
-      const step = a.stepId ? t.subtasks.find((x) => x.id === a.stepId) : undefined;
-      const minutes = Math.max(1, Math.round(a.minutes ?? step?.minutes ?? base.settings.live?.focusMinutes ?? 25));
-      base.focus = { taskId: t.id, stepId: step?.id ?? null, title: step?.title ?? t.title, minutes, endsAt: nowMs + minutes * MIN, pausedLeft: null };
-      return { state: base, message: `Focus · ${minutes} min` };
+      const state = startFocus(base, nowMs, a.id, a.stepId ?? null, a.minutes);
+      return { state, message: `Focus · ${state.focus?.minutes} min` };
     }
-    case "focusPause":
-      if (f?.endsAt) base.focus = { ...f, endsAt: null, pausedLeft: Math.max(0, f.endsAt - nowMs) };
-      return { state: base, message: MESSAGES.focusPause };
-    case "focusResume":
-      if (f && f.endsAt === null) base.focus = { ...f, endsAt: nowMs + (f.pausedLeft ?? 0), pausedLeft: null };
-      return { state: base, message: MESSAGES.focusResume };
-    case "focusAdd":
-      if (f) {
-        const add = a.minutes * MIN;
-        base.focus = f.endsAt === null
-          ? { ...f, minutes: f.minutes + a.minutes, pausedLeft: (f.pausedLeft ?? 0) + add }
-          : f.endsAt <= nowMs
-            ? { ...f, minutes: a.minutes, endsAt: nowMs + add }
-            : { ...f, minutes: f.minutes + a.minutes, endsAt: f.endsAt + add };
-      }
-      return { state: base, message: `+${a.minutes} min` };
-    case "focusStop":
-      base.focus = null;
-      return { state: base, message: MESSAGES.focusStop };
-    default:
-      return null;
-  }
-}
-
-/** After finishing a task or ticking a step: end its focus, or move it to the next timed step. */
-function followFocus(state: AppState, nowMs: number, a: IslandAction): void {
-  const f = state.focus;
-  if (!f) return;
-  if ((a.type === "complete" || a.type === "delete") && a.id === f.taskId) state.focus = null;
-  if (a.type === "subtask" && a.id === f.taskId && a.itemId === f.stepId) {
-    const t = state.tasks.find((x) => x.id === f.taskId);
-    const at = t?.subtasks.findIndex((x) => x.id === f.stepId) ?? -1;
-    if (!t || at < 0 || !t.subtasks[at].done) return;
-    const next = t.subtasks.slice(at + 1).find((x) => !x.done);
-    state.focus = next?.minutes
-      ? { taskId: t.id, stepId: next.id, title: next.title, minutes: next.minutes, endsAt: nowMs + next.minutes * MIN, pausedLeft: null }
-      : null;
+    case "focusPause": return { state: pauseFocus(base, nowMs), message: MESSAGES.focusPause };
+    case "focusResume": return { state: resumeFocus(base, nowMs), message: MESSAGES.focusResume };
+    case "focusAdd": return { state: addFocus(base, nowMs, a.minutes), message: `+${a.minutes} min` };
+    case "focusStop": return { state: stopFocus(base), message: MESSAGES.focusStop };
+    default: return null;
   }
 }
 
@@ -348,7 +310,6 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       default:
         throw new Error(`Unknown action ${a.type}`);
     }
-    followFocus(r.state, nowMs, a);
     const message = a.type === "complete" && r.events.includes("day-cleared") ? "Day cleared" : MESSAGES[a.type];
     return { state: r.state, schedule: buildSchedule(r.state, now), message };
   } catch (e) {

@@ -8,6 +8,7 @@ import { looksLikeTasks, parseTasksReply } from "./ai";
 import { parseQuick } from "./quickParse";
 import { addNote } from "./notes";
 import { canHaunt } from "./haunt";
+import { endFocusFor, followStep } from "./focus";
 
 export type AppEvent = "done" | "day-cleared";
 
@@ -44,6 +45,7 @@ export function completeTask(state: AppState, now: Date, id: string): ActionResu
   const t = findTask(s, id);
   const day = todayOf(s, now);
   if (isDoneOn(t, day) || (!isRepeating(t) && t.completedAt)) throw new Error("Task is already done");
+  endFocusFor(s, t.id);
   return markDone(s, now, t, day);
 }
 
@@ -64,6 +66,7 @@ export function toggleSubtask(state: AppState, now: Date, taskId: string, itemId
   const item = t.subtasks.find((c) => c.id === itemId);
   if (!item) throw new Error("Subtask not found");
   item.done = !item.done;
+  followStep(s, now.getTime(), taskId, itemId);
   const day = todayOf(s, now);
   const open = isRepeating(t) ? !isDoneOn(t, day) : t.completedAt === null;
   if (open && t.subtasks.every((c) => c.done)) return markDone(s, now, t, day);
@@ -78,11 +81,14 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
   if (!title) throw new Error("Give the task a name");
   const existing = p.id ? s.tasks.find((t) => t.id === p.id) : undefined;
   const subtasks = p.subtasks
-    .map((x) => x.trim())
-    .filter(Boolean)
-    .map((t, i) => {
+    .map((x, at) => ({ title: x.trim(), minutes: p.stepMinutes?.[at] }))
+    .filter((x) => x.title)
+    .map(({ title: t, minutes }, i) => {
       const prev = existing?.subtasks.find((c, j) => c.title === t && j === i) ?? existing?.subtasks.find((c) => c.title === t);
-      return prev ?? { id: newId("c"), title: t, done: false };
+      const item = prev ? { ...prev } : { id: newId("c"), title: t, done: false };
+      if (minutes === null) delete item.minutes;
+      else if (minutes !== undefined) item.minutes = Math.max(1, Math.min(240, Math.round(minutes)));
+      return item;
     });
   const repeat = p.repeat
     ? {
@@ -118,6 +124,7 @@ export function upsertTask(state: AppState, now: Date, p: UpsertTaskPayload): Ac
 export function deleteTask(state: AppState, _now: Date, id: string): ActionResult {
   const s = clone(state);
   s.tasks = s.tasks.filter((t) => t.id !== id);
+  endFocusFor(s, id);
   return result(s);
 }
 

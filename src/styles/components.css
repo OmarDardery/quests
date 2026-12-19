@@ -2127,3 +2127,60 @@ input[type="time"].input-plain {
 .cell .btn-small + .btn-small {
   margin-left: 6px;
 }
+
+/* Focus session on Today */
+.focus-card {
+  padding: 14px 16px;
+  margin-bottom: 22px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.focus-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.focus-card--up .focus-card__head {
+  color: var(--red);
+}
+.focus-card__body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 12px;
+}
+.focus-card__title {
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focus-card__time {
+  font-size: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.focus-card__actions {
+  display: flex;
+  gap: 6px;
+}
+.focus-card__actions .btn-small {
+  gap: 4px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.focus-card__actions .btn-small:last-child {
+  flex: none;
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+  margin-left: auto;
+  color: var(--muted);
+}

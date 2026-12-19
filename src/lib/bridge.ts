@@ -19,6 +19,7 @@ export const capsuleApi = {
   getStatus: () => native<CapsuleStatus>("get_capsule_status", undefined, WEB_STATUS),
   requestPermissions: () => native<CapsuleStatus>("request_capsule_permissions", undefined, WEB_STATUS),
   openLiveUpdateSettings: () => native<void>("open_live_update_settings"),
+  requestCalendar: () => native<CapsuleStatus>("request_calendar", undefined, WEB_STATUS),
   openExactAlarmSettings: () => native<void>("open_exact_alarm_settings"),
   openOverlaySettings: () => native<void>("open_overlay_settings"),
   openFullScreenSettings: () => native<void>("open_full_screen_settings"),

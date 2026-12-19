@@ -2,6 +2,7 @@ import { CalendarOff, ChevronDown, Moon, Plus, Settings } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { ProgressRing } from "../components/ProgressRing";
+import { FocusCard } from "../components/FocusCard";
 import { TaskRow } from "../components/TaskRow";
 import { actions, byTime, disruptionLabel, disruptionOn, extraDoneToday, haunting, isDoneOn, overdue, poolFor } from "../engine";
 import { DisruptSheet } from "../components/DisruptSheet";
@@ -72,6 +73,8 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void; onPlannerSetu
           <span>{p.restDay ? "Nothing due today" : `${p.done} of ${p.total} done`}</span>
         </div>
       </motion.section>
+
+      <FocusCard app={ctx.app} />
 
       <motion.div
         className="dial-card"

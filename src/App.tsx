@@ -6,6 +6,7 @@ import { ListEditor } from "./components/ListEditor";
 import { PlanSheet } from "./components/PlanSheet";
 import { AddDefaults, QuickAdd } from "./components/QuickAdd";
 import { TabBar } from "./components/TabBar";
+import { startFocus } from "./engine/focus";
 import { TaskEditor } from "./components/TaskEditor";
 import { Walkthrough } from "./components/Walkthrough";
 import { Setup } from "./components/Setup";
@@ -228,6 +229,8 @@ export default function App() {
           return r ? (r as ReturnType<typeof upsertNote>).id : null;
         }}
         onToggleNoteLine={(id, line) => app.act((s, now) => toggleNoteLine(s, now, id, line))}
+        focusMinutes={state.settings.live.focusMinutes}
+        onFocus={(id) => app.act((s, now) => ({ state: startFocus(s, now.getTime(), id), events: [] }), { toast: `Focus · ${state.settings.live.focusMinutes} min` })}
       />
 
       <AnimatePresence>
