@@ -25,6 +25,10 @@ class CapsuleActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         when (intent.action) {
+            LiveUpdate.ACTION_LIVE -> {
+                val pending = goAsync()
+                LiveUpdate.handle(context, intent) { pending.finish() }
+            }
             ACTION_DONE -> {
                 val id = intent.getStringExtra(EXTRA_TASK_ID) ?: return
                 val day = intent.getStringExtra(EXTRA_DAY) ?: return

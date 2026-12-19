@@ -34,6 +34,10 @@ class AlarmReceiver : BroadcastReceiver() {
                 manager.notify(id.hashCode(), CapsuleNotificationBuilder.buildReminder(context, notice, body))
             }
             LiveStore.ACTION_WATCHDOG, LiveStore.ACTION_ISLAND_RETURN -> IslandService.sync(context)
+            LiveUpdate.ACTION_REFRESH -> {
+                val pending = goAsync()
+                LiveUpdate.refresh(context) { pending.finish() }
+            }
             LiveStore.ACTION_WAKE -> AlarmRingService.start(context)
             AlarmRingService.ACTION_SNOOZE -> AlarmRingService.snooze(context)
             AlarmRingService.ACTION_DISMISS -> AlarmRingService.dismiss(context)

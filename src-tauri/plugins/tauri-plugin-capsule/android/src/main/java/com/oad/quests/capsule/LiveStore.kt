@@ -434,8 +434,24 @@ internal object LiveStore {
     fun foregroundNotification(context: Context): android.app.Notification =
         capsuleNotification(context) ?: CapsuleNotificationBuilder.buildIslandAnchor(context)
 
-    /** Post, refresh or clear the capsule, then bring the floating island in line. */
+    /**
+     * Post, refresh or clear the Live Update, then bring the floating bubble in line. With the app's state
+     * saved, the engine draws it ([LiveUpdate]); otherwise the agenda-based capsule.
+     */
     fun postCapsule(context: Context) {
+        if (Permissions.canPost(context) && capsuleEnabled(context) && islandState(context) != null) {
+            LiveUpdate.refresh(context)
+            IslandService.sync(context)
+            QuestsTileService.refresh(context)
+            return
+        }
+        postQuickCapsule(context)
+        IslandService.sync(context)
+        QuestsTileService.refresh(context)
+    }
+
+    /** The capsule from the agenda alone (no engine), or the bubble's placeholder, or nothing. */
+    fun postQuickCapsule(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val capsule = if (Permissions.canPost(context)) capsuleNotification(context) else null
         when {
@@ -445,11 +461,9 @@ internal object LiveStore {
                 manager.notify(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY, CapsuleNotificationBuilder.buildIslandAnchor(context))
             else -> manager.cancel(CapsuleNotificationBuilder.NOTIFICATION_ID_DAILY)
         }
-        IslandService.sync(context)
-        QuestsTileService.refresh(context)
     }
 
-    private fun setAlarm(context: Context, am: AlarmManager, at: Long, pi: PendingIntent) {
+    fun setAlarm(context: Context, am: AlarmManager, at: Long, pi: PendingIntent) {
         try {
             if (canScheduleExact(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
