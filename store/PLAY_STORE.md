@@ -132,6 +132,13 @@ Use case: **Alarm**. Quests uses a full-screen intent only for the Day planner's
 2. Merge to `main`, run the release workflow, and download `quests-vX.Y.Z.aab` from the GitHub Release.
 3. Play Console → Testing or Production → Create release → upload the `.aab` → paste the changelog entry as release notes.
 
+### Release notes for 1.9.0 (500 max)
+```
+• New setup: Simple (a minute) or Custom (every choice)
+• Live previews: your palette and your day on the dial
+• Already using Quests? Turn on the Day planner from Today
+```
+
 ### Release notes for 1.8.0 (500 max)
 ```
 • New dial on Today: your next few hours at a glance

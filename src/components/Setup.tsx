@@ -490,7 +490,7 @@ export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner
               <h1>Your colours</h1>
               <p className="wt__lead">Pick a palette. The floating island follows it too.</p>
               <ul className="group">
-                <Row icon={<Moon size={16} />} color="var(--indigo)" label="Appearance">
+                <Row icon={<Moon size={16} />} color="var(--indigo)" label="Theme">
                   <Segmented id="theme" value={s.theme} options={THEMES} onChange={(v) => set({ theme: v })} />
                 </Row>
                 <li>

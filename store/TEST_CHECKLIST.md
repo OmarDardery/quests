@@ -109,3 +109,14 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] TalkBack: each dot reads "16:00 Pay rent, next"; handles are sliders (volume keys/arrows move 15 min).
 - [ ] Light and dark, and two other palettes: bands and dots readable.
 - [ ] Island panel: the arc under the title, matching the app's; dots and the now tick in the right places.
+
+## Setup
+
+- [ ] Fresh install (or clear data) → Simple or Custom, plus "How Quests works".
+- [ ] Simple: name → wake and bed (dial preview follows the times; planner and alarm switches) → palette (the whole setup recolours) → permissions → Start. Settings shows every choice; Chores, Routine and Personal exist with examples.
+- [ ] Custom: lists and examples, routines (remove a step, add your own), alarm sound and snooze, island style, notifications, haptics and sounds all land in Settings.
+- [ ] Wake 07:00 → Settings → "New day starts at" shows 05:00; wake 05:00 → 03:00.
+- [ ] Planner off on the wake step → no routines, no alarm rows on permissions.
+- [ ] Kill the app halfway through setup → reopen: setup starts again, nothing saved.
+- [ ] Existing user (upgrade from 1.8.0, planner off): "New: Day planner" card on Today. **Not now** → gone, stays gone after restart. **Set up** → wake/bed, routines, alarm, permissions → Done: planner on, routines added, palette and lists unchanged.
+- [ ] Existing user with the planner already on: no card.

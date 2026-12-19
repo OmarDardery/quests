@@ -1,6 +1,6 @@
 [package]
 name = "quests"
-version = "1.8.0"
+version = "1.9.0"
 description = "Quests: a to-do app for Android"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/OmarDardery/quests"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 — 2026-12-19
+
+- **New setup.** First run starts with **Simple** (name, wake and bed, palette, permissions: about a minute) or **Custom** (also your lists, routines, alarm, island, notifications, haptics and sounds). Every choice can be changed later in Settings.
+- The palette step recolours the whole setup as you pick, and the wake and bed step draws your day on the dial.
+- A new day now starts 2 hours before you wake (between 03:00 and 05:00) when the Day planner is on. Custom lets you pick it.
+- **Already using Quests?** A one-time card on Today offers the Day planner. **Set up** walks you through wake and bed, routines and the alarm; **Not now** hides it for good. Nothing changes until you choose.
+
 ## 1.8.0 — 2026-12-19
 
 - **Dial.** Today now shows your next few hours as an arc: two hours back, four ahead, with each timed task as a dot in its list's colour (filled when done) and the next one named underneath. It updates every minute.

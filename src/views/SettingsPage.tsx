@@ -193,7 +193,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
 
       <p className="group-title">General</p>
       <ul className="group">
-        <Row icon={<Moon size={16} />} color="var(--indigo)" label="Appearance">
+        <Row icon={<Moon size={16} />} color="var(--indigo)" label="Theme">
           <div className="segmented segmented--sm" role="tablist">
             {THEMES.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={s.theme === t.id} onClick={() => (haptic("selection"), update({ theme: t.id }))}>
