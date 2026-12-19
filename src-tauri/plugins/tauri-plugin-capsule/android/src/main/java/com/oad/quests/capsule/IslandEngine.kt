@@ -66,8 +66,8 @@ internal object IslandEngine {
         return null
     }
 
-    fun view(context: Context, state: String, now: Long = System.currentTimeMillis(), cursor: Int = 0): JSONObject? =
-        call(context, JSONObject().put("fn", "view").put("state", JSONObject(state)).put("now", now).put("cursor", cursor))
+    fun view(context: Context, state: String, now: Long = System.currentTimeMillis(), cursor: Int = 0, events: JSONArray? = null): JSONObject? =
+        call(context, JSONObject().put("fn", "view").put("state", JSONObject(state)).put("now", now).put("cursor", cursor).put("events", events ?: JSONArray()))
             ?.takeIf { !it.has("error") }
 
     fun parse(context: Context, text: String, state: String, now: Long = System.currentTimeMillis()): JSONObject? =

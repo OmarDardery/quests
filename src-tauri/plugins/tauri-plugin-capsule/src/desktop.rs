@@ -26,11 +26,16 @@ impl<R: Runtime> Capsule<R> {
             ai_apps: Vec::new(),
             system_colors: None,
             full_screen_allowed: None,
+            calendar_allowed: false,
             platform: "desktop".to_string(),
         })
     }
 
     pub fn request_capsule_permissions(&self) -> crate::Result<CapsuleStatus> {
+        self.get_capsule_status()
+    }
+
+    pub fn request_calendar(&self) -> crate::Result<CapsuleStatus> {
         self.get_capsule_status()
     }
 

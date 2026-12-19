@@ -7,6 +7,7 @@ Default permissions for the Android Capsule & Live Updates plugin
 - `allow-get-capsule-status`
 - `allow-request-capsule-permissions`
 - `allow-open-live-update-settings`
+- `allow-request-calendar`
 - `allow-sync-schedule`
 - `allow-open-exact-alarm-settings`
 - `allow-open-overlay-settings`
@@ -311,6 +312,32 @@ Enables the request_battery_exemption command without any pre-configured scope.
 <td>
 
 Denies the request_battery_exemption command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:allow-request-calendar`
+
+</td>
+<td>
+
+Enables the request_calendar command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`capsule:deny-request-calendar`
+
+</td>
+<td>
+
+Denies the request_calendar command without any pre-configured scope.
 
 </td>
 </tr>

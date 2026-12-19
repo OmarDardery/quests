@@ -25,6 +25,10 @@ impl<R: Runtime> Capsule<R> {
         self.0.run_mobile_plugin("requestCapsulePermissions", EmptyArgs {}).map_err(Into::into)
     }
 
+    pub fn request_calendar(&self) -> crate::Result<CapsuleStatus> {
+        self.0.run_mobile_plugin("requestCalendar", EmptyArgs {}).map_err(Into::into)
+    }
+
     pub fn open_live_update_settings(&self) -> crate::Result<()> {
         self.0.run_mobile_plugin("openLiveUpdateSettings", EmptyArgs {}).map_err(Into::into)
     }

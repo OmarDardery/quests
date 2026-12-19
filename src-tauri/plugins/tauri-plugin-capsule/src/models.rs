@@ -25,6 +25,9 @@ pub struct CapsuleStatus {
     /// Android 14+: full-screen alarm allowed.
     #[serde(default)]
     pub full_screen_allowed: Option<bool>,
+    /// Calendar can be read for the Live Update's timeline.
+    #[serde(default)]
+    pub calendar_allowed: bool,
     pub platform: String,
 }
 

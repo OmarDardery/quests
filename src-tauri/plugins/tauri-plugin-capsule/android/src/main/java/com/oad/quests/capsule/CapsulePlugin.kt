@@ -68,6 +68,10 @@ class SendTextArgs {
         Permission(
             strings = [Manifest.permission.POST_NOTIFICATIONS],
             alias = "postNotifications"
+        ),
+        Permission(
+            strings = [Manifest.permission.READ_CALENDAR],
+            alias = "calendar"
         )
     ]
 )
@@ -331,6 +335,23 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(buildStatusObject())
     }
 
+    /** Calendar on the Live Update's timeline: asks once, then resolves with the status either way. */
+    @Command
+    fun requestCalendar(invoke: Invoke) {
+        if (CalendarReader.allowed(activity)) {
+            LiveStore.postCapsule(activity)
+            invoke.resolve(buildStatusObject())
+        } else {
+            requestPermissionForAlias("calendar", invoke, "calendarPermissionCallback")
+        }
+    }
+
+    @PermissionCallback
+    private fun calendarPermissionCallback(invoke: Invoke) {
+        if (CalendarReader.allowed(activity)) LiveStore.postCapsule(activity)
+        invoke.resolve(buildStatusObject())
+    }
+
     @Command
     fun openLiveUpdateSettings(invoke: Invoke) {
         val intent = Intent().apply {
@@ -452,6 +473,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
             put("overlayAllowed", IslandService.canDraw(activity))
             put("batteryUnrestricted", batteryUnrestricted())
             put("aiApps", aiApps())
+            put("calendarAllowed", CalendarReader.allowed(activity))
             systemColors()?.let { put("systemColors", it) }
             if (Build.VERSION.SDK_INT >= 34) {
                 val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

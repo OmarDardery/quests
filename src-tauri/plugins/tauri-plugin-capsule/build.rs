@@ -2,6 +2,7 @@ const COMMANDS: &[&str] = &[
     "get_capsule_status",
     "request_capsule_permissions",
     "open_live_update_settings",
+    "request_calendar",
     "sync_schedule",
     "open_exact_alarm_settings",
     "open_overlay_settings",

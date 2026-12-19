@@ -427,6 +427,18 @@
           "markdownDescription": "Denies the request_battery_exemption command without any pre-configured scope."
         },
         {
+          "description": "Enables the request_calendar command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-request-calendar",
+          "markdownDescription": "Enables the request_calendar command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the request_calendar command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-request-calendar",
+          "markdownDescription": "Denies the request_calendar command without any pre-configured scope."
+        },
+        {
           "description": "Enables the request_capsule_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-request-capsule-permissions",
@@ -475,10 +487,10 @@
           "markdownDescription": "Denies the sync_schedule command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`\n- `allow-open-overlay-settings`\n- `allow-pick-alarm-sound`\n- `allow-open-full-screen-settings`\n- `allow-request-battery-exemption`\n- `allow-share-backup`\n- `allow-send-text`\n- `allow-open-url`\n- `allow-pick-backup`\n- `allow-drain-queue`\n- `allow-haptic`",
+          "description": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-request-calendar`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`\n- `allow-open-overlay-settings`\n- `allow-pick-alarm-sound`\n- `allow-open-full-screen-settings`\n- `allow-request-battery-exemption`\n- `allow-share-backup`\n- `allow-send-text`\n- `allow-open-url`\n- `allow-pick-backup`\n- `allow-drain-queue`\n- `allow-haptic`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`\n- `allow-open-overlay-settings`\n- `allow-pick-alarm-sound`\n- `allow-open-full-screen-settings`\n- `allow-request-battery-exemption`\n- `allow-share-backup`\n- `allow-send-text`\n- `allow-open-url`\n- `allow-pick-backup`\n- `allow-drain-queue`\n- `allow-haptic`"
+          "markdownDescription": "Default permissions for the Android Capsule & Live Updates plugin\n#### This default permission set includes:\n\n- `allow-get-capsule-status`\n- `allow-request-capsule-permissions`\n- `allow-open-live-update-settings`\n- `allow-request-calendar`\n- `allow-sync-schedule`\n- `allow-open-exact-alarm-settings`\n- `allow-open-overlay-settings`\n- `allow-pick-alarm-sound`\n- `allow-open-full-screen-settings`\n- `allow-request-battery-exemption`\n- `allow-share-backup`\n- `allow-send-text`\n- `allow-open-url`\n- `allow-pick-backup`\n- `allow-drain-queue`\n- `allow-haptic`"
         }
       ]
     }

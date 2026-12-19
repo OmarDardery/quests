@@ -6,6 +6,7 @@ permissions = [
   "allow-get-capsule-status",
   "allow-request-capsule-permissions",
   "allow-open-live-update-settings",
+  "allow-request-calendar",
   "allow-sync-schedule",
   "allow-open-exact-alarm-settings",
   "allow-open-overlay-settings",

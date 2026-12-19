@@ -16,6 +16,11 @@ pub(crate) async fn request_capsule_permissions<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn request_calendar<R: Runtime>(app: AppHandle<R>) -> Result<CapsuleStatus> {
+    app.capsule().request_calendar()
+}
+
+#[command]
 pub(crate) async fn open_live_update_settings<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     app.capsule().open_live_update_settings()
 }

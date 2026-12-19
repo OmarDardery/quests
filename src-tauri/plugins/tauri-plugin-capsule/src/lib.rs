@@ -37,6 +37,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::get_capsule_status,
             commands::request_capsule_permissions,
             commands::open_live_update_settings,
+            commands::request_calendar,
             commands::sync_schedule,
             commands::open_exact_alarm_settings,
             commands::open_overlay_settings,
