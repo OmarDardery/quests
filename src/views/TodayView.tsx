@@ -1,4 +1,4 @@
-import { CalendarOff, ChevronDown, Flame, Plus, Settings, Shield } from "lucide-react";
+import { CalendarOff, ChevronDown, Flame, Moon, Plus, Settings, Shield } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { ProgressRing } from "../components/ProgressRing";
@@ -8,12 +8,13 @@ import { DisruptSheet } from "../components/DisruptSheet";
 import { Dial } from "../components/Dial";
 import { Sheet } from "../components/Sheet";
 import { arcWindow, dialFor, fullWindow } from "../engine/dial";
+import { dismissPlannerCard } from "../engine/setup";
 import { MAX_SHIELDS } from "../engine/seed";
 import { longDate } from "../lib/format";
 import { haptic } from "../lib/haptics";
 import { ViewCtx } from "./shared";
 
-export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
+export function TodayView(ctx: ViewCtx & { onSettings: () => void; onPlannerSetup: () => void }) {
   const { app, today, lists, toggle, open, remove, add } = ctx;
   const state = app.state!;
   const [showDone, setShowDone] = useState(false);
@@ -113,6 +114,22 @@ export function TodayView(ctx: ViewCtx & { onSettings: () => void }) {
           )}
         </div>
       </Sheet>
+
+      <AnimatePresence initial={false}>
+        {!planner && state.settings.plannerCard === "show" && (
+          <motion.section key="planner-card" className="planner-card" layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0 }}>
+            <span className="tile-icon" style={{ background: "var(--indigo)" }}><Moon size={18} /></span>
+            <div className="planner-card__text">
+              <b>New: Day planner</b>
+              <span>Wake and bed times, a wake alarm and routines. Nothing changes until you set it up.</span>
+              <div className="planner-card__actions">
+                <button type="button" className="btn-small" onClick={() => (haptic("light"), ctx.onPlannerSetup())}>Set up</button>
+                <button type="button" className="link" onClick={() => (haptic("selection"), app.act((s) => dismissPlannerCard(s)))}>Not now</button>
+              </div>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {planner && (
         <AnimatePresence initial={false} mode="popLayout">

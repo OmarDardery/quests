@@ -8,6 +8,7 @@ import { TabBar } from "./components/TabBar";
 import { TaskEditor } from "./components/TaskEditor";
 import { Walkthrough } from "./components/Walkthrough";
 import { Setup } from "./components/Setup";
+import { plannerSetup } from "./engine/setup";
 import { actions, isDoneOn, overdue } from "./engine";
 import { useApp } from "./hooks/useApp";
 import { capsuleApi } from "./lib/bridge";
@@ -31,6 +32,7 @@ export default function App() {
   const [listEdit, setListEdit] = useState<{ list: TaskList | null } | null>(null);
   const [dumping, setDumping] = useState(false);
   const [help, setHelp] = useState(false);
+  const [plannerSetupOpen, setPlannerSetupOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,7 +120,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18 }}
           >
-            {tab === "today" && <TodayView {...ctx} onSettings={() => setRoute({ kind: "settings" })} />}
+            {tab === "today" && <TodayView {...ctx} onSettings={() => setRoute({ kind: "settings" })} onPlannerSetup={() => setPlannerSetupOpen(true)} />}
             {tab === "upcoming" && <UpcomingView {...ctx} />}
             {tab === "lists" && (
               <ListsView
@@ -235,6 +237,21 @@ export default function App() {
         {help && (
           <motion.div key="help" className="overlay" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 40 }}>
             <Walkthrough mode="replay" capsule={app.capsuleStatus} onFinish={() => setHelp(false)} onClose={() => setHelp(false)} />
+          </motion.div>
+        )}
+        {plannerSetupOpen && (
+          <motion.div key="planner-setup" className="overlay" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 40 }}>
+            <Setup
+              kind="planner"
+              capsule={app.capsuleStatus}
+              {...permissionHandlers}
+              initialPlanner={state.settings.planner}
+              onClose={() => setPlannerSetupOpen(false)}
+              onFinish={(d) => {
+                setPlannerSetupOpen(false);
+                app.act((s, now) => plannerSetup(s, now, d), { toast: d.settings.planner.enabled ? "Day planner is on" : undefined });
+              }}
+            />
           </motion.div>
         )}
       </AnimatePresence>

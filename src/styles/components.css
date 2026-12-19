@@ -1928,3 +1928,9 @@ input[type="time"].input-plain {
   flex: 1; min-width: 0; padding: 10px 14px; border: 0; border-radius: 999px;
   background: var(--card); box-shadow: var(--shadow-card); font: 15px var(--font); color: var(--label);
 }
+.planner-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-bottom: 18px; border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow-card); overflow: hidden; }
+.planner-card .tile-icon { width: 36px; height: 36px; border-radius: 11px; flex: none; }
+.planner-card__text { display: grid; gap: 3px; }
+.planner-card__text b { font: 600 17px var(--font-display); color: var(--label); }
+.planner-card__text span { font-size: 14px; line-height: 1.4; color: var(--label-2); }
+.planner-card__actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }

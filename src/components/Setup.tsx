@@ -34,6 +34,8 @@ interface Props {
   onFinish: (draft: SetupDraft) => void;
   /** Planner run: close without changes. */
   onClose?: () => void;
+  /** Planner run: the user's current planner, to start from. */
+  initialPlanner?: PlannerSettings;
   /** First run: open the "How Quests works" explainer. */
   onHelp?: () => void;
   onRequestNotifications?: () => Promise<void>;
@@ -118,8 +120,13 @@ function RoutineSteps({ kind, steps, onChange }: { kind: "morning" | "evening"; 
   );
 }
 
-export function Setup({ kind, capsule, onFinish, onClose, onHelp, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onOpenOverlay, onKeepRunning }: Props) {
-  const [draft, setDraft] = useState<SetupDraft | null>(() => (kind === "planner" ? setupDraft("custom") : null));
+export function Setup({ kind, capsule, onFinish, onClose, onHelp, initialPlanner, onRequestNotifications, onOpenExactAlarms, onOpenLiveUpdates, onOpenOverlay, onKeepRunning }: Props) {
+  const [draft, setDraft] = useState<SetupDraft | null>(() => {
+    if (kind !== "planner") return null;
+    const d = setupDraft("custom");
+    if (initialPlanner) d.settings.planner = { ...initialPlanner, enabled: true, alarm: { ...initialPlanner.alarm, enabled: true } };
+    return d;
+  });
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const systemDark = useSystemDark();
