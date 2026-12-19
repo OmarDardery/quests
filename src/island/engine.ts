@@ -19,6 +19,8 @@ import { arcWindow, dialFor } from "../engine/dial";
 import { toggleNoteLine } from "../engine/notes";
 import { hauntAge, haunting, hauntTier, pillOrder, type HauntTier } from "../engine/haunt";
 import type { Task } from "../types/quests";
+import { liveFor, type LiveView } from "./live";
+import { moveTask, setTaskTime } from "../engine/plan";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -70,6 +72,8 @@ export interface IslandView {
   dial: DialModel;
   /** Disrupt today for today, if any, with its card text. */
   disruption: { kind: DisruptionKind; label: string } | null;
+  /** What the Live Update shows. */
+  live: LiveView;
 }
 
 export type IslandAction =
@@ -83,7 +87,9 @@ export type IslandAction =
   | { type: "refresh" }
   | { type: "disrupt"; kind: DisruptionKind; at?: string | null; lateBy?: number; moveAlarm?: boolean }
   | { type: "undisrupt" }
-  | { type: "noteTick"; noteId: string; line: number };
+  | { type: "noteTick"; noteId: string; line: number }
+  | { type: "snooze"; id: string; minutes: number }
+  | { type: "tomorrow"; id: string };
 
 export interface IslandResult {
   state: AppState;
@@ -156,7 +162,7 @@ export function view(state: AppState, nowMs: number): IslandView {
   const open = pool.filter((t) => !t.done);
   const p = progressFor(s, day);
   const queue = pillOrder(s, nowMs).map((t) => t.id);
-  return {
+  const v: Omit<IslandView, "live"> = {
     day,
     dateLabel: longDate(day),
     progress: { done: p.done, total: p.total, percent: p.percent },
@@ -186,6 +192,7 @@ export function view(state: AppState, nowMs: number): IslandView {
       return d ? { kind: d.kind, label: disruptionLabel(d) } : null;
     })(),
   };
+  return { ...v, live: liveFor(s, nowMs, v) };
 }
 
 export function parse(text: string, state: AppState, nowMs: number): ParsedChips {
@@ -210,6 +217,7 @@ export function parse(text: string, state: AppState, nowMs: number): ParsedChips
 const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
   queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal", noteTick: undefined,
+  snooze: undefined, tomorrow: "Moved to tomorrow",
 };
 
 export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
@@ -228,6 +236,16 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
       case "update": r = upsertTask(base, now, a.task); break;
       case "undisrupt": r = undoDisruption(base, now); break;
       case "noteTick": r = toggleNoteLine(base, now, a.noteId, a.line); break;
+      case "tomorrow": r = moveTask(base, now, a.id, addDays(today(base, now), 1)); break;
+      case "snooze": {
+        const t = base.tasks.find((x) => x.id === a.id);
+        if (!t) throw new Error("Task not found");
+        const at = new Date(Math.ceil((nowMs + a.minutes * 60_000) / 300_000) * 300_000);
+        const time = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+        const moved = isRepeating(t) ? base : moveTask(base, now, t.id, today(base, now)).state;
+        r = setTaskTime(moved, now, t.id, time);
+        return { state: r.state, schedule: buildSchedule(r.state, now), message: `Snoozed to ${time}` };
+      }
       case "disrupt": {
         const d = disrupt(base, now, a);
         return { state: d.state, schedule: buildSchedule(d.state, now), message: DISRUPT_NAMES[a.kind] };
