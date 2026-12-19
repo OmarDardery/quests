@@ -20,7 +20,7 @@ Quests: To-do & Routines
 
 **Short description** (80 max)
 ```
-Private, open-source to-dos over every app. Works with Claude, ChatGPT, Gemini.
+Private, open-source to-dos in a Live Update. Works with Claude, ChatGPT, Gemini
 ```
 
 **Full description**
@@ -37,7 +37,7 @@ WORKS WITH YOUR AI
 Write everything on your mind, send it to Claude, ChatGPT or Gemini with one tap, and share the reply back. Every task arrives with dates, repeats, lists and steps. Set it up once and you can brain dump right inside your AI app. No API keys, and Quests never sends anything itself.
 
 YOUR COLOURS
-Five palettes in light and dark, or your wallpaper's colours on Android 12 and later. The floating island follows along.
+Five palettes in light and dark, or your wallpaper's colours on Android 12 and later.
 
 YOUR DAY AT A GLANCE
 A dial shows your next few hours, every task a dot at its time. Tap it to see the whole day, sleep and routines included, and drag the sun or moon to move your wake and bed times.
@@ -45,11 +45,11 @@ A dial shows your next few hours, every task a dot at its time. Tap it to see th
 DAY PLANNER
 Tell Quests when you get up and go to bed. A real wake alarm, morning and evening routines, a gentle wind-down, and quiet nights: reminders wait until you're up. Slept in or out all day? Tap Disrupt today and the day adjusts.
 
-FLOATING ISLAND
-A small pill under the status bar shows what's next: "in 25 min · Call mum". Swipe right to finish, left for the next task, tap to open today's list, add and edit anything without leaving the app you're in. Prefer something smaller? Switch to an edge bubble you can drag anywhere.
+YOUR DAY IN A LIVE UPDATE
+What's next sits in the status bar and on your lock screen: a countdown to your next task, a timeline of your day, and buttons that fit the moment: Done, Snooze, Tomorrow, Add, Plan, with Undo. Tap it to see today over any app, add and edit without leaving what you're doing. Want it always in view? Turn on a floating bubble you can drag anywhere.
 
 NOTES LINKED TO TASKS
-Gym points to your exercises, lunch to your options, a payment to who and why. Checklists you tick right in the note, on the app or the island.
+Gym points to your exercises, lunch to your options, a payment to who and why. Checklists you tick right in the note.
 
 HAUNT
 Tasks with no deadline don't get lost: switch on Haunt and they climb your list the longer they wait.
@@ -63,7 +63,6 @@ Type "Gym every mon and thu at 7pm #routine" and the date, time, repeat and list
 EVERYWHERE ON YOUR PHONE
 • Share any text or link to Quests to save it as a task
 • Quick Settings tile with what's left today
-• Status-bar counter with Done and Next (Live Update on Android 16)
 • Reminders with Done and Snooze
 
 BUILT FOR ROUTINES
@@ -83,7 +82,7 @@ Questions: quests-support@dardery.work
 | Feature graphic 1024×500 | `store/graphics/feature-1024x500.png` |
 | Phone screenshots 1080×1920 | `store/screenshots/1-today.png` … `13-haunt.png` (upload in this order) |
 
-Tip: add 1–2 screenshots of the floating island and the share sheet taken on your phone; the web preview can't show them.
+Tip: add 1–2 screenshots of the Live Update (status bar and lock screen) and the share sheet taken on your phone; the web preview can't show them.
 
 ## 4. App content (Policy → App content)
 
@@ -105,9 +104,9 @@ Type: **Special use** (`FOREGROUND_SERVICE_SPECIAL_USE`)
 
 Description:
 ```
-Quests shows a floating to-do "island" over other apps (with the user's permission to display over other apps). The user turns it on in Settings and sees it at all times: it shows the next task, lets them tick tasks off, add and edit tasks, and shows reminders. A foreground service is needed to keep this user-visible overlay on screen while other apps are in use; it stops as soon as the user turns the island off. No other foreground service type covers an always-visible overlay.
+Quests can show an optional floating to-do bubble over other apps (with the user's permission to display over other apps). The user turns it on in Settings and sees it at all times: it shows how many tasks are left, opens today's list to tick off, add and edit tasks, and shows reminders. A foreground service keeps this user-visible overlay on screen while other apps are in use; it stops as soon as the user turns the bubble off. The same service briefly runs the today panel the user opens by tapping Quests' notification, and stops when the panel closes. No other foreground service type covers an always-visible overlay.
 ```
-Video: record 20–30 s on your phone: Settings → turn on the floating island → go to another app → tap the island, tick a task → turn it off in Settings. Upload to YouTube as unlisted and paste the link.
+Video: record 20–30 s on your phone: Settings → turn on the floating bubble → go to another app → tap the bubble, tick a task → turn it off in Settings. Upload to YouTube as unlisted and paste the link.
 
 ### Foreground service: wake alarm (same form, add a second type)
 
@@ -137,6 +136,14 @@ Use case: **Alarm**. Quests uses a full-screen intent only for the Day planner's
 1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and add a `CHANGELOG.md` entry.
 2. Merge to `main`, run the release workflow, and download `quests-vX.Y.Z.aab` from the GitHub Release.
 3. Play Console → Testing or Production → Create release → upload the `.aab` → paste the changelog entry as release notes.
+
+### Release notes for 2.1.0 (500 max)
+```
+• Your day in a Live Update: countdown, timeline and a changing icon
+• Done, Snooze, Tomorrow, Add and Undo, from the lock screen too
+• Tap it for today over any app
+• The floating pill is gone; a floating bubble is optional
+```
 
 ### Release notes for 1.9.0 (500 max)
 ```

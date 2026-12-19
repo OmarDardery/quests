@@ -778,7 +778,7 @@ class IslandService : Service() {
 
     private fun hideForToday(day: String) {
         LiveStore.setIslandHiddenDay(this, day)
-        Toast.makeText(this, "Island hidden for today. Open Quests to bring it back.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Bubble hidden for today. Open Quests to bring it back.", Toast.LENGTH_LONG).show()
         render()
     }
 

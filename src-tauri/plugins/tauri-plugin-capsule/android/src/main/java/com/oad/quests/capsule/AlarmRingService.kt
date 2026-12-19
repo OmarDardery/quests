@@ -115,6 +115,7 @@ class AlarmRingService : Service() {
         fun dismiss(context: Context) {
             stop(context)
             LiveStore.dismissWake(context)
+            LiveStore.postCapsule(context) // the Live Update moves from the moon to the day
             // Good morning: the island drops open with today (the morning routine is first on the list).
             val day = IslandService.snapshot()?.day ?: LiveStore.dayView(context)?.day ?: return
             val body = AlarmReceiver.morningSummary(context) ?: return

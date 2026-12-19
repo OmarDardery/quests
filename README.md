@@ -1,8 +1,8 @@
 # Quests
 
-**A private, open-source to-do companion for Android, with a floating island over every app.**
+**A private, open-source to-do companion for Android, with your day in a Live Update.**
 
-Quests keeps your day in a small "island" under the status bar: what's next, a live countdown, and one swipe to tick it off, without opening anything. It works with the AI apps you already use (Claude, ChatGPT, Gemini) to turn a messy brain dump into a plan, and it never sends your data anywhere.
+Quests keeps your day in the status bar and on the lock screen: what's next, a live countdown, a timeline of your day, and one tap to tick it off, without opening anything. It works with the AI apps you already use (Claude, ChatGPT, Gemini) to turn a messy brain dump into a plan, and it never sends your data anywhere.
 
 - **Private:** no account, no ads, no analytics, no servers. Your tasks stay on your phone.
 - **Open source:** GPL-3.0. Read every line, build it yourself, or fork it.
@@ -15,20 +15,21 @@ Quests keeps your day in a small "island" under the status bar: what's next, a l
 
 | Area | What you get |
 |---|---|
-| **Floating island** | The app, over every app. The pill shows "3 left · Dishes": swipe right to finish it, left for the next, up to hide for an hour, long-press to hide for the day. Tap it for today (overdue, subtasks, undo), quick add with live chips, and a full task editor (date, time, repeat, list, subtasks, delete). Tabs for Upcoming, Lists and Search. Reminders drop the island open with Done and Snooze; the pill counts down to the next timed task; it hides in full-screen apps. Morning brief and evening check ("Plan" or "Move all to tomorrow"), voice add, and an optional edge-bubble style. Share text or links to Quests from any app; a Quick Settings tile shows what's left. Runs the app's own engine, so it works for days with the app closed. Needs "Display over other apps" |
-| **Status-bar capsule** | What's left today, next to the clock (Android 16 Live Update; a plain notification on 8–15). **Done** ticks off the task shown, **Next** skips to another, **Add** lets you type a new task. Works for 7 days without opening the app |
+| **Live Update** | Your day in the status bar and on the lock screen (Android 16 Live Update; a rich notification on 8–15). The icon and chip change with the moment: a countdown to the next timed task, "Overdue" or "30m late", routine steps ("2/4"), a moon with your alarm time at night, a ghost for a haunted task. A timeline bar of your waking day with a dot per timed task, and "Next" for what follows. Buttons that fit the moment (**Done**, **Snooze 15 min**, **Tomorrow**, **Step done**, **Plan**, **Move all**, **Add**, **Undo**), working from the lock screen. Tap it for today over any app: tick off, subtasks, quick add with live chips, a full task editor, Upcoming, Lists and Search. Runs the app's own engine, so it stays right for days with the app closed |
+| **Floating bubble** | Optional, off by default: a ring with the count on the screen edge that you can drag anywhere; tap it for the same panel. Reminders can drop it open with Done and Snooze; it hides in full-screen apps. Needs "Display over other apps" |
+| **Everywhere else** | Morning brief and evening check ("Plan" or "Move all to tomorrow"), voice add, share text or links to Quests from any app, and a Quick Settings tile with what's left |
 | **Reminders** | At a task's time, with **Done** and **Snooze 1 h**, plus an optional end-of-day nudge if tasks are still open. Exact alarms, re-armed after a reboot |
 | **Lists** | Your own lists (Chores, Routine, Study… any name, colour and icon). Smart lists: Today, Scheduled, All, Repeating |
 | **Repeats** | Daily, weekdays, weekends, weekly, monthly, yearly, or custom: every N days / weeks (on chosen weekdays) / months / years |
 | **Quick add** | One line: `Gym every mon and thu at 7pm #routine`. Dates, times, repeats and lists are picked up as you type |
 | **Today** | A dial of your next few hours (tap for the whole day, drag ☀/☾ to move wake and bed), then overdue, open and completed tasks with a progress ring. Swipe right to complete, left to delete, undo for 5 seconds |
 | **Upcoming** | The next 14 days, later tasks and tasks with no date |
-| **Notes** | A Notes tab for anything a task needs: exercises, lunch options, who to pay and why. Link a note to any number of tasks; `- [ ]` lines are tappable checks, links open in the browser. Shown in the editor and on the island |
-| **Haunt** | For tasks with no date: from day 7 they climb Today and the island, orange then red, with an optional daily nudge |
+| **Notes** | A Notes tab for anything a task needs: exercises, lunch options, who to pay and why. Link a note to any number of tasks; `- [ ]` lines are tappable checks, links open in the browser. Shown in the editor and the panel |
+| **Haunt** | For tasks with no date: from day 7 they climb Today and the Live Update, orange then red, with an optional daily nudge |
 | **History** | Keep finished tasks for 30 days, 90 days, a year, forever, or off. Browse them by day and **Add again** |
 | **Plan tomorrow** | The evening check shows what's left and what's on tomorrow; **Plan** moves leftovers, adds tasks and sets times. Also in Upcoming |
-| **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, or pick a palette (Sage, Plum, Graphite, Dusk, or your wallpaper's colours on Android 12+); the island follows it. Newsreader + Geist type, spring animations, native Android haptics |
-| **Day planner** | Optional. Wake and bed times (weekends too), a full-screen wake alarm with snooze and a gentle ramp, morning and evening routines, a wind-down reminder, quiet nights (reminders move to wake time), sleep-time warnings, and **Disrupt today** (slept in, late night, out, off day). The island follows the day: routine steps, wind-down, a dim moon while you sleep |
+| **Feel** | Apple-style layout in the cream (light) and navy (dark) brand, or pick a palette (Sage, Plum, Graphite, Dusk, or your wallpaper's colours on Android 12+); the panel and bubble follow it. Newsreader + Geist type, spring animations, native Android haptics |
+| **Day planner** | Optional. Wake and bed times (weekends too), a full-screen wake alarm with snooze and a gentle ramp, morning and evening routines, a wind-down reminder, quiet nights (reminders move to wake time), sleep-time warnings, and **Disrupt today** (slept in, late night, out, off day). The Live Update follows the day: routine steps, wind-down, a moon with your alarm time while you sleep |
 | **Setup** | Simple (name, wake and bed, palette, permissions) or Custom (every preference), with the palette and your day previewed live. Already set up? A card on Today offers the Day planner once |
 | **Brain dump** | Write everything down and send it to Claude, ChatGPT or Gemini with the prompt typed in. Share the reply back (Share → Add to Quests) and every task is added. A Claude skill and GPT/Gem instructions let you brain dump right in the AI app. No API keys; Quests sends nothing itself |
 
@@ -52,7 +53,7 @@ _Competitor details from their public pricing and help pages and recent reviews,
 - **Google Play:** coming soon.
 - **APK:** download the latest from [Releases](../../releases).
 
-On first launch, allow notifications. For the floating island, allow "Display over other apps".
+On first launch, allow notifications (and Live Updates on Android 16). For the optional floating bubble, allow "Display over other apps".
 
 ## Updates
 
@@ -81,8 +82,8 @@ src/engine/        all app rules as pure TypeScript functions (+ tests)
 src/hooks/         useApp (state, rollover, theme, notification sync, notification queue)
 src/components/    UI building blocks; src/views/ Today, Upcoming, Lists, list page, Settings
 src-tauri/         Rust shell: atomic JSON save/load only
-src/island/         the engine bundled into the Android island (JavaScriptSandbox)
-src-tauri/plugins/tauri-plugin-capsule/   Kotlin: island, capsule, reminders, share target, tile, alarms
+src/island/         the engine bundled into Android for the Live Update, panel and bubble (JavaScriptSandbox)
+src-tauri/plugins/tauri-plugin-capsule/   Kotlin: Live Update, panel, bubble, reminders, share target, tile, alarms
 store/             Google Play listing, graphics, form answers and the phone test checklist
 ```
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 — 2026-12-19
+
+- **The Live Update is now the main way to see your day.** It sits in the status bar and on the lock screen, with no window over your apps. Its icon and chip change with your day: a countdown to the next timed task ("12 min"), "Overdue" or "30m late" in red, "2/4" through a routine, a moon with your alarm time at night, a ghost for a haunted task, and a tick when you're done.
+- **A timeline bar** across your waking day, with a dot for each timed task (one segment per task without the Day planner). "Next" lists the following tasks; **Next** cycles through them.
+- **Smart buttons** that fit the moment: **Done**, **Snooze 15 min**, **Tomorrow**, **Step done** for routines, **Plan** and **Move all** in the evening, **Add** to type a task, and **Undo** for 5 seconds after each one. They work from the lock screen.
+- **Tap the Live Update** for today over whatever app you're in: tick tasks, add, edit, Upcoming, Lists and Search. Tap outside it or go back to close.
+- **The floating pill is gone.** The edge bubble stays as an option (off by default) in Settings → Notifications → **Floating bubble**. If you used the pill, Quests switches you to the Live Update; bubble users keep their bubble.
+- Android 16: if Live Updates are turned off for Quests, Settings shows **Allow Live Updates**.
+
 ## 2.0.1 — 2026-12-19
 
 - Fixed: after swiping the pill up (or long-pressing it), the island could stay hidden for hours, and restarting the app didn't help. Opening Quests now brings it back straight away, and "hide for an hour" really ends after an hour, even if the phone was asleep. A short message says how to get it back.

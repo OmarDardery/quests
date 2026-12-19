@@ -81,7 +81,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating to-do island drawn over other apps, opened by the user" />
+                android:value="Optional floating to-do bubble, and the today panel the user opens from the notification, drawn over other apps" />
         </service>
 
         <activity

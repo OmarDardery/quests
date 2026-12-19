@@ -45,8 +45,8 @@ internal object CapsuleNotificationBuilder {
             }
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ISLAND, "Floating island", NotificationManager.IMPORTANCE_MIN).apply {
-                description = "Keeps the floating island running. You can hide this one"
+            NotificationChannel(CHANNEL_ISLAND, "Floating bubble", NotificationManager.IMPORTANCE_MIN).apply {
+                description = "Keeps the floating bubble running. You can hide this one"
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -207,8 +207,8 @@ internal object CapsuleNotificationBuilder {
         ensureChannels(context)
         return NotificationCompat.Builder(context, CHANNEL_ISLAND)
             .setSmallIcon(R.drawable.ic_quest_capsule)
-            .setContentTitle("Floating island is on")
-            .setContentText("Tap the island at the top of the screen")
+            .setContentTitle("Floating bubble is on")
+            .setContentText("Tap the bubble to see today")
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
