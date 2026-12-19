@@ -1,4 +1,4 @@
-import { AppState, ListColor, Repeat, Task, TaskList } from "../types/quests";
+import { AppSettings, AppState, ListColor, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay, parseDay, toDayString } from "./dates";
 import { MAX_SHIELDS, defaultPlanner, defaultSettings, newId } from "./seed";
 
@@ -183,6 +183,7 @@ function fromV4(s: Loose, now: Date): AppState {
       hapticsEnabled: settingsIn.hapticsEnabled ?? d.hapticsEnabled,
       onboarded: settingsIn.onboarded ?? true,
       planner: defaultPlanner(),
+      plannerCard: "show",
     },
     lastDailyCycle: s.lastDailyCycle ?? today,
     tasks,
@@ -200,12 +201,21 @@ export function migrate(raw: unknown, now: Date): AppState {
 }
 
 /** Planner settings and disruptions arrived in 1.7.0: fill them in, keeping any partial values. */
+function withoutPlannerCard(s: AppSettings): AppSettings {
+  const { plannerCard: _, ...rest } = s;
+  return rest as AppSettings;
+}
+
 function withPlanner(state: AppState): AppState {
   const p = (state.settings as Loose).planner ?? {};
   const d = defaultPlanner();
   return {
     ...state,
-    settings: { ...state.settings, planner: { ...d, ...p, alarm: { ...d.alarm, ...(p.alarm ?? {}) } } },
+    settings: {
+      ...state.settings,
+      planner: { ...d, ...p, alarm: { ...d.alarm, ...(p.alarm ?? {}) } },
+      plannerCard: (state.settings as Loose).plannerCard ?? (p.enabled ? "done" : "show"),
+    },
     disruptions: Array.isArray((state as Loose).disruptions) ? state.disruptions : [],
   };
 }
@@ -217,7 +227,8 @@ function migrateShape(raw: unknown, now: Date): AppState {
     if (!s.profile || !Array.isArray(s.tasks)) throw new Error("Save data is missing required fields");
     return {
       ...(s as AppState),
-      settings: { ...defaultSettings(true), ...s.settings },
+      // No default for plannerCard here: withPlanner decides it for saves from before 1.9.0.
+      settings: { ...withoutPlannerCard(defaultSettings(true)), ...s.settings },
       lists: Array.isArray(s.lists) ? s.lists : [],
       history: Array.isArray(s.history) ? s.history : [],
     };

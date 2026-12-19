@@ -138,6 +138,8 @@ export interface AppSettings {
   hapticsEnabled: boolean;
   onboarded: boolean;
   planner: PlannerSettings;
+  /** Existing users: the one-time "New: Day planner" card on Today. */
+  plannerCard: "show" | "done";
 }
 
 export interface AppState {
@@ -307,4 +309,16 @@ export interface DialModel {
   /** Today's wake and bed (HH:MM) when the planner is on. */
   wake: string | null;
   bed: string | null;
+}
+
+/** Choices made in first-run setup, before anything is saved. */
+export interface SetupDraft {
+  mode: "simple" | "custom";
+  name: string;
+  starters: ("chores" | "routine" | "study" | "work" | "personal")[];
+  examples: boolean;
+  routineSteps: { morning: string[]; evening: string[] };
+  /** New day starts at (Custom); null = 2 h before wake, 03:00–05:00. */
+  resetHour: number | null;
+  settings: AppSettings;
 }

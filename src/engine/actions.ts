@@ -169,7 +169,7 @@ export function updateSettings(state: AppState, _now: Date, settings: AppSetting
 }
 
 /** Adds or removes the morning and evening routine tasks to match the planner. Keeps edited steps. Mutates. */
-export function syncRoutines(state: AppState, now: Date): void {
+export function syncRoutines(state: AppState, now: Date, steps?: { morning: string[]; evening: string[] }): void {
   const p = state.settings.planner;
   for (const kind of ["morning", "evening"] as const) {
     const want = p.enabled && (kind === "morning" ? p.morningRoutine : p.eveningRoutine);
@@ -185,7 +185,7 @@ export function syncRoutines(state: AppState, now: Date): void {
         date: todayOf(state, now),
         time: null,
         repeat: { every: 1, unit: "day", weekdays: [] },
-        subtasks: ROUTINE_TEMPLATES[kind].map((title) => ({ id: newId("c"), title, done: false })),
+        subtasks: (steps?.[kind] ?? ROUTINE_TEMPLATES[kind]).map((title) => ({ id: newId("c"), title, done: false })),
         completedDay: null,
         completedAt: null,
         createdAt: now.toISOString(),

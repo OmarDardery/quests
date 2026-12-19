@@ -10,3 +10,4 @@ export * from "./migrate";
 export * from "./quickParse";
 export * from "./planner";
 export * from "./dial";
+export * from "./setup";

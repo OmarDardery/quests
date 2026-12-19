@@ -145,6 +145,7 @@ export function defaultSettings(onboarded: boolean): AppSettings {
     hapticsEnabled: true,
     onboarded,
     planner: defaultPlanner(),
+    plannerCard: "done",
   };
 }
 
