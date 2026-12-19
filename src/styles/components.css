@@ -1868,3 +1868,15 @@ input[type="time"].input-plain {
 .planner-card__text b { font: 600 17px var(--font-display); color: var(--label); }
 .planner-card__text span { font-size: 14px; line-height: 1.4; color: var(--label-2); }
 .planner-card__actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+
+/* ───────── History ───────── */
+.history-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.history-more {
+  display: block;
+  margin: 4px auto 24px;
+}

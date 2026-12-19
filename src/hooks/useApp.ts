@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionResult, applyRollover, bootState, cycleDay as cycleDayOf, dailyProgress, finishSetup as setupToState } from "../engine";
+import { ActionResult, applyRollover, bootState, cycleDay as cycleDayOf, dailyProgress, drainLog, finishSetup as setupToState, pruneHistory, splitBackup, actions } from "../engine";
 import { buildSchedule } from "../engine/notifications";
 import { paletteTokens } from "../engine/palettes";
 import { mergeDrained } from "../engine/islandSync";
 import { capsuleApi } from "../lib/bridge";
 import { configureFeedback, doneSound, haptic } from "../lib/haptics";
-import { loadRaw, saveRaw } from "../lib/persist";
-import { AppState, CapsuleStatus, SetupDraft, ThemeChoice } from "../types/quests";
+import { loadHistoryRaw, loadRaw, saveHistoryRaw, saveRaw } from "../lib/persist";
+import { AppState, CapsuleStatus, LogEntry, SetupDraft, ThemeChoice } from "../types/quests";
 
 interface Undo {
   prev: AppState;
@@ -40,25 +40,51 @@ export function useApp() {
   const stateRef = useRef<AppState | null>(null);
   const capsuleStatusRef = useRef<CapsuleStatus | null>(null);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const [history, setHistory] = useState<LogEntry[]>([]);
+  const historyRef = useRef<LogEntry[] | null>(null);
   const systemDark = useSystemDark();
   capsuleStatusRef.current = capsuleStatus;
 
-  const commit = useCallback((next: AppState) => {
+  const saveHistory = useCallback((h: LogEntry[]) => {
+    historyRef.current = h;
+    setHistory(h);
+    const json = JSON.stringify(h);
+    saveChain.current = saveChain.current
+      .then(() => saveHistoryRaw(json))
+      .catch((err) => setToast(`Couldn't save history: ${String(err)}`));
+  }, []);
+
+  const commit = useCallback((input: AppState) => {
+    let next = input;
+    // Move finished work from before today into the history file (once it has loaded).
+    const hist = historyRef.current;
+    const today = cycleDayOf(new Date(), next.settings.dailyResetHour);
+    const drained = hist ? drainLog(next, hist, today) : null;
+    if (drained) {
+      next = drained.state;
+      saveHistory(pruneHistory(drained.history, next.settings.keepFinishedDays, today));
+    }
     stateRef.current = next;
     setState(next);
     const json = JSON.stringify(next);
     saveChain.current = saveChain.current
       .then(() => saveRaw(json))
       .catch((err) => setToast(`Couldn't save: ${String(err)}`));
-  }, []);
+  }, [saveHistory]);
 
   // Boot
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [raw, cap] = await Promise.all([loadRaw(), capsuleApi.getStatus().catch(() => null)]);
+        const [raw, cap, rawHistory] = await Promise.all([
+          loadRaw(),
+          capsuleApi.getStatus().catch(() => null),
+          loadHistoryRaw().catch(() => null),
+        ]);
         if (cancelled) return;
+        historyRef.current = parseHistory(rawHistory);
+        setHistory(historyRef.current);
         setCapsuleStatus(cap);
         try {
           let booted = bootState(raw, new Date());
@@ -226,18 +252,42 @@ export function useApp() {
     [commit]
   );
 
+  // Lowering "Keep finished tasks" prunes the history file at once.
+  const keep = state?.settings.keepFinishedDays;
+  useEffect(() => {
+    const h = historyRef.current;
+    const cur = stateRef.current;
+    if (!h || !cur) return;
+    const pruned = pruneHistory(h, cur.settings.keepFinishedDays, cycleDayOf(new Date(), cur.settings.dailyResetHour));
+    if (pruned.length !== h.length) saveHistory(pruned);
+  }, [keep, saveHistory]);
+
+  /** "Add again" from History: a new undated task with the same title and list. */
+  const addAgain = useCallback(
+    (e: LogEntry) => {
+      const cur = stateRef.current;
+      if (!cur) return;
+      const listId = e.listId && cur.lists.some((l) => l.id === e.listId) ? e.listId : null;
+      commit(actions.upsertTask(cur, new Date(), { id: null, title: e.title, listId, date: null, time: null, repeat: null, subtasks: [] }).state);
+      setToast("Added");
+    },
+    [commit]
+  );
+
   const replaceState = useCallback(
     (raw: string) => {
       try {
-        const s = bootState(raw, new Date());
+        const backup = splitBackup(raw);
+        const s = bootState(JSON.stringify(backup.state), new Date());
         if (!s) throw new Error("Backup is empty");
+        saveHistory(backup.history);
         commit(s);
         setToast("Backup restored");
       } catch (err) {
         setToast(err instanceof Error ? err.message : String(err));
       }
     },
-    [commit]
+    [commit, saveHistory]
   );
 
   const today = state ? actionsToday(state, now) : "";
@@ -266,7 +316,19 @@ export function useApp() {
     act,
     finishSetup,
     replaceState,
+    history,
+    addAgain,
   };
+}
+
+function parseHistory(raw: string | null): LogEntry[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 }
 
 export type AppModel = ReturnType<typeof useApp>;

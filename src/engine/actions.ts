@@ -30,6 +30,7 @@ function markDone(s: AppState, now: Date, t: Task, day: string): ActionResult {
   t.subtasks.forEach((c) => (c.done = true));
   t.completedAt = now.toISOString();
   t.completedDay = day;
+  s.log.push({ day, taskId: t.id, title: t.title, listId: t.listId, at: t.completedAt });
   const after = progressFor(s, day);
   const events: AppEvent[] = ["done"];
   if (!after.restDay && before.percent < 100 && after.percent >= 100) events.push("day-cleared");
@@ -48,6 +49,7 @@ export function uncompleteTask(state: AppState, _now: Date, id: string): ActionR
   const s = clone(state);
   const t = findTask(s, id);
   if (!t.completedAt) return result(s);
+  s.log = s.log.filter((e) => !(e.taskId === t.id && e.day === t.completedDay));
   t.completedAt = null;
   t.completedDay = null;
   t.subtasks.forEach((c) => (c.done = false));

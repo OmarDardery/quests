@@ -7,6 +7,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             storage::load_state_raw,
             storage::save_state_raw,
+            storage::load_history_raw,
+            storage::save_history_raw,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Quests");

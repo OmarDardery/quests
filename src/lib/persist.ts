@@ -19,3 +19,19 @@ export async function saveRaw(json: string): Promise<void> {
   }
   localStorage.setItem(KEY, json);
 }
+
+const HISTORY_KEY = "quests_history";
+
+/** History of finished tasks (a JSON array), kept apart from the state. */
+export async function loadHistoryRaw(): Promise<string | null> {
+  if (isTauriRuntime()) return (await invoke<string | null>("load_history_raw")) ?? null;
+  return localStorage.getItem(HISTORY_KEY);
+}
+
+export async function saveHistoryRaw(json: string): Promise<void> {
+  if (isTauriRuntime()) {
+    await invoke("save_history_raw", { json });
+    return;
+  }
+  localStorage.setItem(HISTORY_KEY, json);
+}

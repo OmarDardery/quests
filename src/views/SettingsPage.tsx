@@ -1,13 +1,14 @@
-import { BatteryCharging, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
-import { motion } from "motion/react";
+import { Archive, BatteryCharging, Bell, BellRing, CheckCheck, Maximize, Sunrise, ChevronRight, Clock, Download, FolderOpen, HelpCircle, History, Moon, PanelTop, Radio, Sparkles, Upload, Vibrate, Volume2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { ReactNode, useState } from "react";
 import { Page } from "../components/Page";
 import { Sheet, Switch } from "../components/Sheet";
-import { actions } from "../engine";
+import { actions, exportBackup as exportBackupJson, pruneHistory } from "../engine";
 import { PALETTES, paletteTokens } from "../engine/palettes";
 import { capsuleApi } from "../lib/bridge";
 import { haptic } from "../lib/haptics";
-import { AppSettings, ThemeChoice } from "../types/quests";
+import { AppSettings, KeepFinished, ThemeChoice } from "../types/quests";
+import { HistoryPage, keepLabel } from "./HistoryPage";
 import { ViewCtx } from "./shared";
 import { DayPlannerSettings } from "../components/DayPlannerSettings";
 
@@ -40,12 +41,18 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
   const s = state.settings;
   const cap = app.capsuleStatus;
   const [restore, setRestore] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [restoreText, setRestoreText] = useState("");
   const update = (patch: Partial<AppSettings>) => app.act((st, now) => actions.updateSettings(st, now, { ...st.settings, ...patch }, null));
 
   const android = !!cap?.supported && cap.platform === "android";
+  const setKeep = (k: KeepFinished) => {
+    const lost = app.history.length - pruneHistory(app.history, k, ctx.today).length;
+    if (lost > 0 && !window.confirm(`This deletes ${lost} older ${lost === 1 ? "entry" : "entries"} from History.`)) return;
+    update({ keepFinishedDays: k });
+  };
   const exportBackup = async () => {
-    const json = JSON.stringify(state, null, 2);
+    const json = exportBackupJson(state, app.history);
     if (android) {
       try {
         await capsuleApi.shareBackup(json, `quests-backup-${ctx.today}.json`);
@@ -67,6 +74,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
   };
 
   return (
+    <>
     <Page title="Settings" back="Today" onBack={ctx.onBack}>
       <p className="group-title">Notifications</p>
       <ul className="group">
@@ -232,6 +240,16 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
 
       <p className="group-title">Data</p>
       <ul className="group">
+        <Row icon={<History size={16} />} color="var(--indigo)" label="History" sub="Everything you finished, by day" onClick={() => setHistoryOpen(true)}>
+          <ChevronRight size={18} className="cell__chev" />
+        </Row>
+        <Row icon={<Archive size={16} />} color="var(--gray)" label="Keep finished tasks">
+          <select className="select-plain" value={String(s.keepFinishedDays)} onChange={(e) => setKeep(e.target.value === "null" ? null : (Number(e.target.value) as KeepFinished))} aria-label="Keep finished tasks">
+            {([0, 30, 90, 365, null] as KeepFinished[]).map((k) => (
+              <option key={String(k)} value={String(k)}>{keepLabel(k)}</option>
+            ))}
+          </select>
+        </Row>
         <Row icon={<Upload size={16} />} color="var(--green)" label="Export backup" sub={android ? "Save to Drive, Files or anywhere" : undefined} onClick={() => void exportBackup()}>
           <ChevronRight size={18} className="cell__chev" />
         </Row>
@@ -286,5 +304,7 @@ export function SettingsPage(ctx: ViewCtx & { onBack: () => void; onHelp: () => 
         </ul>
       </Sheet>
     </Page>
+      <AnimatePresence>{historyOpen && <HistoryPage key="history" {...ctx} onBack={() => setHistoryOpen(false)} />}</AnimatePresence>
+    </>
   );
 }
