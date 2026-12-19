@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 — 2026-12-19
+
+- **Notes.** A new Notes tab. Write anything (a gym routine, lunch options, who to pay and why) and link it to tasks. Lines starting `- [ ]` become tappable checks and links open in your browser. Linked notes show in the task editor and on the floating island, and search finds tasks by their notes.
+- **Haunt.** Turn on **Haunt me** for a task with no date. From day 7 it moves up your Today list and the island, and its chip goes from orange to red the longer it waits. Optional daily nudge at a time you pick.
+- **History** is a setting: keep finished tasks for 30 days, 90 days, a year, forever, or not at all. Settings → History lists them by day, with **Add again**.
+- **Plan tomorrow.** The evening check (on by default at 21:00) now says what's left today and what's already on tomorrow. Tap **Plan** to move leftovers, add tomorrow's tasks and set their times. Also in Upcoming.
+- **No more streaks.** Streaks, shields and scores are gone. Quests is for running your day, not keeping score.
+- Fixes: dial dots line up with the clock; the back gesture no longer leaves the app after quick add; setup fits small screens.
+- **About** in Settings: version, what's new, report a problem (with your phone and Android version filled in), source code.
+- Tidy-up: unused code removed, smaller and faster saves.
+
 ## 1.9.0 — 2026-12-19
 
 - **New setup.** First run starts with **Simple** (name, wake and bed, palette, permissions: about a minute) or **Custom** (also your lists, routines, alarm, island, notifications, haptics and sounds). Every choice can be changed later in Settings.

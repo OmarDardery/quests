@@ -43,13 +43,19 @@ YOUR DAY AT A GLANCE
 A dial shows your next few hours, every task a dot at its time. Tap it to see the whole day, sleep and routines included, and drag the sun or moon to move your wake and bed times.
 
 DAY PLANNER
-Tell Quests when you get up and go to bed. A real wake alarm, morning and evening routines, a gentle wind-down, and quiet nights: reminders wait until you're up. Slept in or out all day? Tap Disrupt today and the day adjusts without touching your streak.
+Tell Quests when you get up and go to bed. A real wake alarm, morning and evening routines, a gentle wind-down, and quiet nights: reminders wait until you're up. Slept in or out all day? Tap Disrupt today and the day adjusts.
 
 FLOATING ISLAND
 A small pill under the status bar shows what's next: "in 25 min · Call mum". Swipe right to finish, left for the next task, tap to open today's list, add and edit anything without leaving the app you're in. Prefer something smaller? Switch to an edge bubble you can drag anywhere.
 
-MORNING BRIEF AND EVENING CHECK
-At 8:00: "3 today · first: 09:00 Gym". At 21:00: what's left, with one tap to move it to tomorrow.
+NOTES LINKED TO TASKS
+Gym points to your exercises, lunch to your options, a payment to who and why. Checklists you tick right in the note, on the app or the island.
+
+HAUNT
+Tasks with no deadline don't get lost: switch on Haunt and they climb your list the longer they wait.
+
+MORNING BRIEF AND PLAN TOMORROW
+At 8:00: "3 today · first: 09:00 Gym". At 21:00: what's left and what's on tomorrow, with one tap to plan it.
 
 QUICK ADD THAT UNDERSTANDS YOU
 Type "Gym every mon and thu at 7pm #routine" and the date, time, repeat and list are set for you. Or say it: voice add uses your phone's own voice typing.
@@ -61,7 +67,7 @@ EVERYWHERE ON YOUR PHONE
 • Reminders with Done and Snooze
 
 BUILT FOR ROUTINES
-Your own lists, repeats from daily to yearly (or every N weeks on chosen days), overdue tasks, subtasks, and a streak with shields for the days life happens.
+Your own lists, repeats from daily to yearly (or every N weeks on chosen days), overdue tasks, subtasks, and an optional history of what you finished. No streaks, no scores.
 
 Questions: quests-support@dardery.work
 ```
@@ -75,7 +81,7 @@ Questions: quests-support@dardery.work
 |---|---|
 | App icon 512×512 | `store/graphics/icon-512.png` |
 | Feature graphic 1024×500 | `store/graphics/feature-1024x500.png` |
-| Phone screenshots 1080×1920 | `store/screenshots/1-today.png` … `8-palettes.png` (upload in this order) |
+| Phone screenshots 1080×1920 | `store/screenshots/1-today.png` … `13-haunt.png` (upload in this order) |
 
 Tip: add 1–2 screenshots of the floating island and the share sheet taken on your phone; the web preview can't show them.
 
@@ -137,6 +143,16 @@ Use case: **Alarm**. Quests uses a full-screen intent only for the Day planner's
 • New setup: Simple (a minute) or Custom (every choice)
 • Live previews: your palette and your day on the dial
 • Already using Quests? Turn on the Day planner from Today
+```
+
+### Release notes for 2.0.0 (500 max)
+```
+• Notes: link a note to any task (exercises, lunch options, who to pay)
+• Haunt: undated tasks climb your list the longer they wait
+• Plan tomorrow from the evening check
+• History is now a setting: 30 days to forever, or off
+• Streaks and scores removed
+• Fixes for the dial, back gesture and small screens
 ```
 
 ### Release notes for 1.8.0 (500 max)

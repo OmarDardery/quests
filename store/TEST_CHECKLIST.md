@@ -1,6 +1,50 @@
 # Phone test checklist
 
-Everything below has only been built and checked in CI, never run on a phone. Install the latest APK, finish setup (allow notifications, **Display over other apps**, **Alarms & reminders**), and tick each line. Note anything that fails with what you saw.
+Everything below has only been built and checked in CI, never run on a phone. Install the latest APK, finish setup (allow notifications, **Display over other apps**, **Alarms & reminders**), and tick each line. Note anything that fails with what you saw. Report problems from Settings → About → **Report a problem**.
+
+## First week (do these first)
+
+1. Day 1: update from 1.9.0 over the old install → your tasks and lists are all there; no streak anywhere.
+2. Day 1: **Notes** and **Haunt** below, with one real note (your gym routine) and one real undated task set to haunt.
+3. Day 1 evening: the evening check → **Plan** → plan tomorrow.
+4. Days 2–7: use the island for everything; tick **Floating island**, **Plan tomorrow** and **Dial** as they come up.
+5. Day 7: **History** below; the haunted task should now show its chip.
+6. Any day: **About**, **Settings and permissions**, then the rest.
+
+## Notes
+
+- [ ] Notes tab → **+** → title and body; leave and come back → saved.
+- [ ] `- [ ] Squats` lines show as checks; tap one → ticked, saved. A link opens the browser.
+- [ ] Task editor → **Link a note** → tick a note → it shows under Notes in the editor with its checks; the task row shows a note icon.
+- [ ] Notes list shows "Linked to 1 task"; the note page lists the task; tap → the task opens.
+- [ ] Search in Notes finds a task by text in its linked note.
+- [ ] Delete a note → **Undo** restores it and its links.
+- [ ] Island: open the task in the editor → Notes section; tick a check there → ticked in the app too. **Open in Quests** opens the app.
+- [ ] Back gesture from a note opened in the editor → back to the editor, not out of the app.
+
+## Haunt
+
+- [ ] Editor of a task with no date or repeat → **Haunt me** switch; with a date or repeat it's hidden.
+- [ ] Under 7 days old: no chip. Day 7 onward: chip "7 d" (orange), later red; the task shows under **Haunting** on Today and on the island, and the pill offers it before the rest of today.
+- [ ] **Nudge me daily** at a time → a reminder "Haunting · N days" at that time.
+- [ ] Give the task a date → haunt turns off.
+
+## History
+
+- [ ] Settings → Keep finished tasks: Off, 30 days, 90 days, 1 year, Forever. Shortening it says how many will be removed.
+- [ ] Settings → History: finished tasks by day, newest first; **Add again** makes a new undated task with the same title and list.
+- [ ] Off → History says it's off; finished one-offs disappear at the next new day.
+
+## About
+
+- [ ] Settings → About shows the version. **What's new** opens the changelog; **Source code** opens the repo.
+- [ ] **Report a problem** opens your email app to quests-support@dardery.work with the version, phone and Android version filled in.
+
+## Plan tomorrow
+
+- [ ] Evening check (default 21:00): "N left today · M on tomorrow" (or "Today's done", "nothing on tomorrow yet"), with **Plan** and **Move all to tomorrow**.
+- [ ] **Plan** opens Quests on the Plan tomorrow sheet: Tomorrow (set times), Left from today (**Later** / **Tomorrow**), Haunting (**Tomorrow**); type "Gym 7am" → added for tomorrow at 07:00.
+- [ ] Upcoming → **Plan tomorrow** opens the same sheet.
 
 ## Floating island (pill)
 
@@ -59,13 +103,13 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] In a new Claude chat: "milk, gym mon wed, pay rent on the 1st" → reply is a JSON block ending "Share this reply → Add to Quests" → sharing it adds the tasks.
 - [ ] **GPT / Gem text** → paste into a ChatGPT GPT and a Gemini Gem → same result.
 
-## Morning brief and evening check
+## Morning brief and evening check (island)
 
 - [ ] Settings → set Morning brief to a time 2 minutes away → island drops open: "Good morning", "N today · first: …", **See today**.
 - [ ] With the island off → a notification instead.
-- [ ] Set Evening check 2 minutes away with tasks left → "N left today" with **Move to tomorrow** and **See today**.
-- [ ] **Move to tomorrow** moves today's open one-offs and overdue tasks; Undo restores them.
-- [ ] With nothing left → no evening check at all.
+- [ ] Set Evening check 2 minutes away with tasks left → "N left today · …" with **Plan** and **Move all to tomorrow**.
+- [ ] **Move all to tomorrow** moves today's open one-offs and overdue tasks; Undo restores them.
+- [ ] With nothing left → "Today's done · …" with **Plan**.
 
 ## Settings and permissions
 
@@ -95,7 +139,7 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] Island while asleep: dim moon with the alarm time; tap opens the panel. Settings → Island while asleep → Hidden → no pill at night.
 - [ ] Morning routine on the island: "Morning routine · 2 of 4" with the step; swipe right ticks the step.
 - [ ] Sleep warning: type "Call mum 23:30" in the app's quick add, in the task editor, and in the island's quick add and editor → "During sleep (…)" → Move to morning sets wake + 30 min.
-- [ ] Disrupt today (app): Slept in, Late night (+1/+2/+3 h, move tomorrow's alarm), Out all day (quiet until …), Off day → card shows; Undo restores. Streak and shields unchanged next day.
+- [ ] Disrupt today (app): Slept in, Late night (+1/+2/+3 h, move tomorrow's alarm), Out all day (quiet until …), Off day → card shows; Undo restores.
 - [ ] Disrupt today (island): "Disrupt today ›" at the end of Today → each option → label with Undo.
 
 ## Dial
