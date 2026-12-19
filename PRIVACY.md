@@ -1,6 +1,6 @@
 # Privacy policy
 
-_Quests · last updated 18 December 2026_
+_Quests · last updated 19 December 2026_
 
 Quests is a to-do app. It has no accounts, no analytics, no ads and no servers, and it collects no personal data.
 
@@ -8,7 +8,7 @@ Quests is open source (GPL-3.0). You can check everything this policy says in it
 
 ## Your data stays on your phone
 
-- Tasks, lists, progress and settings are saved in the app's private storage. The floating island keeps a working copy there too and hands it back to the app.
+- Tasks, lists, progress and settings are saved in the app's private storage. The Live Update and floating bubble keep a working copy there too and hand it back to the app.
 - Quests makes no network calls and sends nothing to us or anyone else.
 - **Export backup** saves a file wherever you choose (for example Google Drive). Quests itself uploads nothing.
 - If backup is on in your phone's settings, Android includes your Quests data in its own backup to your Google account. Android and Google handle this, not Quests; you can turn it off in your phone's settings.
@@ -19,6 +19,10 @@ When you tap **Claude**, **ChatGPT**, **Gemini** or **Other app** in Brain dump,
 
 Quests checks only whether those three apps are installed, to show their buttons. It doesn't look at any other apps.
 
+## Your calendar
+
+Only if you turn on **Calendar on the timeline** (Settings → Live Update) and allow calendar access, Quests reads today's events (title, start, end, all-day) on your phone each time it draws the Live Update. It doesn't save them, doesn't change your calendar and sends nothing anywhere. Turn the setting off, or remove the permission in App info, to stop it.
+
 ## Text you share to Quests
 
 Text or links you share to **Add to Quests** become tasks on your phone. Nothing is sent anywhere.
@@ -27,9 +31,11 @@ Text or links you share to **Add to Quests** become tasks on your phone. Nothing
 
 | Permission | Why |
 |---|---|
-| Notifications | The status-bar counter, reminders, morning brief and evening check |
-| Display over other apps | The floating island. Nothing is read from other apps |
-| Foreground service | Keeps the floating island on screen while you use other apps |
+| Notifications | The Live Update, reminders, morning brief and evening check |
+| Live Updates (promoted notifications) | Shows the Live Update in the status bar and at the top of the lock screen |
+| Calendar (optional) | Today's events on the Live Update timeline, only if you turn it on. Read on the phone, never saved |
+| Display over other apps | The optional floating bubble. Nothing is read from other apps |
+| Foreground service | Keeps the bubble, or the today panel you open from the Live Update, on screen while you use other apps |
 | Alarms & reminders (exact alarms) | So reminders fire on time |
 | Run at startup | Re-arms reminders after a restart, an update or a time change |
 | Vibrate | Haptic feedback, and the wake alarm's vibration |

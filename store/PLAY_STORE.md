@@ -46,7 +46,7 @@ DAY PLANNER
 Tell Quests when you get up and go to bed. A real wake alarm, morning and evening routines, a gentle wind-down, and quiet nights: reminders wait until you're up. Slept in or out all day? Tap Disrupt today and the day adjusts.
 
 YOUR DAY IN A LIVE UPDATE
-What's next sits in the status bar and on your lock screen: a countdown to your next task, a timeline of your day, and buttons that fit the moment: Done, Snooze, Tomorrow, Add, Plan, with Undo. Tap it to see today over any app, add and edit without leaving what you're doing. Want it always in view? Turn on a floating bubble you can drag anywhere.
+What's next sits in the status bar and on your lock screen: a countdown to your next task, a timeline of your day with your calendar on it, and buttons that fit the moment: Done, Snooze, Focus, Tomorrow, Add, Plan, with Undo. Start a focus timer right from it, or let your morning routine time each step. Tap it to see today over any app, add and edit without leaving what you're doing. Choose what your lock screen shows. Want it always in view? Turn on a floating bubble you can drag anywhere.
 
 NOTES LINKED TO TASKS
 Gym points to your exercises, lunch to your options, a payment to who and why. Checklists you tick right in the note.
@@ -130,12 +130,24 @@ Use case: **Alarm**. Quests uses a full-screen intent only for the Day planner's
 | Exact alarms (`SCHEDULE_EXACT_ALARM`) | No form. The user grants it in Android settings. Without it the wake alarm still rings, a few minutes late; Settings says so |
 | Wake lock (`WAKE_LOCK`) | No form. Keeps the phone awake while the alarm rings |
 | Package visibility | Only the three AI apps are named (`<queries>`), no broad query: no form |
+| Calendar (`READ_CALENDAR`) | No form (not a restricted permission). Asked only when the user turns on Calendar on the timeline. Data safety stays **No data collected**: events are read and used on the device only, never stored or sent |
 
 ## 5. Each release
 
 1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and add a `CHANGELOG.md` entry.
 2. Merge to `main`, run the release workflow, and download `quests-vX.Y.Z.aab` from the GitHub Release.
 3. Play Console → Testing or Production → Create release → upload the `.aab` → paste the changelog entry as release notes.
+
+### Release notes for 2.2.0 (500 max)
+```
+• Focus timer in the Live Update: pause, +5 min, done
+• Timed routine steps that run one after another
+• Your calendar on the timeline, with a countdown to meetings
+• Status-bar chip only when it matters, or always
+• Lock screen: everything, the count, or nothing
+• Android 17: big numbers for the always-on display
+• Quick picks under Add
+```
 
 ### Release notes for 2.1.0 (500 max)
 ```

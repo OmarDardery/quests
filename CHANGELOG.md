@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 — 2026-12-19
+
+- **Focus sessions.** Tap **Focus** in the Live Update or a task's editor: the chip counts down 25:00 (or the length you pick in Settings), a timer moves along the bar, with **Pause**, **+5 min** and **Done**. When time's up you get an alert and "Time's up" with **Done**, **+5 min** or **Stop**. Today shows the session as a card too.
+- **Timed routine steps.** Give a routine step a length in its editor ("Shower · 5 min"). **Start** runs it in the Live Update, and ticking a step starts the next timed one.
+- **Calendar on the timeline** (optional, Settings → Live Update). Today's events appear as grey blocks on the day bar, and the chip counts down to a meeting within the hour. Events are read on your phone each time and never saved.
+- **Chip when it matters.** By default the status-bar chip shows for countdowns, late tasks, routines, wind-down, focus and meetings; the rest of the day it's a quiet notification. Choose **Always** to keep it.
+- **Lock screen privacy:** show everything, just "3 left today", or nothing until you unlock.
+- **Android 17:** pick **Numbers** for big, glanceable figures (left, done, next, or the focus timer) that read well on the always-on display. Focus uses it automatically.
+- A sun now travels along the day bar from ☀ to ☾; a clock moves toward a task that's due.
+- **Quick picks** under **Add**: the tasks you finish most often, one tap away.
+
 ## 2.1.0 — 2026-12-19
 
 - **The Live Update is now the main way to see your day.** It sits in the status bar and on the lock screen, with no window over your apps. Its icon and chip change with your day: a countdown to the next timed task ("12 min"), "Overdue" or "30m late" in red, "2/4" through a routine, a moon with your alarm time at night, a ghost for a haunted task, and a tick when you're done.

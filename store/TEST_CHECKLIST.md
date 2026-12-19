@@ -64,6 +64,25 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] Leave the phone for a few hours without opening Quests → the chip and text still match the time (the countdown starts on its own an hour before).
 - [ ] Settings → Notifications → **Live Update** off → it's gone; on → back.
 
+## Focus (2.2)
+
+- [ ] Live Update with untimed tasks → **Focus 25m** → chip counts down from 25:00, a timer moves along the bar, **Pause**, **+5 min**, **Done**.
+- [ ] **Pause** → "Paused", chip stops; **Resume** carries on from the same time.
+- [ ] Let it run out (set Focus length to 15 min, or use +5 then wait) → one alert "Time's up"; Live Update shows **Done / +5 min / Stop**.
+- [ ] Task editor → **Focus for 25 min** → Today shows the focus card ticking; Pause, +5 min, Done and the stop square all work, and the Live Update matches.
+- [ ] Settings → Live Update → Focus length 45 → the next focus runs 45 min.
+- [ ] Routine: open the morning routine's editor → give Water 1 min and Stretch 2 min → at routine time the Live Update shows **Start 1 min** → it counts down → **Step done** → Stretch starts its 2 min on its own.
+
+## Live Update options (2.2)
+
+- [ ] Default (**When it matters**): with only untimed tasks, no chip next to the clock (still in the shade); a task within the hour brings the chip back.
+- [ ] Settings → Status-bar chip → **Always** → chip "N left" all day.
+- [ ] Lock screen → **Count only** → locked phone shows "Quests · 3 left today", details after unlocking. **Hidden** → nothing on the lock screen.
+- [ ] **Calendar on the timeline** → asks for calendar access once → events show as grey blocks on the bar; a meeting within the hour shows a calendar icon and counts down. Deny access → the switch stays off with a message.
+- [ ] Day bar: a sun moves along it, ☀ at the start, ☾ at the end. A task within the hour: a clock moves toward it.
+- [ ] **Add** shows up to 3 quick picks (tasks you've finished most); tapping one adds it.
+- [ ] Android 17: Settings shows **Style** → **Numbers** → big figures (Left, Done, Next); focus shows a big timer either way. Android 16 and older: no Style row.
+
 ## Panel (tap the Live Update)
 
 - [ ] Tap the Live Update over any app → today slides up from the bottom, the app behind dims.
