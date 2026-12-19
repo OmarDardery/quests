@@ -72,6 +72,22 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] Task editor → Focus length set → **Start focus** → Today shows the focus card ticking; Pause, +5 min, Done and the stop square all work, and the Live Update matches.
 - [ ] Routine: open the morning routine's editor → give Water 1 min and Stretch 2 min → at routine time the Live Update shows **Start 1 min** → it counts down → **Step done** → Stretch starts its 2 min on its own.
 
+## Pickers (2.3.1)
+
+- [ ] Settings → Day planner → tap Weekdays wake → a sheet with quick picks (06:00–07:30) and hour and minute wheels; scrolling clicks with a light buzz; Done saves, Cancel or swiping down keeps the old time.
+- [ ] Every time and length looks the same: Morning brief, Plan tomorrow, End-of-day nudge, Wind down, Snooze, New day starts at, Keep finished, Status-bar chip, Lock screen, task Time, Nudge time, Focus length, Phone mode, routine step minutes, Quick add "Other…", Plan sheet times.
+- [ ] A time saved as 07:03 (from an old backup) shows 07:03 and the minute wheel includes 03.
+- [ ] Panel editor → Time → **Other…** → the native wheel sheet; Done sets it.
+
+## Plan tomorrow (2.3.1)
+
+- [ ] At your Plan tomorrow time, the Live Update shows Plan tomorrow → **Plan** opens the panel on Plan tomorrow (not the app).
+- [ ] Tomorrow's tasks show a time chip → the wheel sets or clears ("No time") the time. Left from today: **Later** removes the date, **Tomorrow** moves it. Haunting: **Tomorrow**. Adding from the bar lands on tomorrow ("Gym 7am" → tomorrow 07:00).
+- [ ] **Done** → back to Today; the Live Update moves on, the "Plan tomorrow" notification goes away, the card on Today is gone. Next evening it's back.
+- [ ] Plan before the check time (open the Plan sheet in the app and close it) → no evening notification tonight.
+- [ ] **Move all** also counts as planned. Back in Plan tomorrow returns to Today.
+- [ ] Upcoming tab → **Plan tomorrow ›** opens it any time.
+
 ## Focus per task (2.3)
 
 - [ ] Task editor → Focus → Length 45 min, Phone mode **Study** → if Do Not Disturb access is missing, "Let Quests turn on Do Not Disturb" opens the system page; allow it.

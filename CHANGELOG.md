@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1 — 2026-12-19
+
+- **One picker for every time and length.** Times and lengths are pills like `07:00` or `30 min`. Tap one for a sheet with scroll wheels (hours, and minutes every 5) that click into place, quick picks that fit (wake 06:00–07:30, bed 22:00–23:30…) and Done. The long dropdowns and Android's clock dialog are gone, in Settings, the Day planner, setup, the task editor, Quick add and Plan tomorrow. A saved odd minute like 07:03 stays as it is.
+- **Plan tomorrow in the panel.** The Live Update's **Plan** button and the evening notification open it over whatever app you're in: tomorrow's tasks with a time to set, what's left today with **Later** or **Tomorrow**, haunted tasks, and an add bar that puts new tasks on tomorrow. From your Plan tomorrow time a card on Today leads to it, and Upcoming has a **Plan tomorrow** button. The panel's editor uses the same time wheel.
+- **Plan tomorrow goes quiet once you've planned.** Tapping Done in the panel, closing the Plan sheet in the app or **Move all** ends it for the night: the Live Update moves on, the evening notification is taken away (or never comes if you planned early), and the card on Today disappears. It's back the next evening.
+
 ## 2.3.0 — 2026-12-19
 
 - **Focus per task.** In a task's editor, give it a focus length (10–120 min) and a **phone mode**: Do Not Disturb, Study, Work, Workout or Driving. Starting focus turns the mode on; Done, Stop, Pause or time's up turns it off. Quests adds its own modes (on Android 15+ you'll find them in Settings → Modes) and needs Do Not Disturb access once. **Start focus** is in the editor and in the panel. The Focus length setting is gone: each task has its own, 25 min if unset.
