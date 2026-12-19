@@ -1,6 +1,6 @@
 import { AppSettings, AppState, ListColor, Note, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay, parseDay, toDayString } from "./dates";
-import { defaultPlanner, defaultSettings, newId } from "./seed";
+import { defaultLive, defaultPlanner, defaultSettings, newId } from "./seed";
 
 type TaskKind = "routine" | "todo" | "weekly";
 type Weight = 1 | 2 | 3;
@@ -203,6 +203,7 @@ function toV6(s: Loose): AppState {
   const { history: _h, ...state } = s;
   const settings = { ...state.settings };
   if (!("keepFinishedDays" in settings)) settings.keepFinishedDays = defaultSettings(true).keepFinishedDays;
+  settings.live = { ...defaultLive(), ...(settings.live ?? {}) };
   // 2.1: the top pill is gone. Pill users get the Live Update only; bubble users keep the bubble.
   // Saves older than 2.0 never stored a style: their island was the pill.
   if ("islandStyle" in settings || s.schemaVersion !== 6) {
@@ -217,6 +218,7 @@ function toV6(s: Loose): AppState {
     tasks,
     notes,
     log: Array.isArray(s.log) ? s.log : [],
+    focus: s.focus && typeof s.focus === "object" ? s.focus : null,
   } as AppState;
 }
 

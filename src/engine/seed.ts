@@ -1,4 +1,4 @@
-import { AppSettings, AppState, ListColor, ListIcon, PlannerSettings, Repeat, Task, TaskList } from "../types/quests";
+import { AppSettings, AppState, ListColor, ListIcon, LiveSettings, PlannerSettings, Repeat, Task, TaskList } from "../types/quests";
 import { cycleDay } from "./dates";
 
 
@@ -120,6 +120,10 @@ export function defaultPlanner(): PlannerSettings {
   };
 }
 
+export function defaultLive(): LiveSettings {
+  return { promote: "matters", lockScreen: "full", style: "timeline", calendar: false, focusMinutes: 25 };
+}
+
 export function defaultSettings(onboarded: boolean): AppSettings {
   return {
     dailyResetHour: 4,
@@ -145,6 +149,7 @@ export function defaultSettings(onboarded: boolean): AppSettings {
     planner: defaultPlanner(),
     plannerCard: "done",
     keepFinishedDays: 90,
+    live: defaultLive(),
   };
 }
 
@@ -174,5 +179,6 @@ export function createInitialState(now: Date, starters: StarterList[], examples:
     notes: [],
     log: [],
     disruptions: [],
+    focus: null,
   };
 }

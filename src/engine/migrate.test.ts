@@ -170,4 +170,23 @@ describe("v5 to v6", () => {
     expect(s.schemaVersion).toBe(6);
     expect(s.profile).toEqual({ name: "A" });
   });
+
+  describe("2.2: Live Update settings and focus", () => {
+  it("a 2.1 save gets Live Update defaults and no focus", () => {
+    const v21 = JSON.parse(JSON.stringify(migrate(v5(), NOW)));
+    delete v21.settings.live;
+    delete v21.focus;
+    const s = migrate(v21, NOW);
+    expect(s.settings.live).toEqual({ promote: "matters", lockScreen: "full", style: "timeline", calendar: false, focusMinutes: 25 });
+    expect(s.focus).toBeNull();
+  });
+  it("keeps a running focus and partial live settings", () => {
+    const v = JSON.parse(JSON.stringify(migrate(v5(), NOW)));
+    v.settings.live = { promote: "always" };
+    v.focus = { taskId: "a", stepId: null, title: "Pay rent", minutes: 25, endsAt: 123, pausedLeft: null };
+    const s = migrate(v, NOW);
+    expect(s.settings.live).toMatchObject({ promote: "always", lockScreen: "full", focusMinutes: 25 });
+    expect(s.focus).toMatchObject({ taskId: "a", endsAt: 123 });
+  });
+});
 });

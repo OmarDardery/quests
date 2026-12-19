@@ -21,6 +21,8 @@ export interface ChecklistItem {
   id: string;
   title: string;
   done: boolean;
+  /** Routine steps: how long the step takes; ticking the step before it starts its timer. */
+  minutes?: number;
 }
 
 /** A note: its own item, linked from any number of tasks. Lines "- [ ] x" / "- [x] x" are a checklist. */
@@ -157,6 +159,31 @@ export interface AppSettings {
   plannerCard: "show" | "done";
   /** How long finished tasks are kept in History: days, or null for forever. */
   keepFinishedDays: KeepFinished;
+  live: LiveSettings;
+}
+
+/** The Live Update (Android status bar, lock screen). */
+export interface LiveSettings {
+  /** "matters": the status-bar chip only for countdowns, late tasks, routines, wind-down, focus and meetings; otherwise a quiet notification. */
+  promote: "always" | "matters";
+  /** On the lock screen: everything, just the count, or nothing. */
+  lockScreen: "full" | "count" | "hidden";
+  /** Android 17+: big numbers instead of the timeline bar. */
+  style: "timeline" | "numbers";
+  /** Today's calendar events on the timeline (read on the phone, never saved). */
+  calendar: boolean;
+  /** Length of a focus session. */
+  focusMinutes: number;
+}
+
+/** A running (endsAt) or paused (pausedLeft) focus session on a task or a routine step. */
+export interface Focus {
+  taskId: string;
+  stepId: string | null;
+  title: string;
+  minutes: number;
+  endsAt: number | null;
+  pausedLeft: number | null;
 }
 
 export type KeepFinished = 0 | 30 | 90 | 365 | null;
@@ -172,6 +199,7 @@ export interface AppState {
   /** Completions not yet moved to the app's history file. */
   log: LogEntry[];
   disruptions: Disruption[];
+  focus: Focus | null;
 }
 
 export interface UpsertTaskPayload {
