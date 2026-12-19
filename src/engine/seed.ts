@@ -27,9 +27,9 @@ export function newId(prefix: string): string {
   return `${prefix}-${rnd}`;
 }
 
-export const rep = (unit: Repeat["unit"], every = 1, weekdays: number[] = []): Repeat => ({ unit, every, weekdays });
+const rep = (unit: Repeat["unit"], every = 1, weekdays: number[] = []): Repeat => ({ unit, every, weekdays });
 
-export function buildTask(over: Partial<Task> & { title: string }, nowIso: string): Task {
+function buildTask(over: Partial<Task> & { title: string }, nowIso: string): Task {
   return {
     id: newId("t"),
     noteIds: [],

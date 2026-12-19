@@ -48,15 +48,6 @@ export function deleteNote(state: AppState, _now: Date, id: string): ActionResul
   return { state: s, events: [] };
 }
 
-export function linkNotes(state: AppState, _now: Date, taskId: string, noteIds: string[]): ActionResult {
-  const s = structuredClone(state);
-  const t = s.tasks.find((x) => x.id === taskId);
-  if (!t) throw new Error("Task not found");
-  const known = new Set(s.notes.map((n) => n.id));
-  t.noteIds = [...new Set(noteIds)].filter((id) => known.has(id));
-  return { state: s, events: [] };
-}
-
 export function toggleNoteLine(state: AppState, now: Date, noteId: string, line: number): ActionResult {
   const s = structuredClone(state);
   const n = s.notes.find((x) => x.id === noteId);
@@ -68,13 +59,6 @@ export function toggleNoteLine(state: AppState, now: Date, noteId: string, line:
   n.body = lines.join("\n");
   n.updatedAt = now.toISOString();
   return { state: s, events: [] };
-}
-
-export function notesFor(state: AppState, taskId: string): Note[] {
-  const t = state.tasks.find((x) => x.id === taskId);
-  if (!t) return [];
-  const byId = new Map(state.notes.map((n) => [n.id, n]));
-  return t.noteIds.map((id) => byId.get(id)).filter((n): n is Note => !!n);
 }
 
 export function tasksFor(state: AppState, noteId: string): Task[] {

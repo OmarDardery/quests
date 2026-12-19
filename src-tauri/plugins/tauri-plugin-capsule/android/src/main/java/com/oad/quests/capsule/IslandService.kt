@@ -117,7 +117,7 @@ class IslandService : Service() {
          * A reminder (or end-of-day nudge) is due: show it as an island alert if the island can,
          * and return true; false means post the notification instead.
          */
-        fun showAlert(context: Context, notice: JSONObject, body: String): Boolean {
+        fun showAlert(notice: JSONObject, body: String): Boolean {
             val svc = instance?.get() ?: return false
             if (!svc.canAlert()) return false
             Handler(Looper.getMainLooper()).post { svc.alert(notice, body) }
@@ -136,7 +136,7 @@ class IslandService : Service() {
         }
 
         /** Add a task from speech or a share, through the island when it runs. */
-        fun addText(context: Context, text: String): Boolean {
+        fun addText(text: String): Boolean {
             val svc = instance?.get() ?: return false
             Handler(Looper.getMainLooper()).post { svc.addFromOutside(text) }
             return true
@@ -331,7 +331,7 @@ class IslandService : Service() {
             val r = state?.let { IslandEngine.act(ctx, it, action) }
             IslandEngine.onMain {
                 if (!alive) return@onMain
-                if (r == null || state == null) {
+                if (r == null) {
                     fallback(action)
                     return@onMain
                 }
@@ -1413,12 +1413,12 @@ class IslandService : Service() {
             append(m.dateLabel)
             if (m.total > 0) append(" · ${m.done} of ${m.total} done")
         }
-        fillTabs(m)
+        fillTabs()
         fillList(m)
         fillSnack()
     }
 
-    private fun fillTabs(m: IslandModel) {
+    private fun fillTabs() {
         val tabs = panelTabs ?: return
         tabs.removeAllViews()
         Tab.values().forEach { t ->
@@ -1433,7 +1433,7 @@ class IslandService : Service() {
                     Haptics.perform(it, "selection")
                     tab = t
                     selectedList = null
-                    model?.let { mm -> fillTabs(mm); fillList(mm) }
+                    model?.let { mm -> fillTabs(); fillList(mm) }
                     if (t == Tab.SEARCH) panelSearch?.let { s -> s.requestFocus(); showKeyboard(s) } else root?.let { r -> hideKeyboard(r) }
                 }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

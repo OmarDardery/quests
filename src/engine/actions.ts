@@ -140,15 +140,6 @@ export function deleteList(state: AppState, _now: Date, id: string, keepTasks = 
   return result(s);
 }
 
-export function moveList(state: AppState, _now: Date, id: string, delta: number): ActionResult {
-  const s = clone(state);
-  const i = s.lists.findIndex((l) => l.id === id);
-  const j = i + delta;
-  if (i < 0 || j < 0 || j >= s.lists.length) return result(s);
-  [s.lists[i], s.lists[j]] = [s.lists[j], s.lists[i]];
-  return result(s);
-}
-
 export function updateSettings(state: AppState, _now: Date, settings: AppSettings, name: string | null): ActionResult {
   const s = clone(state);
   s.settings = { ...settings };

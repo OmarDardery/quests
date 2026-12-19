@@ -113,7 +113,7 @@ function longDate(day: string): string {
 }
 
 /** Today / Tomorrow / Yesterday / weekday this week / "Dec 20" / "No date". */
-export function relativeDay(day: string | null, from: string): string {
+function relativeDay(day: string | null, from: string): string {
   if (!day) return "No date";
   const n = daysBetween(from, day);
   if (n === 0) return "Today";
@@ -290,5 +290,3 @@ export function call(json: string): string {
   }
 }
 
-/** Days ahead, for the editor's date chips. */
-export const plusDays = addDays;

@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { addShared, upsertTask } from "./actions";
 import { parseTasksReply } from "./ai";
-import { deleteNote, linkNotes, noteLines, notesFor, searchNotes, tasksFor, toggleNoteLine, upsertNote } from "./notes";
+import { deleteNote, noteLines, searchNotes, tasksFor, toggleNoteLine, upsertNote } from "./notes";
+import { AppState } from "../types/quests";
 import { applyRollover } from "./rollover";
 import { makeState, makeTask, oneOff } from "./testUtils";
 
 const NOW = new Date(2026, 11, 18, 12, 0); // Friday
+
+/** Links notes to a task, as the editor does when it saves. */
+const linkNotes = (s: AppState, _now: Date, taskId: string, ids: string[]) => {
+  const c = structuredClone(s);
+  c.tasks.find((t) => t.id === taskId)!.noteIds = ids;
+  return { state: c };
+};
 const LATER = new Date(2026, 11, 18, 13, 0);
 
 describe("notes", () => {
@@ -30,13 +38,6 @@ describe("notes", () => {
     s = deleteNote(s, NOW, r.id).state;
     expect(s.notes).toEqual([]);
     expect(s.tasks.every((t) => t.noteIds.length === 0)).toBe(true);
-  });
-  it("linkNotes ignores unknown ids and notesFor keeps link order", () => {
-    let s = makeState(NOW, [oneOff({ id: "a" })]);
-    const x = upsertNote(s, NOW, { id: null, title: "X", body: "" });
-    const y = upsertNote(x.state, NOW, { id: null, title: "Y", body: "" });
-    s = linkNotes(y.state, NOW, "a", [y.id, "nope", x.id]).state;
-    expect(notesFor(s, "a").map((n) => n.title)).toEqual(["Y", "X"]);
   });
   it("toggleNoteLine flips one checkbox", () => {
     const r = upsertNote(makeState(NOW), NOW, { id: null, title: "Gym", body: "Warm up\n- [ ] Squats\n- [x] Bench" });

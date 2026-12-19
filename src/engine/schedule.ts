@@ -16,7 +16,7 @@ function sameDayOfMonth(anchor: string, day: string): boolean {
   return d.getDate() === Math.min(a.getDate(), last);
 }
 
-export function weekdaysOf(r: Repeat, anchor: string): number[] {
+function weekdaysOf(r: Repeat, anchor: string): number[] {
   return r.weekdays.length ? r.weekdays : [dayOfWeekMon0(anchor)];
 }
 

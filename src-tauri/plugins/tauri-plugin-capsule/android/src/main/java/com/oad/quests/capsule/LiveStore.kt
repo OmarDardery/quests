@@ -109,7 +109,6 @@ internal object LiveStore {
         }
     }
 
-    fun hasQueue(context: Context): Boolean = readArray(context, KEY_QUEUE).length() > 0
     fun peekQueue(context: Context): JSONArray = readArray(context, KEY_QUEUE)
 
     /** The island applied [processed] (a peek of the queue) to its state: drop those and save the result. */

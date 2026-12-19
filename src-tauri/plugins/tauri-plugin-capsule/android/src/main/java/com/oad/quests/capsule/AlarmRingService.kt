@@ -119,7 +119,7 @@ class AlarmRingService : Service() {
             val day = IslandService.snapshot()?.day ?: LiveStore.dayView(context)?.day ?: return
             val body = AlarmReceiver.morningSummary(context) ?: return
             val notice = JSONObject().put("id", "wake@$day").put("kind", "brief").put("title", "Good morning").put("day", day).put("taskId", "")
-            IslandService.showAlert(context, notice, body)
+            IslandService.showAlert(notice, body)
         }
 
         private fun stop(context: Context) {

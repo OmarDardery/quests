@@ -271,7 +271,5 @@ internal class EditDraft(
             t.id, t.title, t.listId, t.date, t.time, t.repeat?.let { JSONObject(it.toString()) },
             t.repeatLabel.takeIf { it.isNotEmpty() }, t.subtasks.map { it.title }.toMutableList()
         )
-
-        fun blank(day: String) = EditDraft(null, "", null, day, null, null, null, mutableListOf())
     }
 }

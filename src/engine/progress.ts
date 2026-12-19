@@ -22,7 +22,7 @@ export function disruptionOn(state: AppState, day: string): Disruption | null {
 }
 
 /** Paused by Disrupt today: repeats on an Out or Off day, the morning routine after sleeping in. */
-export function pausedOn(state: AppState, t: Task, day: string): boolean {
+function pausedOn(state: AppState, t: Task, day: string): boolean {
   const d = disruptionOn(state, day);
   if (!d) return false;
   if (d.kind === "out" || d.kind === "off") return isRepeating(t);

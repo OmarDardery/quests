@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { completeTask, upsertTask } from "./actions";
-import { currentTask, hauntAge, haunting, hauntTier } from "./haunt";
+import { hauntAge, haunting, hauntTier, pillOrder } from "./haunt";
 import { buildSchedule } from "./notifications";
 import { progressFor } from "./progress";
 import { makeState, oneOff } from "./testUtils";
@@ -66,7 +66,7 @@ describe("haunt", () => {
       oneOff({ id: "A", date: DAY, time: "12:30" }),
     ]);
     const order: string[] = [];
-    for (let id = currentTask(s, NOON.getTime()); id; id = currentTask(s, NOON.getTime())) {
+    for (let id = pillOrder(s, NOON.getTime())[0]?.id; id; id = pillOrder(s, NOON.getTime())[0]?.id) {
       order.push(id);
       s = completeTask(s, NOON, id).state;
     }

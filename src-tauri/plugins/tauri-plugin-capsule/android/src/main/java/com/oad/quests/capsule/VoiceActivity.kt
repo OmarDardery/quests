@@ -40,7 +40,7 @@ class VoiceActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST && resultCode == RESULT_OK) {
             val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
-            if (text.isNotEmpty() && !IslandService.addText(this, text)) {
+            if (text.isNotEmpty() && !IslandService.addText(text)) {
                 Inbox.add(this, JSONObject().put("type", "add").put("text", text), "add", text)
             }
         }

@@ -48,8 +48,11 @@ class AlarmActivity : Activity() {
 
     private fun build(): View {
         val c = LiveStore.islandPrefs(this).colors
-        window.statusBarColor = c.panel
-        window.navigationBarColor = c.panel
+        @Suppress("DEPRECATION") // still how bar colours are set before Android 15
+        run {
+            window.statusBarColor = c.panel
+            window.navigationBarColor = c.panel
+        }
         val root = FrameLayout(this).apply { setBackgroundColor(c.panel) }
         val center = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

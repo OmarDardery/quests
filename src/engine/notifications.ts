@@ -7,7 +7,7 @@ import { LIST_COLORS, NO_LIST_COLOR } from "./seed";
 import { islandColors } from "./palettes";
 
 const HOUR = 3_600_000;
-export const AGENDA_DAYS = 7;
+const AGENDA_DAYS = 7;
 const REMINDER_DAYS = 3;
 
 function cycleStart(day: string, resetHour: number): number {

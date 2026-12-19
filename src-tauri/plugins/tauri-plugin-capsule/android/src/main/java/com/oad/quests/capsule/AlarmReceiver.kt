@@ -28,7 +28,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     return
                 }
                 // The floating island shows it if it can; otherwise a notification.
-                if (IslandService.showAlert(context, notice, body)) return
+                if (IslandService.showAlert(notice, body)) return
                 if (!Permissions.canPost(context)) return
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(id.hashCode(), CapsuleNotificationBuilder.buildReminder(context, notice, body))

@@ -9,7 +9,7 @@ import { ViewCtx } from "./shared";
 
 const PAGE_DAYS = 30;
 
-export const KEEP_LABEL: Record<string, string> = { "0": "Off", "30": "30 days", "90": "90 days", "365": "1 year", null: "Forever" };
+const KEEP_LABEL: Record<string, string> = { "0": "Off", "30": "30 days", "90": "90 days", "365": "1 year", null: "Forever" };
 export const keepLabel = (k: KeepFinished) => KEEP_LABEL[String(k)];
 
 const clock = (iso: string) => {

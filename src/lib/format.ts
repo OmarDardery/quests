@@ -21,9 +21,6 @@ export function longDate(day: string): string {
   return `${WEEKDAY[d.getDay()]}, ${d.getDate()} ${MONTH_LONG[d.getMonth()]}`;
 }
 
-/** 24h "18:30" → locale-ish "18:30" (kept 24h; Android users mostly see 24h or the system picker). */
-export const timeLabel = (t: string) => t;
-
 export function nextSaturday(today: string): string {
   const dow = parseDay(today).getDay();
   return addDays(today, ((6 - dow + 7) % 7) || 7);
@@ -34,4 +31,3 @@ export function nextMonday(today: string): string {
   return addDays(today, ((1 - dow + 7) % 7) || 7);
 }
 
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

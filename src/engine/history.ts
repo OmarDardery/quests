@@ -3,9 +3,9 @@ import { AppState, KeepFinished, LogEntry } from "../types/quests";
 import { addDays, daysBetween } from "./dates";
 
 /** Days a finished one-off stays in the state (Lists' Done, undo) before only History has it. */
-export const FINISHED_IN_STATE_DAYS = 7;
+const FINISHED_IN_STATE_DAYS = 7;
 /** Log entries the app hasn't collected yet stay at most this long in the state. */
-export const LOG_CAP_DAYS = 60;
+const LOG_CAP_DAYS = 60;
 
 const byTime = (a: LogEntry, b: LogEntry) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at);
 

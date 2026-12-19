@@ -40,6 +40,3 @@ export function pillOrder(state: AppState, nowMs: number): Task[] {
   return [...soon, ...hot, ...open.filter((t) => !soon.includes(t)), ...overdue(state, now), ...ghosts.filter((t) => !hot.includes(t))];
 }
 
-export function currentTask(state: AppState, nowMs: number): string | null {
-  return pillOrder(state, nowMs)[0]?.id ?? null;
-}
