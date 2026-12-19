@@ -439,6 +439,8 @@ internal object LiveStore {
      * saved, the engine draws it ([LiveUpdate]); otherwise the agenda-based capsule.
      */
     fun postCapsule(context: Context) {
+        // A task's phone mode follows its focus even with the Live Update off.
+        FocusModes.sync(context, islandState(context))
         if (Permissions.canPost(context) && capsuleEnabled(context) && islandState(context) != null) {
             LiveUpdate.refresh(context)
             IslandService.sync(context)
