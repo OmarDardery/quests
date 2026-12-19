@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 — 2026-12-19
+
+- Fixed: after swiping the pill up (or long-pressing it), the island could stay hidden for hours, and restarting the app didn't help. Opening Quests now brings it back straight away, and "hide for an hour" really ends after an hour, even if the phone was asleep. A short message says how to get it back.
+
 ## 2.0.0 — 2026-12-19
 
 - **Notes.** A new Notes tab. Write anything (a gym routine, lunch options, who to pay and why) and link it to tasks. Lines starting `- [ ]` become tappable checks and links open in your browser. Linked notes show in the task editor and on the floating island, and search finds tasks by their notes.

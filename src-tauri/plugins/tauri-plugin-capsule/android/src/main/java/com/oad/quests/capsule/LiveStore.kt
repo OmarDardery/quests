@@ -46,6 +46,7 @@ internal object LiveStore {
 
     const val ACTION_NOTICE = "com.oad.quests.capsule.ALARM_NOTICE"
     const val ACTION_RESET = "com.oad.quests.capsule.ALARM_RESET"
+    const val ACTION_ISLAND_RETURN = "com.oad.quests.capsule.ALARM_ISLAND_RETURN"
     const val ACTION_WATCHDOG = "com.oad.quests.capsule.ALARM_WATCHDOG"
     const val ACTION_WAKE = "com.oad.quests.capsule.ALARM_WAKE"
     const val EXTRA_ID = "notice_id"
@@ -57,6 +58,7 @@ internal object LiveStore {
 
     private const val RESET_REQUEST_CODE = 0x5E5E7
     private const val WATCHDOG_REQUEST_CODE = 0x5E5E8
+    private const val ISLAND_RETURN_REQUEST_CODE = 0x5E5EA
     private const val SNOOZE_MS = 60L * 60 * 1000
     private val lock = Any()
 
@@ -249,7 +251,25 @@ internal object LiveStore {
 
     /** Swiped up: hidden until this instant. */
     fun islandHiddenUntil(context: Context): Long = prefs(context).getLong(KEY_ISLAND_HIDDEN_UNTIL, 0L)
-    fun setIslandHiddenUntil(context: Context, at: Long) { prefs(context).edit().putLong(KEY_ISLAND_HIDDEN_UNTIL, at).apply() }
+    /** Hides the pill until [at], with an alarm to bring it back then (a Handler stops in deep sleep). */
+    fun setIslandHiddenUntil(context: Context, at: Long) {
+        prefs(context).edit().putLong(KEY_ISLAND_HIDDEN_UNTIL, at).apply()
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, islandReturnIntent(context))
+    }
+
+    /** Shows the pill again: opening Quests undoes "hide for an hour" and "hide for today". */
+    fun clearIslandHidden(context: Context) {
+        val p = prefs(context)
+        if (p.getString(KEY_ISLAND_HIDDEN, null) == null && p.getLong(KEY_ISLAND_HIDDEN_UNTIL, 0L) == 0L) return
+        p.edit().remove(KEY_ISLAND_HIDDEN).remove(KEY_ISLAND_HIDDEN_UNTIL).apply()
+        context.getSystemService(AlarmManager::class.java)?.cancel(islandReturnIntent(context))
+    }
+
+    private fun islandReturnIntent(context: Context): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java).apply { action = ACTION_ISLAND_RETURN }
+        return PendingIntent.getBroadcast(context, ISLAND_RETURN_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
     /** Edge bubble position: which side, and its top in pixels (-1: not moved yet). */
     fun bubbleRight(context: Context): Boolean = prefs(context).getBoolean(KEY_BUBBLE_RIGHT, true)
     fun bubbleY(context: Context): Int = prefs(context).getInt(KEY_BUBBLE_Y, -1)

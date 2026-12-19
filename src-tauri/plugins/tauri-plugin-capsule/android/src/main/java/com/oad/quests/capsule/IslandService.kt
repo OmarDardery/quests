@@ -50,6 +50,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
@@ -692,12 +693,13 @@ class IslandService : Service() {
 
     private fun hideForHour() {
         LiveStore.setIslandHiddenUntil(this, System.currentTimeMillis() + HOUR)
-        main.postDelayed({ load() }, HOUR + 1000)
+        Toast.makeText(this, "Island hidden for an hour. Open Quests to bring it back.", Toast.LENGTH_LONG).show()
         render()
     }
 
     private fun hideForToday(day: String) {
         LiveStore.setIslandHiddenDay(this, day)
+        Toast.makeText(this, "Island hidden for today. Open Quests to bring it back.", Toast.LENGTH_LONG).show()
         render()
     }
 

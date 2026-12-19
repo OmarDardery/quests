@@ -51,7 +51,9 @@ Everything below has only been built and checked in CI, never run on a phone. In
 - [ ] Island appears under the status bar when you leave the app; hides when you open Quests.
 - [ ] Shows "N left · next task", or a countdown ("in 25 min", "Now", "15 min late") for a timed task within the hour; updates each minute.
 - [ ] Swipe right finishes the shown task; **Undo** appears for 5 s and works.
-- [ ] Swipe left shows the next task; swipe up hides it for an hour; long-press hides it for the day.
+- [ ] Swipe left shows the next task; swipe up hides it for an hour; long-press hides it for the day. Each shows a message saying how to bring it back.
+- [ ] After hiding (either way), open Quests and leave it → the island is back.
+- [ ] Swipe up, lock the phone for over an hour → the island is back when you unlock.
 - [ ] Tap opens the panel: Today / Upcoming / Lists / Search tabs, tick off, subtasks, quick add with chips, **Details** editor saves.
 - [ ] Open a full-screen video: island hides; it comes back when you leave.
 - [ ] Settings → Hide when all done: finish everything → island hides.

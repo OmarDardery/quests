@@ -115,6 +115,7 @@ class CapsulePlugin(private val activity: Activity) : Plugin(activity) {
         activity.application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: Activity) {
                 if (a !== activity) return
+                LiveStore.clearIslandHidden(activity)
                 IslandService.setAppVisible(true)
                 IslandService.sync(activity)
             }
