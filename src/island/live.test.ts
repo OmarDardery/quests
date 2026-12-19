@@ -22,14 +22,14 @@ describe("live: what the Live Update shows", () => {
     });
   });
 
-  it("tasks left: current task, count chip, done/next/add", () => {
+  it("tasks left: current task, count chip, done/focus/next", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" }), oneOff({ id: "b", title: "Laundry", date: "2026-12-16" })]);
-    expect(live(s)).toMatchObject({ kind: "left", icon: "todo", taskId: "a", title: "Dishes", chip: "2 left", actions: ["done", "next", "add"] });
+    expect(live(s)).toMatchObject({ kind: "left", icon: "todo", taskId: "a", title: "Dishes", chip: "2 left", actions: ["done", "focus", "next"] });
   });
 
   it("one task left has no next", () => {
     const s = makeState(new Date(NOON), [oneOff({ id: "a", title: "Dishes", date: "2026-12-16" })]);
-    expect(live(s).actions).toEqual(["done", "add"]);
+    expect(live(s).actions).toEqual(["done", "focus", "add"]);
   });
 
   it("timed task within the hour counts down", () => {

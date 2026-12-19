@@ -19,7 +19,9 @@ import { arcWindow, dialFor } from "../engine/dial";
 import { toggleNoteLine } from "../engine/notes";
 import { hauntAge, haunting, hauntTier, pillOrder, type HauntTier } from "../engine/haunt";
 import type { Task } from "../types/quests";
-import { liveFor, type LiveView } from "./live";
+import { liveFor, type CalEvent, type LiveView } from "./live";
+
+export type { CalEvent };
 import { moveTask, setTaskTime } from "../engine/plan";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -89,7 +91,10 @@ export type IslandAction =
   | { type: "undisrupt" }
   | { type: "noteTick"; noteId: string; line: number }
   | { type: "snooze"; id: string; minutes: number }
-  | { type: "tomorrow"; id: string };
+  | { type: "tomorrow"; id: string }
+  | { type: "focus"; id: string; stepId?: string | null; minutes?: number }
+  | { type: "focusPause" | "focusResume" | "focusStop" }
+  | { type: "focusAdd"; minutes: number };
 
 export interface IslandResult {
   state: AppState;
@@ -130,7 +135,7 @@ function relativeDay(day: string | null, from: string): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-export function view(state: AppState, nowMs: number, cursor = 0): IslandView {
+export function view(state: AppState, nowMs: number, cursor = 0, events: CalEvent[] = []): IslandView {
   const s = structuredClone(state);
   const now = new Date(nowMs);
   applyRollover(s, now);
@@ -192,7 +197,7 @@ export function view(state: AppState, nowMs: number, cursor = 0): IslandView {
       return d ? { kind: d.kind, label: disruptionLabel(d) } : null;
     })(),
   };
-  return { ...v, live: liveFor(s, nowMs, v, cursor) };
+  return { ...v, live: liveFor(s, nowMs, { ...v, events }, cursor) };
 }
 
 export function parse(text: string, state: AppState, nowMs: number): ParsedChips {
@@ -218,13 +223,70 @@ const MESSAGES: Record<IslandAction["type"], string | undefined> = {
   complete: "Done", uncomplete: "Undone", subtask: undefined, add: "Added", update: "Saved", delete: "Deleted",
   queue: undefined, refresh: undefined, postpone: undefined, share: "Added", disrupt: undefined, undisrupt: "Back to normal", noteTick: undefined,
   snooze: undefined, tomorrow: "Moved to tomorrow",
+  focus: undefined, focusPause: "Paused", focusResume: "Resumed", focusStop: "Focus stopped", focusAdd: undefined,
 };
+
+const MIN = 60_000;
+
+/** Start, pause, resume, extend or stop the focus session; null for other actions. */
+function focusAct(base: AppState, nowMs: number, a: IslandAction): { state: AppState; message?: string } | null {
+  const f = base.focus ?? null;
+  switch (a.type) {
+    case "focus": {
+      const t = base.tasks.find((x) => x.id === a.id);
+      if (!t) throw new Error("Task not found");
+      const step = a.stepId ? t.subtasks.find((x) => x.id === a.stepId) : undefined;
+      const minutes = Math.max(1, Math.round(a.minutes ?? step?.minutes ?? base.settings.live?.focusMinutes ?? 25));
+      base.focus = { taskId: t.id, stepId: step?.id ?? null, title: step?.title ?? t.title, minutes, endsAt: nowMs + minutes * MIN, pausedLeft: null };
+      return { state: base, message: `Focus · ${minutes} min` };
+    }
+    case "focusPause":
+      if (f?.endsAt) base.focus = { ...f, endsAt: null, pausedLeft: Math.max(0, f.endsAt - nowMs) };
+      return { state: base, message: MESSAGES.focusPause };
+    case "focusResume":
+      if (f && f.endsAt === null) base.focus = { ...f, endsAt: nowMs + (f.pausedLeft ?? 0), pausedLeft: null };
+      return { state: base, message: MESSAGES.focusResume };
+    case "focusAdd":
+      if (f) {
+        const add = a.minutes * MIN;
+        base.focus = f.endsAt === null
+          ? { ...f, minutes: f.minutes + a.minutes, pausedLeft: (f.pausedLeft ?? 0) + add }
+          : f.endsAt <= nowMs
+            ? { ...f, minutes: a.minutes, endsAt: nowMs + add }
+            : { ...f, minutes: f.minutes + a.minutes, endsAt: f.endsAt + add };
+      }
+      return { state: base, message: `+${a.minutes} min` };
+    case "focusStop":
+      base.focus = null;
+      return { state: base, message: MESSAGES.focusStop };
+    default:
+      return null;
+  }
+}
+
+/** After finishing a task or ticking a step: end its focus, or move it to the next timed step. */
+function followFocus(state: AppState, nowMs: number, a: IslandAction): void {
+  const f = state.focus;
+  if (!f) return;
+  if ((a.type === "complete" || a.type === "delete") && a.id === f.taskId) state.focus = null;
+  if (a.type === "subtask" && a.id === f.taskId && a.itemId === f.stepId) {
+    const t = state.tasks.find((x) => x.id === f.taskId);
+    const at = t?.subtasks.findIndex((x) => x.id === f.stepId) ?? -1;
+    if (!t || at < 0 || !t.subtasks[at].done) return;
+    const next = t.subtasks.slice(at + 1).find((x) => !x.done);
+    state.focus = next?.minutes
+      ? { taskId: t.id, stepId: next.id, title: next.title, minutes: next.minutes, endsAt: nowMs + next.minutes * MIN, pausedLeft: null }
+      : null;
+  }
+}
 
 export function act(state: AppState, nowMs: number, a: IslandAction): IslandResult {
   const now = new Date(nowMs);
   const base = structuredClone(state);
   applyRollover(base, now);
   try {
+    const focused = focusAct(base, nowMs, a);
+    if (focused) return { state: focused.state, schedule: buildSchedule(focused.state, now), message: focused.message };
     let r: ActionResult;
     switch (a.type) {
       case "complete": r = completeTask(base, now, a.id); break;
@@ -283,7 +345,10 @@ export function act(state: AppState, nowMs: number, a: IslandAction): IslandResu
         });
         break;
       }
+      default:
+        throw new Error(`Unknown action ${a.type}`);
     }
+    followFocus(r.state, nowMs, a);
     const message = a.type === "complete" && r.events.includes("day-cleared") ? "Day cleared" : MESSAGES[a.type];
     return { state: r.state, schedule: buildSchedule(r.state, now), message };
   } catch (e) {
@@ -296,7 +361,7 @@ export function call(json: string): string {
   try {
     const req = JSON.parse(json);
     switch (req.fn) {
-      case "view": return JSON.stringify(view(req.state, req.now, req.cursor ?? 0));
+      case "view": return JSON.stringify(view(req.state, req.now, req.cursor ?? 0, Array.isArray(req.events) ? req.events : []));
       case "parse": return JSON.stringify(parse(req.text, req.state, req.now));
       case "act": return JSON.stringify(act(req.state, req.now, req.action));
       case "conflict": return JSON.stringify({ sleep: sleepConflict(req.state, req.date, req.time) });
